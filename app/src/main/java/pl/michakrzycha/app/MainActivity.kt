@@ -1943,7 +1943,7 @@ private fun FoodCatalog(
             ) { Text(if (barcodeLoading) "Szukam kodu…" else "▦ Skanuj kod kreskowy aparatem") }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
-                    barcodeQuery, { barcodeQuery = it.filter(Char::isDigit).take(32) },
+                    barcodeQuery, { barcodeQuery = it.filter(Char::isDigit).take(14) },
                     label = { Text("Lub wpisz kod EAN") },
                     modifier = Modifier.weight(1f), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -1992,7 +1992,7 @@ private fun FoodCatalog(
                             }
                         }
                     },
-                    enabled = !barcodeLoading && barcodeQuery.length in 8..32
+                    enabled = !barcodeLoading && FoodBarcodeValidator.normalize(barcodeQuery) != null
                 ) { Text("Szukaj") }
             }
             OutlinedButton(
