@@ -32,6 +32,7 @@ class FoodDatabaseHelper(context: Context) :
         if (oldVersion < 4) createMealTemplatesTables(db)
         if (oldVersion < 5) createWaterTables(db)
         if (oldVersion < 6) createUserProfileTable(db)
+        if (oldVersion < 7) db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN unit_weight_grams REAL")
     }
 
     private fun createUserProfileTable(db: SQLiteDatabase) {
@@ -93,7 +94,8 @@ class FoodDatabaseHelper(context: Context) :
                 protein REAL NOT NULL,
                 fat REAL NOT NULL,
                 carbohydrates REAL NOT NULL,
-                favorite INTEGER NOT NULL DEFAULT 0
+                favorite INTEGER NOT NULL DEFAULT 0,
+                unit_weight_grams REAL
             )""".trimIndent()
         )
     }
@@ -130,7 +132,7 @@ class FoodDatabaseHelper(context: Context) :
 
     fun getAllProducts(): List<FoodProduct> = readableDatabase.query(
         TABLE_PRODUCTS,
-        arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates"),
+        arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams"),
         null, null, null, null, "favorite DESC, name COLLATE NOCASE ASC"
     ).use { cursor ->
         buildList {
@@ -142,7 +144,8 @@ class FoodDatabaseHelper(context: Context) :
                         caloriesPer100 = cursor.getDouble(2),
                         proteinPer100 = cursor.getDouble(3),
                         fatPer100 = cursor.getDouble(4),
-                        carbohydratesPer100 = cursor.getDouble(5)
+                        carbohydratesPer100 = cursor.getDouble(5),
+                        unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6)
                     )
                 )
             }
@@ -157,6 +160,7 @@ class FoodDatabaseHelper(context: Context) :
             put("protein", product.proteinPer100)
             put("fat", product.fatPer100)
             put("carbohydrates", product.carbohydratesPer100)
+            if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
         }
         return try {
             writableDatabase.insertWithOnConflict(
@@ -175,6 +179,7 @@ class FoodDatabaseHelper(context: Context) :
             put("protein", product.proteinPer100)
             put("fat", product.fatPer100)
             put("carbohydrates", product.carbohydratesPer100)
+            if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
         }
         return try {
             writableDatabase.update(
@@ -560,7 +565,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
