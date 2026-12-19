@@ -120,6 +120,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var templateName by remember { mutableStateOf("") }
     var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
+    var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
     var editAmount by remember { mutableStateOf("") }
     var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
     val context = LocalContext.current
@@ -407,22 +408,27 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             MealType.values().forEach { meal ->
                 val mealEntries = entries.filter { it.meal == meal }
                 val mealTotals = DailyNutritionCalculator.sum(mealEntries)
+                var expandedMeal by remember(meal) { mutableStateOf(true) }
                 Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(meal.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("${mealEntries.size} produktów", color = Pale, fontSize = 10.sp)
+                                Text("${mealEntries.size} produktów · B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
                             }
-                            Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Mint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Mint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                TextButton(onClick = { expandedMeal = !expandedMeal }) { Text(if (expandedMeal) "Zwiń⌃" else "Rozwiń⌄") }
+                            }
                         }
-                        if (mealEntries.isNotEmpty()) {
+                        if (expandedMeal && mealEntries.isNotEmpty()) {
                             Text("B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
                             mealEntries.forEach { entry ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(entry.product.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                         Text("${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${entry.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 11.sp)
+                                        Text("B ${formatAmount(entry.proteinGrams)} g · T ${formatAmount(entry.fatGrams)} g · W ${formatAmount(entry.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
                                             OutlinedButton(onClick = {
@@ -439,9 +445,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                                     if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
                                                 }
                                             }, modifier = Modifier.weight(0.7f)) { Text("+10") }
-                                            OutlinedButton(onClick = {
-                                                if (database.deleteEntry(entry.id)) entries.removeAll { it.id == entry.id }
-                                            }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
+                                            OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
                                         }
                                     }
                                 }
@@ -463,6 +467,21 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         )
     }
 
+    entryPendingDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { entryPendingDelete = null },
+            title = { Text("Usunąć wpis z dziennika?") },
+            text = { Text("Produkt: ${entry.product.name}\nIlość: ${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}\nWartość zostanie odjęta od podsumowania dnia.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (database.deleteEntry(entry.id)) entries.removeAll { it.id == entry.id }
+                    entryPendingDelete = null
+                }) { Text("Usuń wpis") }
+            },
+            dismissButton = { TextButton(onClick = { entryPendingDelete = null }) { Text("Anuluj") } }
+        )
+    }
+
     selectedEntryForEdit?.let { entry ->
         AlertDialog(
             onDismissRequest = { selectedEntryForEdit = null },
@@ -470,7 +489,18 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(entry.product.name)
-                    OutlinedTextField(editAmount, { editAmount = it }, label = { Text("Ilość w ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(
+                        value = editAmount,
+                        onValueChange = { raw ->
+                            val filtered = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(12)
+                            val separatorIndex = filtered.indexOfFirst { it == '.' || it == ',' }
+                            editAmount = if (separatorIndex < 0) filtered else filtered.substring(0, separatorIndex + 1) +
+                                filtered.substring(separatorIndex + 1).filterNot { it == '.' || it == ',' }
+                        },
+                        label = { Text("Ilość w ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
                 }
             },
             confirmButton = {
