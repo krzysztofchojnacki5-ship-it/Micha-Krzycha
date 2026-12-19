@@ -390,10 +390,21 @@ class FoodDatabaseHelper(context: Context) :
                 normalizeProductName(row.second).takeIf { it.isNotBlank() }?.let { it to row.first }
             }.toMap().toMutableMap()
 
+            val seenBatchKeys = mutableSetOf<String>()
             products.forEach { product ->
                 val cleanName = product.name.trim()
                 val normalizedName = normalizeProductName(cleanName)
-                val matchedId = product.barcode?.takeIf { it.isNotBlank() }?.let(byBarcode::get)
+                val barcode = product.barcode?.trim()?.takeIf { it.isNotBlank() }
+                if (cleanName.isBlank() || cleanName.length > 180 || !product.hasPlausibleMacroTotal) {
+                    duplicates++
+                    return@forEach
+                }
+                val batchKey = barcode?.let { "ean:$it" } ?: "name:$normalizedName"
+                if (!seenBatchKeys.add(batchKey)) {
+                    duplicates++
+                    return@forEach
+                }
+                val matchedId = barcode?.let(byBarcode::get)
                     ?: normalizedName.takeIf { it.isNotBlank() }?.let(byName::get)
                 val values = ContentValues().apply {
                     put("name", cleanName)
@@ -401,12 +412,12 @@ class FoodDatabaseHelper(context: Context) :
                     put("protein", product.proteinPer100)
                     put("fat", product.fatPer100)
                     put("carbohydrates", product.carbohydratesPer100)
-                    if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
-                    product.barcode?.takeIf { it.isNotBlank() }?.let { put("barcode", it) }
+                    // Missing optional provider fields must not erase richer local catalogue data.
+                    product.unitWeightGrams?.let { put("unit_weight_grams", it) }
+                    barcode?.let { put("barcode", it) }
                     put("nutrition_basis", product.nutritionBasis.name)
-                    if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
-                    val nutrientJson = encodeNutrientProfile(product.nutrientProfile)
-                    if (nutrientJson == null) putNull("nutrient_profile_json") else put("nutrient_profile_json", nutrientJson)
+                    product.densityGramsPerMl?.let { put("density_grams_per_ml", it) }
+                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 if (matchedId != null) {
                     if (!updateExisting) {
