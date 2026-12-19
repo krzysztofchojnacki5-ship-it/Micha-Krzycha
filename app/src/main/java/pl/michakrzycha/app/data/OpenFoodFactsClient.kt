@@ -97,7 +97,7 @@ object OpenFoodFactsClient {
                 return block()
             } catch (error: TransientServiceException) {
                 if (attempt >= 2) throw error
-                delay(500L shl attempt)
+                delay(500L * (1L shl attempt))
                 attempt++
             }
         }
