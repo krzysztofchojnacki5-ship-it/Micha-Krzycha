@@ -1291,7 +1291,7 @@ private fun FoodCatalog(
                     OutlinedButton(
                         onClick = {
                             selectedProduct = suggestion
-                            amount = "100"
+                            amount = database.getLastUsedAmount(suggestion.id)?.let(::formatAmount) ?: "100"
                             amountMode = if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                             unitWeight = suggestion.unitWeightGrams?.toString() ?: ""
                             message = null
@@ -1488,7 +1488,7 @@ private fun FoodCatalog(
                                     val inserted = database.insertProduct(remote)
                                     onProductsChanged()
                                     selectedProduct = remote
-                                    amount = "100"
+                                    amount = database.getLastUsedAmount(remote.id)?.let(::formatAmount) ?: "100"
                                     amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     unitWeight = remote.unitWeightGrams?.toString() ?: ""
                                     message = if (inserted) "Produkt zapisany w lokalnej bazie. Ustaw porcję i dodaj ją do wybranego posiłku." else "Produkt wybrany. Ustaw porcję i dodaj ją do wybranego posiłku."
@@ -1641,7 +1641,7 @@ private fun FoodCatalog(
                             Button(
                                 onClick = {
                                     selectedProduct = product
-                                    amount = "100"
+                                    amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100"
                                     amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     unitWeight = product.unitWeightGrams?.toString() ?: ""
                                     message = null
@@ -1671,7 +1671,7 @@ private fun FoodCatalog(
                         Text("Dodajesz do: ${selectedMeal.label}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text("Wartości na 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}: ${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 10.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
+                    OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
                     OutlinedButton(onClick = {
                         amountMode = "piece"
                         amount = "1"
@@ -1828,7 +1828,7 @@ private fun FoodCatalog(
                             if (selectedProduct?.id == updated.id) {
                                 selectedProduct = updated
                                 amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                amount = "100"
+                                amount = database.getLastUsedAmount(updated.id)?.let(::formatAmount) ?: "100"
                             }
                             message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
                         } else message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
