@@ -12,6 +12,14 @@ class FoodBarcodeValidatorTest {
     }
 
     @Test
+    fun preservesEightDigitEan8OrUpcEAndRejectsUnsupportedLengthsAndBadChecksums() {
+        assertEquals("96385074", FoodBarcodeValidator.normalize("96385074"))
+        assertNull(FoodBarcodeValidator.normalize("123456789"))
+        assertNull(FoodBarcodeValidator.normalize("12345678901"))
+        assertNull(FoodBarcodeValidator.normalize("5901234123456"))
+    }
+
+    @Test
     fun rejectsTooShortTooLongAndNonNumericValues() {
         assertNull(FoodBarcodeValidator.normalize("1234567"))
         assertNull(FoodBarcodeValidator.normalize("123456789012345678901234567890123"))
