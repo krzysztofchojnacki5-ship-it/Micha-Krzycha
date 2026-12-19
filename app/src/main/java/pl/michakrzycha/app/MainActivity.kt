@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -207,7 +208,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
 
-    var selectedTab by remember { mutableStateOf("DZIENNIK") }
+    var selectedTab by rememberSaveable { mutableStateOf("DZIENNIK") }
 
     Column(Modifier.fillMaxSize().background(Forest).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(22.dp)) {
@@ -219,10 +220,32 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Text("0.2.1", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
+        val navigationTabs = listOf(
+            "DZIENNIK" to "📒 Dziennik",
+            "WAGA" to "⚖️ Waga",
+            "PROFIL" to "👤 Profil",
+            "CELE" to "🎯 Cele",
+            "HISTORIA" to "📈 Historia",
+            "NARZĘDZIA" to "🧰 Narzędzia"
+        )
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("DZIENNIK", "WAGA", "PROFIL", "CELE", "HISTORIA", "NARZĘDZIA").forEach { tab ->
-                if (selectedTab == tab) Button(onClick = { selectedTab = tab }) { Text(tab, fontSize = 11.sp) }
-                else OutlinedButton(onClick = { selectedTab = tab }) { Text(tab, fontSize = 11.sp) }
+            navigationTabs.forEach { (tab, label) ->
+                if (selectedTab == tab) Button(onClick = { selectedTab = tab }) { Text(label, fontSize = 11.sp) }
+                else OutlinedButton(onClick = { selectedTab = tab }) { Text(label, fontSize = 11.sp) }
+            }
+        }
+        val tabDescriptions = mapOf(
+            "DZIENNIK" to "Bilans dnia, makroskładniki, BMI i Twoje posiłki.",
+            "WAGA" to "Dodawaj pomiary i obserwuj zmianę masy ciała.",
+            "PROFIL" to "Dane potrzebne do obliczeń i szacowania zapotrzebowania.",
+            "CELE" to "Ustaw własne dzienne limity kalorii i makroskładników.",
+            "HISTORIA" to "Analizuj wcześniejsze dni i swoje postępy.",
+            "NARZĘDZIA" to "Szablony posiłków oraz import i eksport danych."
+        )
+        if (selectedTab != "DZIENNIK") {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(navigationTabs.first { it.first == selectedTab }.second.substringAfter(' '), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tabDescriptions[selectedTab].orEmpty(), color = Pale, fontSize = 11.sp)
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
