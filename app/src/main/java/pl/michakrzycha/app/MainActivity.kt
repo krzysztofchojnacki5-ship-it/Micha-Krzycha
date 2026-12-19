@@ -1679,6 +1679,7 @@ private fun FoodCatalog(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isAddingEntry) "Dodawanie…" else "Dodaj porcję do dziennika") }
                         }
+                    }
                     },
                     confirmButton = {},
                     dismissButton = {
