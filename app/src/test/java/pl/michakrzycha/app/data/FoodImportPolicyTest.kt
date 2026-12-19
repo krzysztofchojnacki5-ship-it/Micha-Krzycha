@@ -35,6 +35,13 @@ class FoodImportPolicyTest {
     }
 
     @Test
+    fun rejectsMalformedStandardGtinBeforeImport() {
+        assertFalse(FoodImportPolicy.isImportable(product(barcode = "5901234123458")))
+        assertFalse(FoodImportPolicy.isImportable(product(barcode = "59012A4123457")))
+        assertTrue(FoodImportPolicy.isImportable(product(barcode = "123456")))
+    }
+
+    @Test
     fun barcodeTakesPrecedenceInBatchDeduplicationKey() {
         assertEquals("ean:5901234123457", FoodImportPolicy.batchKey(product()))
         assertEquals("name:jogurt naturalny", FoodImportPolicy.batchKey(product(barcode = null)))
