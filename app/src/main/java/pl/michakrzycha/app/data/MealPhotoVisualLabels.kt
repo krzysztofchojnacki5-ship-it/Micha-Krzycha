@@ -102,7 +102,14 @@ data class MealPhotoVisualLabel(
             "blueberry" to "Borówki",
             "watermelon" to "Arbuz",
             "mango" to "Mango",
-            "lemon" to "Cytryna"
+            "lemon" to "Cytryna",
+            "bread roll" to "Bułka",
+            "roll" to "Bułka",
+            "bagel" to "Bajgiel",
+            "croissant" to "Rogal",
+            "noodle" to "Makaron",
+            "noodles" to "Makaron",
+            "sauce" to "Sos"
         )
     }
 }
