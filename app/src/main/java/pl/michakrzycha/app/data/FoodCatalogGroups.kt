@@ -46,6 +46,7 @@ object FoodCatalogGroups {
             hasPrefix(
                 categoryWords, "jablk", "banan", "gruszk", "pomarancz", "mandarynk", "winogron",
                 "truskawk", "malin", "borow", "jagod", "wisni", "czere", "sliwk",
+                "porzeczk", "jez", "zurawin", "papaj", "pomelo", "liczi", "marakuj",
                 "brzoskw", "nektaryn", "kiwi", "mango", "ananas", "arbuz", "melon",
                 "grejpfrut", "awokado", "cytryn", "granat", "fig", "daktyl", "rodzyn",
                 "morel", "owoc"
