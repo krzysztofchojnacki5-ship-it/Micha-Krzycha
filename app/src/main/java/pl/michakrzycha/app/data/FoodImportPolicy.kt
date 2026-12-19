@@ -10,10 +10,18 @@ internal object FoodImportPolicy {
         return name.isNotEmpty() &&
             name.length <= 180 &&
             product.hasPlausibleMacroTotal &&
+            barcodeIsValid(product.barcode) &&
             product.caloriesPer100.isFinite() &&
             product.proteinPer100.isFinite() &&
             product.fatPer100.isFinite() &&
             product.carbohydratesPer100.isFinite()
+    }
+
+    private fun barcodeIsValid(raw: String?): Boolean {
+        val barcode = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return true
+        if (barcode.any { it !in '0'..'9' }) return false
+        return barcode.length !in setOf(8, 12, 13, 14) ||
+            FoodBarcodeValidator.normalize(barcode) != null
     }
 
     fun batchKey(product: FoodProduct): String {
