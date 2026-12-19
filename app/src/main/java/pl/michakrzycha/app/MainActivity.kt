@@ -312,7 +312,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             if (bmiProfile.isValid()) {
                                 Text(String.format(java.util.Locale.US, "%.1f", bmiProfile.bmi), color = Mint, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(bmiProfile.bmiCategory, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Obliczenie wykorzystuje wzrost z profilu i " + if (latestWeight != null) "ostatni pomiar masy ciała." else "masę ciała z profilu.", color = Pale, fontSize = 10.sp)
+                                Text("Masa ciała: ${String.format(java.util.Locale("pl", "PL"), "%.1f", bmiProfile.weightKg)} kg", color = Pale, fontSize = 11.sp)
+                                Text(
+                                    "Orientacyjny zakres masy dla BMI 18,5–24,9: ${String.format(java.util.Locale("pl", "PL"), "%.1f", bmiProfile.healthyWeightRangeKg.start)}–${String.format(java.util.Locale("pl", "PL"), "%.1f", bmiProfile.healthyWeightRangeKg.endInclusive)} kg",
+                                    color = Pale,
+                                    fontSize = 10.sp
+                                )
+                                Text("Wynik na podstawie wzrostu z profilu i " + if (latestWeight != null) "ostatniego zapisanego pomiaru." else "masy ciała z profilu.", color = Pale, fontSize = 10.sp)
                             } else {
                                 Text("Uzupełnij wzrost i masę ciała w zakładce Profil, aby obliczyć BMI.", color = Pale, fontSize = 11.sp)
                             }
