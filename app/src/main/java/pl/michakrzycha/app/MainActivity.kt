@@ -74,6 +74,7 @@ import pl.michakrzycha.app.data.SavedFoodPortion
 import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.MealTemplateCsvTransfer
 import pl.michakrzycha.app.data.OpenFoodFactsClient
+import pl.michakrzycha.app.data.FoodSearchCache
 import pl.michakrzycha.app.data.UserProfile
 import pl.michakrzycha.app.data.BodyWeightEntry
 import pl.michakrzycha.app.data.BodyWeightTrendCalculator
@@ -1292,7 +1293,6 @@ private fun FoodCatalog(
     var onlineLoading by remember { mutableStateOf(false) }
     var onlineRequestId by remember { mutableIntStateOf(0) }
     var autoOnlineSearch by rememberSaveable { mutableStateOf(true) }
-    var onlineQueryCache by remember { mutableStateOf<Map<String, List<FoodProduct>>>(emptyMap()) }
     var barcodeQuery by remember { mutableStateOf("") }
     var barcodeLoading by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -1374,8 +1374,7 @@ private fun FoodCatalog(
         }
         delay(900)
         if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
-        val cacheKey = query.lowercase(Locale("pl", "PL")).replace(Regex("\\s+"), " ")
-        val cached = onlineQueryCache[cacheKey]
+        val cached = FoodSearchCache.get(query)
         onlineSearchTerm = query
         if (cached != null) {
             onlineProducts = cached
@@ -1390,10 +1389,7 @@ private fun FoodCatalog(
             val results = OpenFoodFactsClient.search(query)
             if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
             onlineProducts = results
-            val updatedCache = LinkedHashMap(onlineQueryCache)
-            updatedCache[cacheKey] = results
-            while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
-            onlineQueryCache = updatedCache
+            FoodSearchCache.put(query, results)
             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
         } catch (error: CancellationException) {
             throw error
@@ -1598,10 +1594,9 @@ private fun FoodCatalog(
                     val requestId = onlineRequestId + 1
                     onlineRequestId = requestId
                     scope.launch {
-                        val cacheKey = query.lowercase(Locale("pl", "PL")).replace(Regex("\\s+"), " ")
                         onlineSearchTerm = query
                         message = null
-                        val cached = onlineQueryCache[cacheKey]
+                        val cached = FoodSearchCache.get(query)
                         if (cached != null) {
                             onlineProducts = cached
                             message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
@@ -1614,10 +1609,7 @@ private fun FoodCatalog(
                             val results = OpenFoodFactsClient.search(query)
                             if (requestId != onlineRequestId || search.trim() != query) return@launch
                             onlineProducts = results
-                            val updatedCache = LinkedHashMap(onlineQueryCache)
-                            updatedCache[cacheKey] = results
-                            while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
-                            onlineQueryCache = updatedCache
+                            FoodSearchCache.put(query, results)
                             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
                         } catch (error: CancellationException) {
                             throw error
