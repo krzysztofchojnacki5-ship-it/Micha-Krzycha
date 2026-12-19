@@ -1012,7 +1012,20 @@ private fun FoodCatalog(
                     enabled = !barcodeLoading && barcodeQuery.length in 8..32
                 ) { Text("Szukaj") }
             }
-            OutlinedTextField(search, { search = it }, label = { Text("Szukaj w zapisanych produktach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = { Text("Nazwa produktu, np. skyr, banan, ryż") },
+                leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
+                trailingIcon = {
+                    if (search.isNotBlank()) {
+                        TextButton(onClick = { search = ""; onlineProducts = emptyList(); message = null }) { Text("Wyczyść") }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Text("Wyszukiwanie lokalne działa od razu. Wyszukiwanie online uruchamiasz osobnym przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
             Button(
                 onClick = {
                     scope.launch {
@@ -1020,8 +1033,8 @@ private fun FoodCatalog(
                         onlineProducts = emptyList()
                         message = null
                         try {
-                            onlineProducts = OpenFoodFactsClient.search(search)
-                            if (onlineProducts.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych."
+                            onlineProducts = OpenFoodFactsClient.search(search.trim())
+                            if (onlineProducts.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
                         } catch (error: Exception) {
                             message = error.message ?: "Nie udało się połączyć z bazą produktów."
                         } finally {
@@ -1031,25 +1044,34 @@ private fun FoodCatalog(
                 },
                 enabled = !onlineLoading && search.trim().length >= 2,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (onlineLoading) "Szukam online…" else "Szukaj również online") }
-            Text("Wyniki online · Open Food Facts", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            onlineProducts.forEach { remote ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(remote.name, color = Color.White, fontWeight = FontWeight.Medium)
-                        Text("${remote.caloriesPer100.toInt()} kcal · B ${remote.proteinPer100} g · T ${remote.fatPer100} g · W ${remote.carbohydratesPer100} g / 100 ${if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
-                    }
-                    Button(onClick = {
-                        database.insertProduct(remote)
-                        onProductsChanged()
-                        val saved = onAddEntry(remote, 100.0)
-                        val unit = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                        message = if (saved) {
-                            "Dodano ${remote.name} · 100 $unit do dziennika (${remote.caloriesPer100.toInt()} kcal)."
-                        } else {
-                            "Nie udało się dodać produktu do dziennika. Spróbuj ponownie."
+            ) { Text(if (onlineLoading) "Szukam online…" else "🌐 Szukaj w bazie online") }
+            if (onlineLoading) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Mint, strokeWidth = 2.dp)
+                    Text("  Przeszukuję Open Food Facts…", color = Pale, fontSize = 11.sp)
+                }
+            }
+            if (onlineProducts.isNotEmpty()) {
+                Text("WYNIKI ONLINE · ${onlineProducts.size}", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                onlineProducts.forEach { remote ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(remote.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("${remote.caloriesPer100.toInt()} kcal · B ${formatAmount(remote.proteinPer100)} g · T ${formatAmount(remote.fatPer100)} g · W ${formatAmount(remote.carbohydratesPer100)} g / 100 ${if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                            Button(
+                                onClick = {
+                                    val inserted = database.insertProduct(remote)
+                                    onProductsChanged()
+                                    selectedProduct = remote
+                                    amount = "100"
+                                    amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                    unitWeight = remote.unitWeightGrams?.toString() ?: ""
+                                    message = if (inserted) "Produkt zapisany w lokalnej bazie. Ustaw porcję i dodaj ją do wybranego posiłku." else "Produkt wybrany. Ustaw porcję i dodaj ją do wybranego posiłku."
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Wybierz i ustaw porcję") }
                         }
-                    }) { Text(if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "Dodaj 100 ml" else "Dodaj 100 g") }
+                    }
                 }
             }
             if (onlineProducts.isNotEmpty()) {
@@ -1074,25 +1096,39 @@ private fun FoodCatalog(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { favoritesOnly = !favoritesOnly }) {
-                    Text(if (favoritesOnly) "★ Tylko ulubione" else "Pokaż ulubione")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (favoritesOnly) {
+                    Button(onClick = { favoritesOnly = false }, modifier = Modifier.weight(1f)) { Text("★ Ulubione · aktywne") }
+                } else {
+                    OutlinedButton(onClick = { favoritesOnly = true }, modifier = Modifier.weight(1f)) { Text("☆ Tylko ulubione") }
                 }
-                OutlinedButton(onClick = {
-                    sortMode = when (sortMode) {
-                        "NAME" -> "CALORIES_ASC"
-                        "CALORIES_ASC" -> "PROTEIN_DESC"
-                        else -> "NAME"
-                    }
-                }) {
+                OutlinedButton(
+                    onClick = {
+                        sortMode = when (sortMode) {
+                            "NAME" -> "CALORIES_ASC"
+                            "CALORIES_ASC" -> "PROTEIN_DESC"
+                            else -> "NAME"
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(when (sortMode) {
                         "CALORIES_ASC" -> "Sort: kcal ↑"
                         "PROTEIN_DESC" -> "Sort: białko ↓"
-                        else -> "Sort: nazwa"
+                        else -> "Sort: A–Z"
                     })
                 }
             }
-            Text(visibleProducts.size.toString() + " produktów", color = Pale, fontSize = 10.sp)
+            Text(
+                if (visibleProducts.isEmpty()) {
+                    if (favoritesOnly) "Brak ulubionych produktów pasujących do wyszukiwania." else "Brak produktów pasujących do wyszukiwania."
+                } else "${visibleProducts.size} produktów w lokalnej bazie",
+                color = Pale,
+                fontSize = 10.sp
+            )
+            if (visibleProducts.isEmpty() && search.isBlank() && !favoritesOnly) {
+                Text("Twoja baza jest gotowa na kolejne produkty. Dodaj własny produkt, zaimportuj CSV albo skorzystaj z wyszukiwania online.", color = Pale, fontSize = 11.sp)
+            }
             visibleProducts.forEach { product ->
                 val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
                 Card(
