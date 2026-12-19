@@ -1825,7 +1825,7 @@ private fun FoodCatalog(
                                         val cacheKey = "ean:" + scanned.trim()
                                         val cached = FoodSearchCache.get(cacheKey)
                                         val product = cached?.firstOrNull() ?: OpenFoodFactsClient.lookupBarcode(scanned)
-                                        if (cached == null) FoodSearchCache.put(cacheKey, listOfNotNull(product))
+                                        if (cached.isNullOrEmpty()) FoodSearchCache.put(cacheKey, listOfNotNull(product))
                                         onlineSearchTerm = "kod: " + scanned
                                         onlineProducts = listOfNotNull(product)
                                         if (product != null) {
@@ -1835,7 +1835,7 @@ private fun FoodCatalog(
                                             if ((imported?.inserted ?: 0) > 0) onProductsChanged()
                                         }
                                         message = when {
-                                            cached != null -> "Znaleziono lokalnie: " + (product?.name ?: "brak produktu")
+                                            !cached.isNullOrEmpty() -> "Znaleziono lokalnie: " + product!!.name
                                             product == null -> "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts."
                                             else -> "Znaleziono: " + product.name
                                         }
