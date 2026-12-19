@@ -288,6 +288,23 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
+    /**
+     * Returns products most often added to the journal, with most recently used products
+     * breaking ties. Products not yet used are shown only as a fallback for a new journal.
+     */
+    fun getSuggestedProducts(limit: Int = 12): List<FoodProduct> {
+        val safeLimit = limit.coerceIn(1, 50)
+        val rankedIds = readableDatabase.rawQuery(
+            "SELECT product_id FROM $TABLE_ENTRIES GROUP BY product_id ORDER BY COUNT(*) DESC, MAX(entry_date) DESC LIMIT ?",
+            arrayOf(safeLimit.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        val productsById = getAllProducts().associateBy { it.id }
+        val ranked = rankedIds.mapNotNull(productsById::get)
+        return if (ranked.isNotEmpty()) ranked else getAllProducts().take(safeLimit)
+    }
+
     /** Searches normalized name tokens in any order, supports exact barcodes and optional unit filtering. */
     fun searchProducts(
         query: String,
