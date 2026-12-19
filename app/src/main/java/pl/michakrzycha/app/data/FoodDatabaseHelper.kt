@@ -167,11 +167,20 @@ class FoodDatabaseHelper(context: Context) :
         if (sourceDate == targetDate) return 0
         val source = getEntriesForDate(sourceDate)
         if (source.isEmpty()) return 0
+        val alreadyPresent = getEntriesForDate(targetDate)
+            .groupingBy { Triple(it.product.id, it.meal.name, it.amountGrams) }
+            .eachCount().toMutableMap()
         val db = writableDatabase
         var copied = 0
         db.beginTransaction()
         try {
             source.forEach { entry ->
+                val key = Triple(entry.product.id, entry.meal.name, entry.amountGrams)
+                val existingCount = alreadyPresent[key] ?: 0
+                if (existingCount > 0) {
+                    alreadyPresent[key] = existingCount - 1
+                    return@forEach
+                }
                 val values = ContentValues().apply {
                     put("id", UUID.randomUUID().toString())
                     put("entry_date", targetDate)
