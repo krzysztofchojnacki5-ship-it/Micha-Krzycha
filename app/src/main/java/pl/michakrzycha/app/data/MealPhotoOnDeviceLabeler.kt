@@ -16,9 +16,21 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 object MealPhotoOnDeviceLabeler {
     suspend fun analyze(photo: PreparedMealPhoto): List<MealPhotoVisualLabel> {
         require(photo.isValid()) { "Zdjęcie nie przeszło walidacji." }
-        val bitmap = BitmapFactory.decodeByteArray(photo.jpegBytes, 0, photo.jpegBytes.size)
-            ?: error("Nie udało się odczytać przygotowanego zdjęcia.")
-        val labeler: ImageLabeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+        val bitmap = try {
+            BitmapFactory.decodeByteArray(photo.jpegBytes, 0, photo.jpegBytes.size)
+                ?: error("Nie udało się odczytać przygotowanego zdjęcia.")
+        } catch (_: OutOfMemoryError) {
+            error("Brakuje pamięci na analizę tego zdjęcia.")
+        }
+        val labeler: ImageLabeler = try {
+            ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+        } catch (error: Exception) {
+            bitmap.recycle()
+            throw error
+        } catch (error: OutOfMemoryError) {
+            bitmap.recycle()
+            throw IllegalStateException("Brakuje pamięci na uruchomienie modelu obrazu.", error)
+        }
         return try {
             val labels = suspendCancellableCoroutine { continuation ->
                 labeler.process(InputImage.fromBitmap(bitmap, 0))
