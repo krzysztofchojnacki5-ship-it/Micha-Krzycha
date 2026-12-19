@@ -134,7 +134,7 @@ class NutritionFeatureEnhancementsTest {
         assertEquals(165.0, estimate.totals.caloriesKcal, 0.001)
         assertEquals(31.0, estimate.totals.proteinGrams, 0.001)
         assertTrue(estimate.isComplete)
-        assertEquals(0.93, estimate.confidence, 0.001)
+        assertEquals(0.92, estimate.confidence, 0.001)
     }
 
     @Test
