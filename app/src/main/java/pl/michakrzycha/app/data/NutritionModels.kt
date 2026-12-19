@@ -21,8 +21,18 @@ enum class NutritionBasis { GRAMS, MILLILITERS }
 /** Normalizes EAN/UPC input before it is sent to the product lookup service. */
 object FoodBarcodeValidator {
     fun normalize(raw: String): String? {
+        // Scanner input must be ASCII digits; Unicode numeral lookalikes are not GTIN data.
         val value = raw.trim()
-        return value.takeIf { it.length in 8..32 && it.all(Char::isDigit) }
+        if (value.length !in 8..14 || value.any { it !in '0'..'9' }) return null
+        // Eight-digit scans include both EAN-8 and UPC-E; preserve them for provider lookup.
+        if (value.length == 8) return value
+        if (value.length !in setOf(12, 13, 14)) return null
+        val digits = value.map { it - '0' }
+        val weightedSum = digits.dropLast(1).asReversed().mapIndexed { index, digit ->
+            digit * if (index % 2 == 0) 3 else 1
+        }.sum()
+        val expectedCheckDigit = (10 - weightedSum % 10) % 10
+        return value.takeIf { digits.last() == expectedCheckDigit }
     }
 }
 
@@ -199,10 +209,11 @@ object FoodPortionCalculator {
     }
 
     fun convertAmount(amount: Double, from: NutritionBasis, to: NutritionBasis, densityGramsPerMl: Double?): Double? {
-        if (!amount.isFinite() || amount <= 0.0) return null
+        // Keep direct and density-based conversions under the same safety ceiling.
+        if (!amount.isFinite() || amount !in 0.000001..100000.0) return null
         if (from == to) return amount
         val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
         val converted = if (from == NutritionBasis.GRAMS) amount / density else amount * density
-        return converted.takeIf { it.isFinite() && it > 0.0 }
+        return converted.takeIf { it.isFinite() && it in 0.000001..100000.0 }
     }
 }
