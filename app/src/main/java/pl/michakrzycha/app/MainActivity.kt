@@ -2409,36 +2409,59 @@ private fun FoodCatalog(
             OutlinedButton(onClick = { showAddForm = !showAddForm }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (showAddForm) "Anuluj dodawanie produktu" else "+ Dodaj własny produkt")
             }
-            if (showAddForm) AddProductForm(
-                onSave = { product ->
-                    if (database.insertProduct(product)) {
-                        onProductsChanged()
-                        selectedProduct = product
-                        amount = "100"
-                        amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                        unitWeight = product.unitWeightGrams?.toString() ?: ""
-                        showAddForm = false
-                        message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
-                    } else message = "Produkt o tej nazwie już istnieje. Wyszukaj go w bazie i wybierz."
-                }
-            )
-            editingProduct?.let { product ->
-                AddProductForm(
-                    initialProduct = product,
-                    onSave = { updated ->
-                        if (database.updateProduct(updated)) {
-                            onProductsChanged()
-                            editingProduct = null
-                            if (selectedProduct?.id == updated.id) {
-                                selectedProduct = updated
-                                amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                amount = database.getLastUsedAmount(updated.id)?.let(::formatAmount) ?: "100"
-                            }
-                            message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
-                        } else message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
-                    }
+            if (showAddForm) {
+                AlertDialog(
+                    onDismissRequest = { showAddForm = false },
+                    title = { Text("Dodaj własny produkt") },
+                    text = {
+                        Box(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                            AddProductForm(
+                                onSave = { product ->
+                                    if (database.insertProduct(product)) {
+                                        onProductsChanged()
+                                        selectedProduct = product
+                                        amount = "100"
+                                        amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                        unitWeight = product.unitWeightGrams?.toString() ?: ""
+                                        showAddForm = false
+                                        message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
+                                    } else message = "Produkt o tej nazwie już istnieje. Wyszukaj go w bazie i wybierz."
+                                }
+                            )
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { showAddForm = false }) { Text("Anuluj") } },
+                    containerColor = ForestCard
                 )
-                OutlinedButton(onClick = { editingProduct = null }, modifier = Modifier.fillMaxWidth()) { Text("Anuluj edycję") }
+            }
+            editingProduct?.let { product ->
+                AlertDialog(
+                    onDismissRequest = { editingProduct = null },
+                    title = { Text("Edytuj produkt") },
+                    text = {
+                        Box(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                            AddProductForm(
+                                initialProduct = product,
+                                onSave = { updated ->
+                                    if (database.updateProduct(updated)) {
+                                        onProductsChanged()
+                                        editingProduct = null
+                                        if (selectedProduct?.id == updated.id) {
+                                            selectedProduct = updated
+                                            amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                            amount = database.getLastUsedAmount(updated.id)?.let(::formatAmount) ?: "100"
+                                        }
+                                        message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
+                                    } else message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
+                                }
+                            )
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { editingProduct = null }) { Text("Anuluj edycję") } },
+                    containerColor = ForestCard
+                )
             }
         }
     }
