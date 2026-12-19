@@ -12,6 +12,13 @@ data class MealPhotoVisualLabel(
     val isUsefulSearchHint: Boolean
         get() = displayName.lowercase() !in setOf("jedzenie", "potrawa", "składnik")
 
+    val confidenceDescription: String
+        get() = when {
+            confidence >= 0.75 -> "wysoka"
+            confidence >= 0.55 -> "średnia"
+            else -> "niska"
+        }
+
     fun isValid(): Boolean =
         rawLabel.isNotBlank() && rawLabel.length <= 120 &&
             confidence.isFinite() && confidence in 0.0..1.0
