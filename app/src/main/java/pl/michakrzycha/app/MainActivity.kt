@@ -767,18 +767,19 @@ private fun FoodCatalog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(remote.name, color = Color.White, fontWeight = FontWeight.Medium)
-                        Text("${remote.caloriesPer100.toInt()} kcal · B ${remote.proteinPer100} g · T ${remote.fatPer100} g · W ${remote.carbohydratesPer100} g / 100 g", color = Pale, fontSize = 10.sp)
+                        Text("${remote.caloriesPer100.toInt()} kcal · B ${remote.proteinPer100} g · T ${remote.fatPer100} g · W ${remote.carbohydratesPer100} g / 100 ${if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                     }
                     Button(onClick = {
                         database.insertProduct(remote)
                         onProductsChanged()
                         val saved = onAddEntry(remote, 100.0)
+                        val unit = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                         message = if (saved) {
-                            "Dodano ${remote.name} · 100 g do dziennika (${remote.caloriesPer100.toInt()} kcal)."
+                            "Dodano ${remote.name} · 100 $unit do dziennika (${remote.caloriesPer100.toInt()} kcal)."
                         } else {
                             "Nie udało się dodać produktu do dziennika. Spróbuj ponownie."
                         }
-                    }) { Text("Dodaj 100 g") }
+                    }) { Text(if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "Dodaj 100 ml" else "Dodaj 100 g") }
                 }
             }
             if (onlineProducts.isNotEmpty()) {
@@ -798,7 +799,7 @@ private fun FoodCatalog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(product.name, color = Color.White, fontWeight = FontWeight.Medium)
-                        Text("${product.caloriesPer100.toInt()} kcal · B ${product.proteinPer100} g · T ${product.fatPer100} g · W ${product.carbohydratesPer100} g / 100 g", color = Pale, fontSize = 10.sp)
+                        Text("${product.caloriesPer100.toInt()} kcal · B ${product.proteinPer100} g · T ${product.fatPer100} g · W ${product.carbohydratesPer100} g / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                     }
                     OutlinedButton(onClick = {
                         database.setFavorite(product.id, !favorite.value)
