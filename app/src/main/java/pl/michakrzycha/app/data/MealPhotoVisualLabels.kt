@@ -42,6 +42,17 @@ data class MealPhotoVisualLabel(
             "egg" to "Jajko",
             "rice" to "Ryż",
             "seafood" to "Owoce morza",
+            "fish" to "Ryby",
+            "legume" to "Rośliny strączkowe",
+            "grain" to "Zboża",
+            "nut" to "Orzechy",
+            "potato" to "Ziemniaki",
+            "chicken" to "Kurczak",
+            "beef" to "Wołowina",
+            "pork" to "Wieprzowina",
+            "cheese" to "Ser",
+            "milk" to "Mleko",
+            "yogurt" to "Jogurt",
             "sandwich" to "Kanapka",
             "snack" to "Przekąska"
         )
