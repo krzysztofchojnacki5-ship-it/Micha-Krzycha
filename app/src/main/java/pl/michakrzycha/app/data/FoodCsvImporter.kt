@@ -212,27 +212,68 @@ object FoodCsvImporter {
         var fields = mutableListOf<String>()
         val field = StringBuilder()
         var quoted = false
+        var quoteClosed = false
+        var fieldStarted = false
         var index = 0
+
+        fun append(value: Char) {
+            if (field.length >= MAX_CSV_FIELD_CHARS) {
+                throw IllegalArgumentException("Pole CSV przekracza limit $MAX_CSV_FIELD_CHARS znaków.")
+            }
+            field.append(value)
+        }
+
+        fun finishField() {
+            fields += field.toString()
+            field.setLength(0)
+            quoted = false
+            quoteClosed = false
+            fieldStarted = false
+        }
+
+        fun finishRecord() {
+            finishField()
+            if (fields.any { it.isNotBlank() }) records += fields
+            fields = mutableListOf()
+        }
+
         while (index < text.length) {
             val char = text[index]
             when {
-                char == '"' && quoted && index + 1 < text.length && text[index + 1] == '"' -> {
-                    field.append('"'); index++
+                quoted && char == '"' && index + 1 < text.length && text[index + 1] == '"' -> {
+                    append('"')
+                    index++
                 }
-                char == '"' -> quoted = !quoted
-                char == delimiter && !quoted -> {
-                    fields += field.toString(); field.setLength(0)
+                quoted && char == '"' -> {
+                    quoted = false
+                    quoteClosed = true
                 }
-                (char == '\n' || char == '\r') && !quoted -> {
-                    fields += field.toString(); field.setLength(0)
-                    if (fields.any { it.isNotBlank() }) records += fields
-                    fields = mutableListOf()
+                quoted -> append(char)
+                quoteClosed && char == delimiter -> finishField()
+                quoteClosed && (char == '\n' || char == '\r') -> {
+                    finishRecord()
                     if (char == '\r' && index + 1 < text.length && text[index + 1] == '\n') index++
                 }
-                else -> field.append(char)
+                quoteClosed && (char == ' ' || char == '\t') -> Unit
+                quoteClosed -> throw IllegalArgumentException("Nieoczekiwany znak po zamknięciu pola tekstowego CSV.")
+                char == '"' && !fieldStarted && field.isEmpty() -> {
+                    quoted = true
+                    fieldStarted = true
+                }
+                char == '"' -> throw IllegalArgumentException("Cudzysłów w niecytowanym polu CSV.")
+                char == delimiter -> finishField()
+                char == '\n' || char == '\r' -> {
+                    finishRecord()
+                    if (char == '\r' && index + 1 < text.length && text[index + 1] == '\n') index++
+                }
+                else -> {
+                    append(char)
+                    if (!char.isWhitespace()) fieldStarted = true
+                }
             }
             index++
         }
+
         if (quoted) throw IllegalArgumentException("Niezamknięte pole tekstowe w CSV.")
         fields += field.toString()
         if (fields.any { it.isNotBlank() }) records += fields
@@ -242,6 +283,7 @@ object FoodCsvImporter {
     private const val MAX_CSV_CHARS = 20_000_000
     private const val MAX_CSV_ROWS = 100_001
     private const val MAX_CSV_COLUMNS = 64
+    private const val MAX_CSV_FIELD_CHARS = 4096
 
     private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubleOrNull()
 }
