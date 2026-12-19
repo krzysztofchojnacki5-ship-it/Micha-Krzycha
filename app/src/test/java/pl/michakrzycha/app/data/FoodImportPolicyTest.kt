@@ -57,4 +57,18 @@ class FoodImportPolicyTest {
         assertEquals("ean:5901234123457", FoodImportPolicy.batchKey(product()))
         assertEquals("name:jogurt naturalny", FoodImportPolicy.batchKey(product(barcode = null)))
     }
+
+    @Test
+    fun sameNamedProductsFromDifferentRetailersHaveDifferentIdentityKeys() {
+        val lidl = product(barcode = null).copy(brand = "Pilos", stores = "Lidl")
+        val biedronka = product(barcode = null).copy(brand = "Mleczna Dolina", stores = "Biedronka")
+        val generic = product(barcode = null)
+
+        assertTrue(FoodImportPolicy.batchKey(lidl) != FoodImportPolicy.batchKey(biedronka))
+        assertTrue(FoodImportPolicy.batchKey(lidl) != FoodImportPolicy.batchKey(generic))
+        assertEquals(
+            FoodImportPolicy.batchKey(lidl),
+            FoodImportPolicy.batchKey(lidl.copy(name = "JOGURT   NATURALNY"))
+        )
+    }
 }
