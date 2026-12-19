@@ -63,6 +63,8 @@ import pl.michakrzycha.app.data.SavedFoodPortion
 import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.UserProfile
+import pl.michakrzycha.app.data.BodyWeightEntry
+import pl.michakrzycha.app.data.BodyWeightTrendCalculator
 import pl.michakrzycha.app.data.BiologicalSex
 import pl.michakrzycha.app.data.ActivityLevel
 import pl.michakrzycha.app.data.NutritionGoal
@@ -102,6 +104,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var goals by remember { mutableStateOf(database.getDailyGoals()) }
     var userProfile by remember { mutableStateOf(database.getUserProfile() ?: UserProfile()) }
     var hasSavedProfile by remember { mutableStateOf(database.getUserProfile() != null) }
+    var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.now().minusDays(29).toString(), LocalDate.now().toString())) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var showFoodCatalog by remember { mutableStateOf(false) }
@@ -187,6 +190,23 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     val calculatedGoals = updated.recommendedDailyGoals()
                     database.saveDailyGoals(calculatedGoals)
                     goals = calculatedGoals
+                }
+            }
+        )
+
+        BodyWeightCard(
+            entries = bodyWeightEntries,
+            onSave = { weight ->
+                val today = LocalDate.now()
+                if (database.saveBodyWeight(today.toString(), weight)) {
+                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(29).toString(), today.toString())
+                    true
+                } else false
+            },
+            onDelete = { id ->
+                if (database.deleteBodyWeightEntry(id)) {
+                    val today = LocalDate.now()
+                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(29).toString(), today.toString())
                 }
             }
         )
@@ -394,6 +414,61 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             },
             dismissButton = { TextButton(onClick = { selectedEntryForEdit = null }) { Text("Anuluj") } }
         )
+    }
+}
+
+
+@Composable
+private fun BodyWeightCard(
+    entries: List<BodyWeightEntry>,
+    onSave: (Double) -> Boolean,
+    onDelete: (String) -> Unit
+) {
+    var weightInput by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    val today = LocalDate.now()
+    val recent = entries.sortedByDescending { it.date }.take(7)
+    val average = BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)
+    val change = BodyWeightTrendCalculator.change(entries, today.minusDays(29), today)
+
+    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Historia masy ciała", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Zapisuj pomiar raz dziennie. Kolejny zapis tego samego dnia zastąpi poprzedni.", color = Pale, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = weightInput,
+                    onValueChange = { weightInput = it },
+                    label = { Text("Waga dziś (kg)") },
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                Button(onClick = {
+                    val parsed = weightInput.replace(',', '.').toDoubleOrNull()
+                    if (parsed == null || !parsed.isFinite() || parsed !in 25.0..350.0) {
+                        message = "Podaj prawidłową wagę od 25 do 350 kg."
+                    } else if (onSave(parsed)) {
+                        weightInput = ""
+                        message = "Zapisano pomiar."
+                    } else message = "Nie udało się zapisać pomiaru."
+                }) { Text("Zapisz") }
+            }
+            average?.let {
+                Text("Średnia z ostatnich 7 dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+            } ?: Text("Dodaj pomiary, aby zobaczyć średnią z 7 dni.", color = Pale, fontSize = 11.sp)
+            change?.let {
+                val sign = if (it > 0) "+" else ""
+                Text("Zmiana między pierwszym a ostatnim pomiarem (30 dni): $sign${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Pale, fontSize = 11.sp)
+            }
+            recent.forEach { entry ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${entry.date} · ${String.format(java.util.Locale.US, "%.2f", entry.weightKg)} kg", color = Color.White, fontSize = 12.sp)
+                    TextButton(onClick = { onDelete(entry.id) }) { Text("Usuń") }
+                }
+            }
+            message?.let { Text(it, color = Pale, fontSize = 11.sp) }
+        }
     }
 }
 
