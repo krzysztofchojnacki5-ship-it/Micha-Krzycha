@@ -17,6 +17,7 @@ class FoodDatabaseHelper(context: Context) :
         createProductsTable(db)
         createJournalTable(db)
         createGoalsTable(db)
+        createPortionsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -24,6 +25,7 @@ class FoodDatabaseHelper(context: Context) :
             createJournalTable(db)
             createGoalsTable(db)
         }
+        if (oldVersion < 3) createPortionsTable(db)
     }
 
     private fun createProductsTable(db: SQLiteDatabase) {
@@ -103,6 +105,92 @@ class FoodDatabaseHelper(context: Context) :
         return writableDatabase.insertWithOnConflict(
             TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE
         ) != -1L
+    }
+
+    /** Updates catalogue values only; journal snapshots remain unchanged. */
+    fun updateProduct(product: FoodProduct): Boolean {
+        val values = ContentValues().apply {
+            put("name", product.name.trim())
+            put("calories", product.caloriesPer100)
+            put("protein", product.proteinPer100)
+            put("fat", product.fatPer100)
+            put("carbohydrates", product.carbohydratesPer100)
+        }
+        return writableDatabase.update(
+            TABLE_PRODUCTS, values, "id = ?", arrayOf(product.id)
+        ) == 1
+    }
+
+    private fun createPortionsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS $TABLE_PORTIONS (
+                id TEXT PRIMARY KEY NOT NULL,
+                product_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                amount REAL NOT NULL CHECK(amount > 0),
+                UNIQUE(product_id, name)
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_portions_product ON $TABLE_PORTIONS(product_id)")
+    }
+
+    fun savePortion(productId: String, name: String, amount: Double): Boolean {
+        if (name.isBlank() || !amount.isFinite() || amount <= 0.0) return false
+        val values = ContentValues().apply {
+            put("id", UUID.randomUUID().toString())
+            put("product_id", productId)
+            put("name", name.trim())
+            put("amount", amount)
+        }
+        return writableDatabase.insertWithOnConflict(
+            TABLE_PORTIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE
+        ) != -1L
+    }
+
+    fun getPortions(productId: String): List<SavedFoodPortion> =
+        readableDatabase.query(
+            TABLE_PORTIONS, arrayOf("id", "product_id", "name", "amount"),
+            "product_id = ?", arrayOf(productId), null, null, "name COLLATE NOCASE ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(
+                    SavedFoodPortion(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getDouble(3))
+                )
+            }
+        }
+
+    fun deletePortion(portionId: String): Boolean =
+        writableDatabase.delete(TABLE_PORTIONS, "id = ?", arrayOf(portionId)) == 1
+
+    /** Copies a complete day as new journal rows in one transaction; source rows are untouched. */
+    fun copyEntriesToDate(sourceDate: String, targetDate: String): Int {
+        if (sourceDate == targetDate) return 0
+        val source = getEntriesForDate(sourceDate)
+        if (source.isEmpty()) return 0
+        val db = writableDatabase
+        var copied = 0
+        db.beginTransaction()
+        try {
+            source.forEach { entry ->
+                val values = ContentValues().apply {
+                    put("id", UUID.randomUUID().toString())
+                    put("entry_date", targetDate)
+                    put("meal", entry.meal.name)
+                    put("product_id", entry.product.id)
+                    put("product_name", entry.product.name)
+                    put("calories_per_100", entry.product.caloriesPer100)
+                    put("protein_per_100", entry.product.proteinPer100)
+                    put("fat_per_100", entry.product.fatPer100)
+                    put("carbohydrates_per_100", entry.product.carbohydratesPer100)
+                    put("amount", entry.amountGrams)
+                }
+                if (db.insertOrThrow(TABLE_ENTRIES, null, values) != -1L) copied++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return copied
     }
 
     fun setFavorite(productId: String, favorite: Boolean) {
@@ -236,9 +324,10 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
+        private const val TABLE_PORTIONS = "saved_portions"
     }
 }
