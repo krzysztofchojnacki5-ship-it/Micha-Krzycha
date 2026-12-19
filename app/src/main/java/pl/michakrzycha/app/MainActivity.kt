@@ -435,6 +435,11 @@ private fun NutritionHistoryCard(
             if (summary == null) {
                 Text("Ładowanie historii…", color = Pale)
             } else {
+                Text("Łącznie w okresie: ${summary.total.caloriesKcal.toInt()} kcal", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    "Suma makro: B ${formatAmount(summary.total.proteinGrams)} g · T ${formatAmount(summary.total.fatGrams)} g · W ${formatAmount(summary.total.carbohydratesGrams)} g",
+                    color = Mint, fontSize = 11.sp
+                )
                 Text("Średnio: ${summary.average.caloriesKcal.toInt()} kcal / dzień", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(
                     "B ${formatAmount(summary.average.proteinGrams)} g · T ${formatAmount(summary.average.fatGrams)} g · W ${formatAmount(summary.average.carbohydratesGrams)} g",
