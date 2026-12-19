@@ -1327,6 +1327,9 @@ private fun FoodCatalog(
                             FoodBenefitCategories.categoriesFor(remote).takeIf { it.isNotEmpty() }?.let { categories ->
                                 Text("Kategorie składu: " + categories.joinToString(" · ") { it.title }, color = Mint, fontSize = 10.sp)
                             }
+                            FoodBenefitCategories.evidenceFor(remote, benefitCategory).takeIf { it.isNotEmpty() }?.let { evidence ->
+                                Text("Dopasowanie: " + evidence.joinToString(" · "), color = Pale, fontSize = 10.sp)
+                            }
                             Button(
                                 onClick = {
                                     val inserted = database.insertProduct(remote)
@@ -1454,6 +1457,9 @@ private fun FoodCatalog(
                                 Text("${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                                 FoodBenefitCategories.categoriesFor(product).takeIf { it.isNotEmpty() }?.let { categories ->
                                     Text("Kategorie składu: " + categories.joinToString(" · ") { it.title }, color = Mint, fontSize = 10.sp)
+                                }
+                                FoodBenefitCategories.evidenceFor(product, benefitCategory).takeIf { it.isNotEmpty() }?.let { evidence ->
+                                    Text("Dopasowanie: " + evidence.joinToString(" · "), color = Pale, fontSize = 10.sp)
                                 }
                             }
                             TextButton(onClick = {
