@@ -24,6 +24,10 @@ class MealPhotoVisualLabelTest {
         assertEquals("Kurczak", MealPhotoVisualLabel("Chicken", 0.8).displayName)
         assertEquals("Orzechy", MealPhotoVisualLabel("Nut", 0.7).displayName)
         assertEquals("Jogurt", MealPhotoVisualLabel("Yogurt", 0.6).displayName)
+        assertEquals("Drób", MealPhotoVisualLabel("Poultry", 0.8).displayName)
+        assertEquals("Soczewica", MealPhotoVisualLabel("Lentil", 0.7).displayName)
+        assertEquals("Łosoś", MealPhotoVisualLabel("Salmon", 0.9).displayName)
+        assertEquals("Owsianka", MealPhotoVisualLabel("Oatmeal", 0.8).displayName)
     }
 
     @Test
