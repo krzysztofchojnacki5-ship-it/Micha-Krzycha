@@ -50,6 +50,7 @@ data class MealPhotoRecognitionResult(
 
 /** Calculated preview only. The caller must ask the user before inserting journal entries. */
 data class MealPhotoNutritionEstimate(
+    val source: MealPhotoAnalysisSource,
     val totals: NutritionTotals,
     val matchedIngredientCount: Int,
     val unresolvedIngredientNames: List<String>,
@@ -64,10 +65,12 @@ data class MealPhotoNutritionEstimate(
  */
 object MealPhotoNutritionEstimator {
     fun estimate(
-        candidate: MealPhotoDishCandidate,
+        recognition: MealPhotoRecognitionResult,
+        candidateIndex: Int,
         products: List<FoodProduct>
     ): MealPhotoNutritionEstimate? {
-        if (!candidate.isValid()) return null
+        if (!recognition.isValid()) return null
+        val candidate = recognition.candidates.getOrNull(candidateIndex) ?: return null
         val productsById = products.associateBy { it.id }
         var totals = NutritionTotals()
         var matched = 0
@@ -108,6 +111,7 @@ object MealPhotoNutritionEstimator {
         val combinedConfidence = (candidate.confidence * 0.4 + meanIngredientConfidence * 0.6) *
             ingredientCoverage
         return MealPhotoNutritionEstimate(
+            source = recognition.source,
             totals = totals,
             matchedIngredientCount = matched,
             unresolvedIngredientNames = unresolved.distinct(),
