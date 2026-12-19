@@ -100,7 +100,7 @@ data class FoodEntry(
     val meal: MealType
 ) {
     init {
-        require(amountGrams.isFinite() && amountGrams > 0.0)
+        require(amountGrams.isFinite() && amountGrams in 0.000001..100000.0)
     }
 
     private fun scale(valuePer100: Double): Double = valuePer100 * amountGrams / 100.0
