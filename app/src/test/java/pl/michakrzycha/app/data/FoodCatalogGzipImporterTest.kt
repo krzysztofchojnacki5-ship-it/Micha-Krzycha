@@ -48,6 +48,22 @@ class FoodCatalogGzipImporterTest {
     }
 
     @Test
+    fun rejectsRowsWithoutBarcodeEvenWhenNutritionIsValid() {
+        val csv = listOf(
+            "code,product_name,brands,stores,energy-kcal_100g,proteins_100g,fat_100g,carbohydrates_100g",
+            ",Jogurt naturalny,Pilos,Lidl,62,4.3,2,5.1"
+        ).joinToString("\\n")
+
+        val result = FoodCatalogGzipImporter.parse(
+            ByteArrayInputStream(gzip(csv)), minimumProductCount = 1
+        )
+
+        assertTrue(result.products.isEmpty())
+        assertEquals(1, result.rejectedRows)
+        assertTrue(result.errors.any { it.contains("kodem kreskowym") })
+    }
+
+    @Test
     fun refusesInvalidGzipInput() {
         val result = runCatching {
             FoodCatalogGzipImporter.parse(ByteArrayInputStream("not gzip".toByteArray()), minimumProductCount = 1)
