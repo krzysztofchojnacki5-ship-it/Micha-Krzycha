@@ -125,6 +125,16 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
                 OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }) { Text("›") }
             }
+            if (selectedDate != LocalDate.now()) {
+                OutlinedButton(
+                    onClick = {
+                        val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
+                        entries.clear()
+                        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Kopiuj posiłki z poprzedniego dnia") }
+            }
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
@@ -322,6 +332,7 @@ private fun FoodCatalog(
     var amount by remember { mutableStateOf("100") }
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
+    var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineLoading by remember { mutableStateOf(false) }
@@ -388,6 +399,7 @@ private fun FoodCatalog(
                         database.setFavorite(product.id, !favorite.value)
                         favorite.value = !favorite.value
                     }) { Text(if (favorite.value) "★" else "☆") }
+                    OutlinedButton(onClick = { editingProduct = product }) { Text("Edytuj") }
                     Button(onClick = { selectedProduct = product; amount = "100"; message = null }) { Text("Wybierz") }
                 }
             }
@@ -426,21 +438,35 @@ private fun FoodCatalog(
                     } else message = "Produkt o tej nazwie już istnieje."
                 }
             )
+            editingProduct?.let { product ->
+                AddProductForm(
+                    initialProduct = product,
+                    onSave = { updated ->
+                        if (database.updateProduct(updated)) {
+                            onProductsChanged()
+                            editingProduct = null
+                            if (selectedProduct?.id == updated.id) selectedProduct = updated
+                            message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
+                        } else message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
+                    }
+                )
+                OutlinedButton(onClick = { editingProduct = null }, modifier = Modifier.fillMaxWidth()) { Text("Anuluj edycję") }
+            }
         }
     }
 }
 
 @Composable
-private fun AddProductForm(onSave: (FoodProduct) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var calories by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf("") }
-    var fat by remember { mutableStateOf("") }
-    var carbs by remember { mutableStateOf("") }
+private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodProduct) -> Unit) {
+    var name by remember(initialProduct?.id) { mutableStateOf(initialProduct?.name ?: "") }
+    var calories by remember(initialProduct?.id) { mutableStateOf(initialProduct?.caloriesPer100?.toString() ?: "") }
+    var protein by remember(initialProduct?.id) { mutableStateOf(initialProduct?.proteinPer100?.toString() ?: "") }
+    var fat by remember(initialProduct?.id) { mutableStateOf(initialProduct?.fatPer100?.toString() ?: "") }
+    var carbs by remember(initialProduct?.id) { mutableStateOf(initialProduct?.carbohydratesPer100?.toString() ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text("Wartości z etykiety na 100 g / 100 ml", color = Color.White, fontWeight = FontWeight.Bold)
+        Text(if (initialProduct == null) "Wartości z etykiety na 100 g / 100 ml" else "Edytuj produkt · wartości na 100 g / 100 ml", color = Color.White, fontWeight = FontWeight.Bold)
         OutlinedTextField(name, { name = it }, label = { Text("Nazwa produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         NumericField("Kalorie (kcal)", calories) { calories = it }
         NumericField("Białko (g)", protein) { protein = it }
@@ -455,8 +481,8 @@ private fun AddProductForm(onSave: (FoodProduct) -> Unit) {
             if (name.isBlank() || c == null || p == null || f == null || h == null ||
                 c < 0 || p < 0 || f < 0 || h < 0
             ) error = "Uzupełnij nazwę i poprawne wartości nieujemne."
-            else onSave(FoodProduct(UUID.randomUUID().toString(), name.trim(), c, p, f, h))
-        }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz produkt") }
+            else onSave(FoodProduct(initialProduct?.id ?: UUID.randomUUID().toString(), name.trim(), c, p, f, h))
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (initialProduct == null) "Zapisz produkt" else "Zapisz zmiany") }
     }
 }
 
