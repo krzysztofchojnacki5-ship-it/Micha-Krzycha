@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +43,7 @@ import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
 import pl.michakrzycha.app.data.MealType
 import pl.michakrzycha.app.data.NutritionTotals
+import pl.michakrzycha.app.data.OpenFoodFactsClient
 import java.util.UUID
 
 private val Forest = Color(0xFF17251F)
@@ -190,11 +192,52 @@ private fun FoodCatalog(
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
+    var onlineLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            OutlinedTextField(search, { search = it }, label = { Text("Szukaj produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(search, { search = it }, label = { Text("Szukaj w zapisanych produktach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(
+                onClick = {
+                    scope.launch {
+                        onlineLoading = true
+                        onlineProducts = emptyList()
+                        message = null
+                        try {
+                            onlineProducts = OpenFoodFactsClient.search(search)
+                            if (onlineProducts.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych."
+                        } catch (error: Exception) {
+                            message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                        } finally {
+                            onlineLoading = false
+                        }
+                    }
+                },
+                enabled = !onlineLoading && search.trim().length >= 2,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (onlineLoading) "Szukam online…" else "Szukaj również online") }
+            Text("Wyniki online · Open Food Facts", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            onlineProducts.forEach { remote ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(remote.name, color = Color.White, fontWeight = FontWeight.Medium)
+                        Text("${remote.caloriesPer100.toInt()} kcal · B ${remote.proteinPer100} g · T ${remote.fatPer100} g · W ${remote.carbohydratesPer100} g / 100 g", color = Pale, fontSize = 10.sp)
+                    }
+                    Button(onClick = {
+                        database.insertProduct(remote)
+                        onProductsChanged()
+                        selectedProduct = remote
+                        amount = "100"
+                        message = "Wybrano produkt online. Zapisano go lokalnie, jeśli nie było duplikatu."
+                    }) { Text("Wybierz") }
+                }
+            }
+            if (onlineProducts.isNotEmpty()) {
+                Text("Dane pochodzą z Open Food Facts. Sprawdź etykietę produktu, bo wpisy społeczności mogą zawierać błędy.", color = Pale, fontSize = 10.sp)
+            }
             Text("Dodaj do posiłku:", color = Pale, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 MealType.values().forEach { meal ->
