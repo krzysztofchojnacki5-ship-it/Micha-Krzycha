@@ -17,10 +17,11 @@ object OpenFoodFactsClient {
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = term.trim()
-        require(query.length >= 2) { "Wpisz co najmniej 2 znaki." }
+        require(query.length in 2..120) { "Wpisz od 2 do 120 znaków." }
+        val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
-        val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$limit&fields=$fields")
+        val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10000
@@ -51,11 +52,12 @@ object OpenFoodFactsClient {
                 val name = item.optString("product_name").trim()
                 val code = item.optString("code").trim()
                 val nutrients = item.optJSONObject("nutriments") ?: continue
-                val calories = firstNumber(nutrients, "energy-kcal_100g", "energy-kcal_value", "energy-kcal") ?: continue
+                val calories = firstNumber(nutrients, "energy-kcal_100g") ?: firstNumber(nutrients, "energy_100g")?.div(4.184) ?: continue
                 val protein = firstNumber(nutrients, "proteins_100g") ?: continue
                 val fat = firstNumber(nutrients, "fat_100g") ?: continue
                 val carbs = firstNumber(nutrients, "carbohydrates_100g") ?: continue
-                if (name.isBlank() || calories < 0 || protein < 0 || fat < 0 || carbs < 0) continue
+                if (name.isBlank() || code.isBlank()) continue
+                if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
                 val brand = item.optString("brands").trim()
                 val displayName = if (brand.isNotBlank()) "$name ($brand)" else name
                 add(
@@ -69,14 +71,14 @@ object OpenFoodFactsClient {
                     )
                 )
             }
-        }.distinctBy { it.name.lowercase() }
+        }.distinctBy { it.id }
     }
 
     private fun firstNumber(json: JSONObject, vararg keys: String): Double? {
         for (key in keys) {
             if (!json.has(key) || json.isNull(key)) continue
             val value = json.optDouble(key, Double.NaN)
-            if (value.isFinite()) return value
+            if (value.isFinite() && value >= 0.0) return value
         }
         return null
     }
