@@ -74,6 +74,14 @@ object FoodCsvImporter {
             header.indexOfFirst { it in aliases[key].orEmpty() && it.endsWith(suffix) }
         val gramsComplete = coreKeys.all { basisColumnIndex(it, "_100g") >= 0 }
         val millilitersComplete = coreKeys.all { basisColumnIndex(it, "_100ml") >= 0 }
+        val hasGramCoreColumn = coreKeys.any { basisColumnIndex(it, "_100g") >= 0 }
+        val hasMilliliterCoreColumn = coreKeys.any { basisColumnIndex(it, "_100ml") >= 0 }
+        if (hasGramCoreColumn && hasMilliliterCoreColumn && !gramsComplete && !millilitersComplete) {
+            return FoodCsvParseResult(
+                emptyList(), 0,
+                listOf("CSV miesza niepełne wartości na 100 g i 100 ml. Uzupełnij jeden pełny zestaw, aby uniknąć błędnego przeliczenia.")
+            )
+        }
         val preferredBasisSuffix = when {
             gramsComplete -> "_100g"
             millilitersComplete -> "_100ml"
