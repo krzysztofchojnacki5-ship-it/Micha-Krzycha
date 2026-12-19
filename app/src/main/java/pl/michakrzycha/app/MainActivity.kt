@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -1221,8 +1222,11 @@ private fun FoodCatalog(
                     Text("${formatAmount(enteredAmount!!)} szt. × ${formatAmount(unitWeight.toDoubleOrNullFlexible()!!)} g = ${formatAmount(nutritionAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 11.sp)
                 }
                 if (savedPortions.isNotEmpty()) {
-                    Text("Zapisane porcje", color = Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("SZYBKIE PORCJE", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         savedPortions.forEach { portion ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedButton(onClick = { amountMode = "g"; amount = portion.amountGrams.toString() }) {
@@ -1237,9 +1241,11 @@ private fun FoodCatalog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(
-                        portionName, { portionName = it },
-                        label = { Text("Nazwa własnej porcji") },
-                        modifier = Modifier.weight(1f), singleLine = true
+                        value = portionName,
+                        onValueChange = { portionName = it.take(40) },
+                        label = { Text("Nazwa porcji (np. kubek)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
                     )
                     OutlinedButton(onClick = {
                         val portionAmount = amount.replace(',', '.').toDoubleOrNull()
@@ -1334,12 +1340,20 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(if (initialProduct == null) "Wartości z etykiety na 100 g / 100 ml" else "Edytuj produkt · wartości na 100 g / 100 ml", color = Color.White, fontWeight = FontWeight.Bold)
-        OutlinedTextField(name, { name = it }, label = { Text("Nazwa produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        NumericField("Kalorie (kcal)", calories) { calories = it }
-        NumericField("Białko (g)", protein) { protein = it }
-        NumericField("Tłuszcze (g)", fat) { fat = it }
-        NumericField("Węglowodany (g)", carbs) { carbs = it }
+        Text(if (initialProduct == null) "NOWY PRODUKT" else "EDYCJA PRODUKTU", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        Text("Wpisz wartości dokładnie z opakowania. Wszystkie dane odżywcze zapisujemy w przeliczeniu na 100 g albo 100 ml.", color = Pale, fontSize = 11.sp)
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it.take(180); error = null },
+            label = { Text("Nazwa produktu") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Text("WARTOŚCI ODŻYWCZE", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        NumericField("Kalorie (kcal)", calories) { calories = it; error = null }
+        NumericField("Białko (g)", protein) { protein = it; error = null }
+        NumericField("Tłuszcze (g)", fat) { fat = it; error = null }
+        NumericField("Węglowodany (g)", carbs) { carbs = it; error = null }
         Text("Wartości odżywcze dotyczą:", color = Pale, fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(onClick = { basis = NutritionBasis.GRAMS }) { Text(if (basis == NutritionBasis.GRAMS) "✓ na 100 g" else "na 100 g") }
@@ -1388,10 +1402,13 @@ private fun GoalEditor(goals: DailyGoals, onSave: (DailyGoals) -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Twoje dzienne limity", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            NumericField("Kalorie (kcal)", calories) { calories = it }
-            NumericField("Białko (g)", protein) { protein = it }
-            NumericField("Tłuszcze (g)", fat) { fat = it }
-            NumericField("Węglowodany (g)", carbs) { carbs = it }
+            Text("Ustaw własne wartości. Zmiana celu nie zmienia zapisanych posiłków ani historii.", color = Pale, fontSize = 11.sp)
+            Text("ENERGIA", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            NumericField("Kalorie (kcal)", calories) { calories = it; error = null }
+            Text("MAKROSKŁADNIKI", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            NumericField("Białko (g)", protein) { protein = it; error = null }
+            NumericField("Tłuszcze (g)", fat) { fat = it; error = null }
+            NumericField("Węglowodany (g)", carbs) { carbs = it; error = null }
             error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             Button(onClick = {
                 val c = calories.toIntOrNull()
@@ -1409,8 +1426,19 @@ private fun GoalEditor(goals: DailyGoals, onSave: (DailyGoals) -> Unit) {
 @Composable
 private fun NumericField(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        value = value,
+        onValueChange = { raw ->
+            val filtered = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(12)
+            val separatorIndex = filtered.indexOfFirst { it == '.' || it == ',' }
+            val normalized = if (separatorIndex < 0) filtered else {
+                filtered.substring(0, separatorIndex + 1) +
+                    filtered.substring(separatorIndex + 1).filterNot { it == '.' || it == ',' }
+            }
+            onChange(normalized)
+        },
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     )
 }
