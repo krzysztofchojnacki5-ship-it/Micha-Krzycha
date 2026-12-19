@@ -46,7 +46,7 @@ object FoodCsvImporter {
         val normalized = csv.removePrefix("\uFEFF").trim()
         if (normalized.isBlank()) return FoodCsvParseResult(emptyList(), 0, listOf("Plik jest pusty."))
         if (normalized.length > MAX_CSV_CHARS) {
-            return FoodCsvParseResult(emptyList(), 0, listOf("Plik CSV jest za duży. Maksymalny rozmiar tekstu to 20 MB."))
+            return FoodCsvParseResult(emptyList(), 0, listOf("Plik CSV jest za duży. Maksymalny rozmiar tekstu to 64 MB."))
         }
         val delimiter = detectDelimiter(normalized)
         val rows = try {
@@ -295,7 +295,7 @@ object FoodCsvImporter {
         return records
     }
 
-    private const val MAX_CSV_CHARS = 20_000_000
+    private const val MAX_CSV_CHARS = 64_000_000
     private const val MAX_CSV_ROWS = 100_001
     private const val MAX_CSV_COLUMNS = 64
     private const val MAX_CSV_FIELD_CHARS = 4096
