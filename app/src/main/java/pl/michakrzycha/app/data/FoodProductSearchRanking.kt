@@ -21,9 +21,15 @@ object FoodProductSearchRanking {
                 ?: "name:" + normalize(product.name)
         }
         return deduplicated
-            .mapIndexed { index, product -> Triple(product, score(product, query, terms), index) }
-            .sortedWith(compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
-                .thenBy { it.third })
+            .mapIndexed { index, product ->
+                Triple(product, score(product, query, terms), index)
+            }
+            .sortedWith(
+                compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
+                    .thenByDescending { it.first.nutrientProfile.availableNutrientCount }
+                    .thenByDescending { !it.first.barcode.isNullOrBlank() }
+                    .thenBy { it.third }
+            )
             .map { it.first }
             .take(limit)
     }
