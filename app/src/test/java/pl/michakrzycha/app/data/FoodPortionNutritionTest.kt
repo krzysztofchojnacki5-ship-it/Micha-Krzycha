@@ -61,6 +61,31 @@ class FoodPortionNutritionTest {
     }
 
     @Test
+    fun productDensityIsUsedWhenNoOverrideIsProvided() {
+        val totals = FoodPortionCalculator.nutritionForMeasure(
+            product(NutritionBasis.GRAMS, density = 1.25),
+            1.0, 100.0, NutritionBasis.MILLILITERS
+        )
+        assertEquals(250.0, totals?.caloriesKcal ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun excessiveQuantityIsRejected() {
+        val totals = FoodPortionCalculator.nutritionForMeasure(
+            product(), 1001.0, 60.0, NutritionBasis.GRAMS
+        )
+        assertNull(totals)
+    }
+
+    @Test
+    fun excessiveMeasureSizeIsRejected() {
+        val totals = FoodPortionCalculator.nutritionForMeasure(
+            product(), 1.0, 100001.0, NutritionBasis.GRAMS
+        )
+        assertNull(totals)
+    }
+
+    @Test
     fun invalidQuantityIsRejected() {
         val totals = FoodPortionCalculator.nutritionForMeasure(
             product(), Double.NaN, 60.0, NutritionBasis.GRAMS
