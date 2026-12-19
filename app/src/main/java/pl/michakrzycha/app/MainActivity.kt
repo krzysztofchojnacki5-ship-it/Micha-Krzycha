@@ -1116,7 +1116,12 @@ private fun FoodCatalog(
 
     LaunchedEffect(search, autoOnlineSearch) {
         val query = search.trim()
-        if (!autoOnlineSearch || query.length < 3) return@LaunchedEffect
+        if (query.length < 3) {
+            onlineProducts = emptyList()
+            onlineSearchTerm = null
+            return@LaunchedEffect
+        }
+        if (!autoOnlineSearch) return@LaunchedEffect
         delay(900)
         val cacheKey = query.lowercase(Locale("pl", "PL"))
         val cached = onlineQueryCache[cacheKey]
@@ -1132,7 +1137,10 @@ private fun FoodCatalog(
         try {
             val results = OpenFoodFactsClient.search(query)
             onlineProducts = results
-            onlineQueryCache = onlineQueryCache + (cacheKey to results)
+            val updatedCache = LinkedHashMap(onlineQueryCache)
+                        updatedCache[cacheKey] = results
+                        while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
+                        onlineQueryCache = updatedCache
             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
         } catch (error: Exception) {
             message = error.message ?: "Nie udało się połączyć z bazą produktów."
@@ -1284,7 +1292,12 @@ private fun FoodCatalog(
                         message = null
                         try {
                             onlineProducts = OpenFoodFactsClient.search(search.trim())
-                            if (onlineProducts.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+                                                        val cacheKey = search.trim().lowercase(Locale("pl", "PL"))
+                                                        val updatedCache = LinkedHashMap(onlineQueryCache)
+                                                        updatedCache[cacheKey] = onlineProducts
+                                                        while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
+                                                        onlineQueryCache = updatedCache
+                                                        if (onlineProducts.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
                         } catch (error: Exception) {
                             message = error.message ?: "Nie udało się połączyć z bazą produktów."
                         } finally {
