@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
+import java.util.Locale
 import java.text.Normalizer
 import java.time.LocalDate
 import org.json.JSONObject
