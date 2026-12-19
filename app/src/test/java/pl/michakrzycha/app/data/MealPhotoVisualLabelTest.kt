@@ -54,6 +54,8 @@ class MealPhotoVisualLabelTest {
         assertFalse(MealPhotoVisualLabel("Food", 0.9).isUsefulSearchHint)
         assertFalse(MealPhotoVisualLabel("Dish", 0.9).isUsefulSearchHint)
         assertFalse(MealPhotoVisualLabel("Ingredient", 0.9).isUsefulSearchHint)
+        assertFalse(MealPhotoVisualLabel("Cuisine", 0.9).isUsefulSearchHint)
+        assertFalse(MealPhotoVisualLabel("Recipe", 0.9).isUsefulSearchHint)
         assertTrue(MealPhotoVisualLabel("Vegetable", 0.9).isUsefulSearchHint)
         assertTrue(MealPhotoVisualLabel("Fruit", 0.9).isUsefulSearchHint)
     }
