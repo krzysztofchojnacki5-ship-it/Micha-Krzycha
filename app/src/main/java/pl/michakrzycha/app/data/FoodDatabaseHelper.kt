@@ -42,15 +42,30 @@ class FoodDatabaseHelper(context: Context) :
             db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 35.0 WHERE id = 'seed-bread' AND unit_weight_grams IS NULL")
         }
         if (oldVersion < 8) {
-            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN barcode TEXT")
-            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS'")
-            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN density_grams_per_ml REAL")
+            ensureColumn(db, TABLE_PRODUCTS, "barcode", "TEXT")
+            ensureColumn(db, TABLE_PRODUCTS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
+            ensureColumn(db, TABLE_PRODUCTS, "density_grams_per_ml", "REAL")
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_barcode ON $TABLE_PRODUCTS(barcode) WHERE barcode IS NOT NULL AND barcode <> ''")
-            db.execSQL("ALTER TABLE $TABLE_ENTRIES ADD COLUMN nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS'")
-            db.execSQL("ALTER TABLE $TABLE_ENTRIES ADD COLUMN density_grams_per_ml REAL")
-            db.execSQL("ALTER TABLE $TABLE_MEAL_TEMPLATE_ITEMS ADD COLUMN nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS'")
-            db.execSQL("ALTER TABLE $TABLE_MEAL_TEMPLATE_ITEMS ADD COLUMN density_grams_per_ml REAL")
+            ensureColumn(db, TABLE_ENTRIES, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
+            ensureColumn(db, TABLE_ENTRIES, "density_grams_per_ml", "REAL")
+            ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
+            ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "density_grams_per_ml", "REAL")
         }
+    }
+
+    private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (nameIndex >= 0 && cursor.getString(nameIndex).equals(column, ignoreCase = true)) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
     }
 
     private fun createUserProfileTable(db: SQLiteDatabase) {
