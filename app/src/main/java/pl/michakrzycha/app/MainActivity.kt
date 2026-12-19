@@ -1503,6 +1503,26 @@ private fun FoodCatalog(
                     else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
                 }
             }
+            if (search.trim().isNotEmpty() && visibleProducts.isNotEmpty()) {
+                Text("ZAPISANE W TELEFONIE · ${visibleProducts.size}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                visibleProducts.take(5).forEach { local ->
+                    TextButton(
+                        onClick = {
+                            selectedProduct = local
+                            amount = database.getLastUsedAmount(local.id)?.let(::formatAmount) ?: "100"
+                            amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                            unitWeight = local.unitWeightGrams?.toString() ?: ""
+                            message = "Produkt wybrany z lokalnej bazy."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("${local.caloriesPer100.toInt()} kcal / 100 ${if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
             if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
                 Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
             }
