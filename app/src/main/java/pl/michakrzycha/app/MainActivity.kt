@@ -52,6 +52,8 @@ import pl.michakrzycha.app.data.FoodCatalogSeeder
 import pl.michakrzycha.app.data.FoodDatabaseHelper
 import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
+import pl.michakrzycha.app.data.FoodBenefitCategory
+import pl.michakrzycha.app.data.FoodBenefitCategories
 import pl.michakrzycha.app.data.FoodPortionCalculator
 import pl.michakrzycha.app.data.FoodCsvImporter
 import pl.michakrzycha.app.data.NutritionBasis
@@ -916,7 +918,9 @@ private fun FoodCatalog(
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("NAME") }
     var basisFilter by remember { mutableStateOf("ALL") }
+    var benefitCategory by remember { mutableStateOf(FoodBenefitCategory.ALL) }
     var visibleProducts by remember { mutableStateOf(products) }
+    val visibleOnlineProducts = onlineProducts.filter { FoodBenefitCategories.matches(it, benefitCategory) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
@@ -973,9 +977,10 @@ private fun FoodCatalog(
         }
     }
 
-    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter) {
+    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory) {
         visibleProducts = withContext(Dispatchers.IO) {
             database.searchProducts(search, favoritesOnly, sortMode, basisFilter)
+                .filter { FoodBenefitCategories.matches(it, benefitCategory) }
         }
     }
 
@@ -1126,9 +1131,12 @@ private fun FoodCatalog(
                     Text("  Przeszukuję Open Food Facts…", color = Pale, fontSize = 11.sp)
                 }
             }
-            if (onlineProducts.isNotEmpty()) {
-                Text("WYNIKI ONLINE · ${onlineProducts.size}", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                onlineProducts.forEach { remote ->
+            if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
+                Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników.", color = Pale, fontSize = 11.sp)
+            }
+            if (visibleOnlineProducts.isNotEmpty()) {
+                Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                visibleOnlineProducts.forEach { remote ->
                     Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(remote.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -1207,6 +1215,33 @@ private fun FoodCatalog(
                     }
                 }
             }
+            Text("KATEGORIE SKŁADNIKÓW", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FoodBenefitCategory.values().forEach { category ->
+                    if (benefitCategory == category) {
+                        Button(onClick = { benefitCategory = category }) {
+                            Text(category.title, fontSize = 10.sp, maxLines = 1)
+                        }
+                    } else {
+                        OutlinedButton(onClick = { benefitCategory = category }) {
+                            Text(category.title, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text(
+                benefitCategory.description + " Kategorie wynikają wyłącznie z dostępnych danych na 100 g/ml; brak danych nie jest uznawany za zero.",
+                color = Pale,
+                fontSize = 10.sp
+            )
+            Text(
+                "To filtry według składu żywności, nie porady medyczne ani obietnica leczenia chorób.",
+                color = Pale,
+                fontSize = 10.sp
+            )
             Text(
                 if (visibleProducts.isEmpty()) {
                     if (favoritesOnly) "Brak ulubionych produktów pasujących do wyszukiwania." else "Brak produktów pasujących do wyszukiwania."
