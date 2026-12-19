@@ -1,0 +1,50 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FoodCatalogSeederTest {
+    @Test
+    fun starterCatalogContainsAtLeastOneHundredFoods() {
+        assertTrue("Katalog startowy powinien zawierać co najmniej 100 pozycji", FoodCatalogSeeder.starterProducts.size >= 100)
+    }
+
+    @Test
+    fun starterCatalogHasUniqueIdsAndNames() {
+        val products = FoodCatalogSeeder.starterProducts
+        assertEquals(products.size, products.map { it.id }.toSet().size)
+        assertEquals(products.size, products.map { it.name.trim().lowercase() }.toSet().size)
+    }
+
+    @Test
+    fun everyStarterProductPassesTheSameImportPolicyAsOnlineFoods() {
+        val rejected = FoodCatalogSeeder.starterProducts.filterNot(FoodImportPolicy::isImportable)
+        assertTrue("Niepoprawne pozycje: ${rejected.joinToString { it.name }}", rejected.isEmpty())
+    }
+
+    @Test
+    fun breadAndFruitCoverageIsPresent() {
+        val names = FoodCatalogSeeder.starterProducts.map { it.name.lowercase() }
+        assertTrue(names.count { it.contains("bułk") } >= 8)
+        assertTrue(names.any { it.contains("graham") })
+        assertTrue(names.any { it.contains("żytn") })
+        assertTrue(names.any { it.contains("mrożon") })
+        assertTrue(names.any { it.contains("suszon") })
+        assertTrue(names.any { it.contains("truskawk") })
+        assertTrue(names.any { it.contains("jabł") })
+    }
+
+    @Test
+    fun milkUsesMillilitersAndExplicitDensity() {
+        val milk = FoodCatalogSeeder.starterProducts.single { it.id == "seed-milk" }
+        assertEquals(NutritionBasis.MILLILITERS, milk.nutritionBasis)
+        assertTrue(milk.densityGramsPerMl != null && milk.densityGramsPerMl!! > 0.0)
+    }
+
+    @Test
+    fun genericStarterFoodsDoNotPretendToBeRetailerBarcodes() {
+        assertFalse(FoodCatalogSeeder.starterProducts.any { it.barcode != null })
+    }
+}
