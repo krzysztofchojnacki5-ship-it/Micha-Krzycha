@@ -68,13 +68,12 @@ object OpenFoodFactsClient {
         limit: Int = 100,
         page: Int = 1
     ): List<FoodProduct> = withContext(Dispatchers.IO) {
-        val normalizedTag = categoryTag.trim().lowercase(java.util.Locale.ROOT)
-        require(normalizedTag.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
-        require(page in 1..10000) { "Nieprawidłowy numer strony." }
+        val normalizedTag = normalizeCategoryTag(categoryTag)
+        val safePage = normalizeCategoryPage(page)
         val safeLimit = limit.coerceIn(1, 100)
         val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
-        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$page&page_size=$safeLimit&fields=$fields")
+        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$safePage&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url, readTimeoutMillis = 15000)
             try {
@@ -84,6 +83,17 @@ object OpenFoodFactsClient {
                 connection.disconnect()
             }
         }
+    }
+
+    internal fun normalizeCategoryTag(categoryTag: String): String {
+        val normalized = categoryTag.trim().lowercase(java.util.Locale.ROOT)
+        require(normalized.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
+        return normalized
+    }
+
+    internal fun normalizeCategoryPage(page: Int): Int {
+        require(page in 1..10000) { "Nieprawidłowy numer strony." }
+        return page
     }
 
     private class TransientServiceException(message: String) : IllegalStateException(message)
