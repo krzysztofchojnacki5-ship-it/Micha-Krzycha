@@ -26,4 +26,26 @@ class MealPhotoVisualLabelTest {
     fun unknownLabelsKeepOriginalModelText() {
         assertEquals("Bowl", MealPhotoVisualLabel("Bowl", 0.75).displayName)
     }
+
+    @Test
+    fun filterRemovesWeakInvalidAndDuplicateLabelsAndSortsByConfidence() {
+        val selected = MealPhotoVisualLabelFilter.select(
+            listOf(
+                MealPhotoVisualLabel("Food", 0.5),
+                MealPhotoVisualLabel("Vegetable", 0.9),
+                MealPhotoVisualLabel("food", 0.8),
+                MealPhotoVisualLabel("Weak", 0.2),
+                MealPhotoVisualLabel("Invalid", Double.NaN)
+            )
+        )
+        assertEquals(listOf("Vegetable", "Food"), selected.map { it.rawLabel })
+    }
+
+    @Test
+    fun filterRejectsInvalidConfigurationAndHonorsLimit() {
+        assertTrue(MealPhotoVisualLabelFilter.select(emptyList(), Double.NaN).isEmpty())
+        assertTrue(MealPhotoVisualLabelFilter.select(emptyList(), limit = 0).isEmpty())
+        val labels = (1..10).map { MealPhotoVisualLabel("label-$it", it / 10.0) }
+        assertEquals(3, MealPhotoVisualLabelFilter.select(labels, limit = 3).size)
+    }
 }
