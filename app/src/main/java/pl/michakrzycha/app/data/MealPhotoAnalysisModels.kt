@@ -32,7 +32,20 @@ data class MealPhotoDishCandidate(
     fun isValid(): Boolean =
         dishName.isNotBlank() && dishName.length <= 160 &&
             confidence.isFinite() && confidence in 0.0..1.0 &&
-            ingredients.size <= 100 && ingredients.all { it.isValid() }
+            ingredients.isNotEmpty() && ingredients.size <= 100 &&
+            ingredients.all { it.isValid() }
+}
+
+/** Recognition response with explicit processing provenance and consent gate. */
+data class MealPhotoRecognitionResult(
+    val source: MealPhotoAnalysisSource,
+    val candidates: List<MealPhotoDishCandidate>,
+    val externalProcessingConsentGranted: Boolean
+) {
+    fun isValid(): Boolean =
+        candidates.isNotEmpty() && candidates.size <= 5 &&
+            candidates.all { it.isValid() } &&
+            (source != MealPhotoAnalysisSource.ONLINE || externalProcessingConsentGranted)
 }
 
 /** Calculated preview only. The caller must ask the user before inserting journal entries. */
