@@ -32,6 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -338,6 +340,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
 
         NutritionHistoryCard(
+            database = database,
             days = historyDays,
             onDaysChange = { historyDays = it },
             summary = historySummary,
@@ -372,14 +375,58 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 
 @Composable
 private fun NutritionHistoryCard(
+    database: FoodDatabaseHelper,
     days: Int,
     onDaysChange: (Int) -> Unit,
     summary: NutritionHistorySummary?,
     calorieTarget: Double
 ) {
+    var productSearch by remember { mutableStateOf("") }
+    var productResults by remember { mutableStateOf<List<Pair<String, NutritionTotals>>>(emptyList()) }
+    var productSearchMessage by remember { mutableStateOf<String?>(null) }
+    var searchingProducts by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Historia i statystyki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Wyszukaj produkt w historii wybranego okresu", color = Pale, fontSize = 11.sp)
+            OutlinedTextField(productSearch, { productSearch = it }, label = { Text("Nazwa produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        searchingProducts = true
+                        productResults = emptyList()
+                        productSearchMessage = null
+                        try {
+                            val through = LocalDate.now()
+                            val from = through.minusDays((days - 1).toLong())
+                            val grouped = withContext(Dispatchers.IO) {
+                                database.getEntriesBetweenDates(from.toString(), through.toString())
+                            }
+                            val matches = grouped.values.flatten()
+                                .filter { it.product.name.contains(productSearch.trim(), ignoreCase = true) }
+                                .groupBy { it.product.name }
+                            productResults = matches.map { (name, rows) ->
+                                name to DailyNutritionCalculator.sum(rows)
+                            }.sortedByDescending { it.second.caloriesKcal }.take(10)
+                            if (productResults.isEmpty()) productSearchMessage = "Brak pasujących produktów w tym okresie."
+                        } catch (_: Exception) {
+                            productSearchMessage = "Nie udało się odczytać historii."
+                        } finally {
+                            searchingProducts = false
+                        }
+                    }
+                },
+                enabled = productSearch.trim().length >= 2 && !searchingProducts,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (searchingProducts) "Szukam…" else "Szukaj w historii") }
+            productResults.forEach { (name, totals) ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(name, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                    Text("${totals.caloriesKcal.toInt()} kcal  ·  B ${formatAmount(totals.proteinGrams)} g  ·  T ${formatAmount(totals.fatGrams)} g  ·  W ${formatAmount(totals.carbohydratesGrams)} g", color = Mint, fontSize = 10.sp)
+                }
+            }
+            productSearchMessage?.let { Text(it, color = Pale, fontSize = 11.sp) }
             Text("Średnie dzienne spożycie · razem z dniami bez wpisów", color = Pale, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { onDaysChange(7) }, enabled = days != 7) { Text("7 dni") }
