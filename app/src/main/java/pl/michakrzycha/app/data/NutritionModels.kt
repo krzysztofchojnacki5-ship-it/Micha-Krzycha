@@ -26,6 +26,31 @@ object FoodBarcodeValidator {
     }
 }
 
+/**
+ * Optional micronutrient values per 100 g or 100 ml, matching the product's nutritionBasis.
+ * Null means the source did not provide a value; it must never be interpreted as zero.
+ */
+data class FoodNutrientProfile(
+    val fiberGrams: Double? = null,
+    val sugarsGrams: Double? = null,
+    val saturatedFatGrams: Double? = null,
+    val sodiumMg: Double? = null,
+    val potassiumMg: Double? = null,
+    val calciumMg: Double? = null,
+    val ironMg: Double? = null,
+    val magnesiumMg: Double? = null,
+    val vitaminCMg: Double? = null,
+    val vitaminDMicrograms: Double? = null,
+    val vitaminB12Micrograms: Double? = null
+) {
+    fun isValid(): Boolean = listOf(
+        fiberGrams to 100.0, sugarsGrams to 100.0, saturatedFatGrams to 100.0,
+        sodiumMg to 100000.0, potassiumMg to 100000.0, calciumMg to 100000.0,
+        ironMg to 10000.0, magnesiumMg to 100000.0, vitaminCMg to 100000.0,
+        vitaminDMicrograms to 10000.0, vitaminB12Micrograms to 10000.0
+    ).all { (value, max) -> value == null || (value.isFinite() && value in 0.0..max) }
+}
+
 /** Nutritional values are explicitly defined per 100 g or per 100 ml. */
 data class FoodProduct(
     val id: String,
@@ -39,7 +64,8 @@ data class FoodProduct(
     val barcode: String? = null,
     val nutritionBasis: NutritionBasis = NutritionBasis.GRAMS,
     /** Required only when converting between mass and volume; grams per 1 ml. */
-    val densityGramsPerMl: Double? = null
+    val densityGramsPerMl: Double? = null,
+    val nutrientProfile: FoodNutrientProfile = FoodNutrientProfile()
 ) {
     init {
         require(name.isNotBlank())
@@ -50,6 +76,7 @@ data class FoodProduct(
         require(unitWeightGrams == null || (unitWeightGrams.isFinite() && unitWeightGrams in 0.1..5000.0))
         require(barcode == null || barcode.length in 4..32)
         require(densityGramsPerMl == null || (densityGramsPerMl.isFinite() && densityGramsPerMl in 0.01..20.0))
+        require(nutrientProfile.isValid())
         require(nutritionBasis != NutritionBasis.MILLILITERS || unitWeightGrams == null || densityGramsPerMl != null)
     }
 }
