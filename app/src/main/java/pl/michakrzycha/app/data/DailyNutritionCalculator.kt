@@ -35,6 +35,13 @@ data class DailyNutritionSummary(
     val carbohydrates: NutrientStatus
 )
 
+data class MealNutritionBreakdown(
+    val meal: MealType,
+    val totals: NutritionTotals,
+    val calorieSharePercent: Int,
+    val proteinSharePercent: Int
+)
+
 object DailyNutritionCalculator {
     fun calculate(entries: List<FoodEntry>, goals: DailyGoals): DailyNutritionSummary {
         val totals = sum(entries)
@@ -49,4 +56,20 @@ object DailyNutritionCalculator {
 
     fun sum(entries: List<FoodEntry>): NutritionTotals =
         entries.fold(NutritionTotals()) { total, entry -> total + entry }
+
+    /** Returns all meal slots, including empty ones, in the stable UI order. */
+    fun breakdownByMeal(entries: List<FoodEntry>): List<MealNutritionBreakdown> {
+        val dailyTotals = sum(entries)
+        return MealType.values().map { meal ->
+            val mealTotals = sum(entries.filter { it.meal == meal })
+            MealNutritionBreakdown(
+                meal = meal,
+                totals = mealTotals,
+                calorieSharePercent = if (dailyTotals.caloriesKcal <= 0.0) 0
+                    else (mealTotals.caloriesKcal / dailyTotals.caloriesKcal * 100.0).toInt().coerceIn(0, 100),
+                proteinSharePercent = if (dailyTotals.proteinGrams <= 0.0) 0
+                    else (mealTotals.proteinGrams / dailyTotals.proteinGrams * 100.0).toInt().coerceIn(0, 100)
+            )
+        }
+    }
 }
