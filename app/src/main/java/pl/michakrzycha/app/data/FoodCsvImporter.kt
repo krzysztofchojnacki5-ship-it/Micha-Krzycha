@@ -65,11 +65,43 @@ object FoodCsvImporter {
         val recognizedHeaders = header.mapNotNull { cell ->
             aliases.entries.firstOrNull { (_, names) -> cell in names }?.key
         }
-        val duplicateHeaders = recognizedHeaders.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        val coreKeys = setOf("calories", "protein", "fat", "carbs")
+        val dualBasisKeys = coreKeys + setOf(
+            "fiber", "sugars", "saturated_fat", "potassium", "calcium", "iron",
+            "magnesium", "vitamin_c", "vitamin_d", "vitamin_b12"
+        )
+        fun basisColumnIndex(key: String, suffix: String): Int =
+            header.indexOfFirst { it in aliases[key].orEmpty() && it.endsWith(suffix) }
+        val gramsComplete = coreKeys.all { basisColumnIndex(it, "_100g") >= 0 }
+        val millilitersComplete = coreKeys.all { basisColumnIndex(it, "_100ml") >= 0 }
+        val preferredBasisSuffix = when {
+            gramsComplete -> "_100g"
+            millilitersComplete -> "_100ml"
+            else -> null
+        }
+        val duplicateHeaders = recognizedHeaders.groupingBy { it }.eachCount()
+            .filter { (key, count) ->
+                if (count <= 1) return@filter false
+                val matching = header.filter { it in aliases[key].orEmpty() }
+                val suffixes = matching.mapNotNull { cell ->
+                    when {
+                        cell.endsWith("_100g") -> "_100g"
+                        cell.endsWith("_100ml") -> "_100ml"
+                        else -> null
+                    }
+                }
+                key !in dualBasisKeys || matching.size != 2 ||
+                    suffixes.size != 2 || suffixes.toSet().size != 2
+            }.keys
         if (duplicateHeaders.isNotEmpty()) {
             return FoodCsvParseResult(emptyList(), 0, listOf("Powtórzone kolumny CSV: " + duplicateHeaders.joinToString(", ")))
         }
-        val indexes = aliases.mapValues { (_, names) -> header.indexOfFirst { it in names } }
+        val indexes = aliases.mapValues { (key, names) ->
+            val basisIndex = preferredBasisSuffix?.let { suffix ->
+                header.indexOfFirst { it in names && it.endsWith(suffix) }
+            } ?: -1
+            if (basisIndex >= 0) basisIndex else header.indexOfFirst { it in names }
+        }
         val required = listOf("name", "calories", "protein", "fat", "carbs")
         val missing = required.filter { (indexes[it] ?: -1) < 0 }
         if (missing.isNotEmpty()) {
