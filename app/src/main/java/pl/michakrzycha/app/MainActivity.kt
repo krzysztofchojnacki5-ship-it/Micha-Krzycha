@@ -2356,9 +2356,21 @@ private fun FoodCatalog(
                         } else message = "Podaj nazwę porcji i poprawną ilość."
                     }) { Text("Zapisz") }
                 }
-                if (nutritionAmount != null && nutritionAmount > 0) {
+                val portionNutrition = if (amountMode == "piece") {
+                    val mass = unitWeight.toDoubleOrNullFlexible()
+                    if (enteredAmount != null && mass != null) {
+                        FoodPortionCalculator.nutritionForMeasure(
+                            product, enteredAmount, mass, NutritionBasis.GRAMS
+                        )
+                    } else null
+                } else if (enteredAmount != null) {
+                    FoodPortionCalculator.nutritionForMeasure(
+                        product, 1.0, enteredAmount, product.nutritionBasis
+                    )
+                } else null
+                if (portionNutrition != null && nutritionAmount != null && nutritionAmount > 0) {
                     Text(
-                        "Porcja: ${(product.caloriesPer100 * nutritionAmount / 100).toInt()} kcal · B ${formatAmount(product.proteinPer100 * nutritionAmount / 100)} g · T ${formatAmount(product.fatPer100 * nutritionAmount / 100)} g · W ${formatAmount(product.carbohydratesPer100 * nutritionAmount / 100)} g",
+                        "Porcja: ${portionNutrition.caloriesKcal.toInt()} kcal · B ${formatAmount(portionNutrition.proteinGrams)} g · T ${formatAmount(portionNutrition.fatGrams)} g · W ${formatAmount(portionNutrition.carbohydratesGrams)} g",
                         color = Pale, fontSize = 12.sp
                     )
                 }
