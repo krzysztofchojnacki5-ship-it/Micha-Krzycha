@@ -50,6 +50,22 @@ object FoodBenefitCategories {
     fun categoriesFor(product: FoodProduct): List<FoodBenefitCategory> =
         FoodBenefitCategory.values().filter { it != FoodBenefitCategory.ALL && matches(product, it) }
 
+    /** Normalized score for sorting products by the nutrient relevant to a selected category. */
+    fun scoreFor(product: FoodProduct, category: FoodBenefitCategory): Double {
+        val profile = product.nutrientProfile
+        val scale = if (product.nutritionBasis == NutritionBasis.MILLILITERS) 0.5 else 1.0
+        fun ratio(value: Double?, threshold: Double): Double = value?.div(threshold * scale) ?: 0.0
+        return when (category) {
+            FoodBenefitCategory.ALL -> 0.0
+            FoodBenefitCategory.DIGESTION -> ratio(profile.fiberGrams, 6.0)
+            FoodBenefitCategory.HEART -> ratio(profile.potassiumMg, 300.0)
+            FoodBenefitCategory.BONES -> maxOf(ratio(profile.calciumMg, 120.0), ratio(profile.vitaminDMicrograms, 0.75))
+            FoodBenefitCategory.BLOOD -> maxOf(ratio(profile.ironMg, 2.1), ratio(profile.vitaminB12Micrograms, 0.375))
+            FoodBenefitCategory.IMMUNITY -> maxOf(ratio(profile.vitaminCMg, 12.0), ratio(profile.vitaminDMicrograms, 0.75))
+            FoodBenefitCategory.MUSCLES -> maxOf(ratio(profile.potassiumMg, 300.0), ratio(profile.magnesiumMg, 56.25), ratio(product.proteinPer100, 12.0))
+        }
+    }
+
     /** Returns the measured nutrient values that caused a product to match the selected filter. */
     fun evidenceFor(product: FoodProduct, category: FoodBenefitCategory): List<String> {
         if (category == FoodBenefitCategory.ALL || !matches(product, category)) return emptyList()
