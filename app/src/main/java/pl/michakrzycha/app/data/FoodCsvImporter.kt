@@ -18,10 +18,10 @@ data class FoodCsvParseResult(
 object FoodCsvImporter {
     private val aliases = mapOf(
         "name" to setOf("name", "product", "product_name", "nazwa", "produkt"),
-        "calories" to setOf("calories", "kcal", "calories_kcal_100", "kalorie", "kcal_100g", "kcal_100ml"),
-        "protein" to setOf("protein", "protein_g_100", "bialko", "białko", "proteiny"),
-        "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz"),
-        "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle"),
+        "calories" to setOf("calories", "kcal", "calories_kcal_100", "kalorie", "kcal_100g", "kcal_100ml", "kcal/100g", "kcal/100ml"),
+        "protein" to setOf("protein", "protein_g_100", "bialko", "białko", "proteiny", "protein/100g", "protein/100ml"),
+        "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz", "fat/100g", "fat/100ml"),
+        "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle", "carbs/100g", "carbs/100ml"),
         "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g"),
         "barcode" to setOf("barcode", "ean", "gtin", "kod_kreskowy"),
         "basis" to setOf("nutrition_basis", "basis", "unit", "jednostka", "baza"),
@@ -55,19 +55,21 @@ object FoodCsvImporter {
             val weightText = value("unit_weight")
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
             val barcode = value("barcode")?.takeIf { it.isNotBlank() }
-            val basis = when (value("basis")?.uppercase()) {
-                "ML", "MILLILITERS", "MILLILITRE", "MILLILITRES", "MILLILITER", "MILLILITERS" -> NutritionBasis.MILLILITERS
-                else -> NutritionBasis.GRAMS
+            val basisText = value("basis")?.trim()?.lowercase()
+            val basis = when (basisText) {
+                null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g", "grams" -> NutritionBasis.GRAMS
+                "ml", "milliliter", "milliliters", "millilitre", "millilitres", "mililitr", "mililitry", "na 100 ml", "100ml" -> NutritionBasis.MILLILITERS
+                else -> null
             }
             val densityText = value("density")
             val density = densityText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
-            val valid = name.isNotBlank() && calories != null && protein != null && fat != null && carbs != null &&
+            val valid = name.isNotBlank() && name.length <= 180 && basis != null && calories != null && protein != null && fat != null && carbs != null &&
                 calories.isFinite() && calories in 0.0..1000.0 &&
                 protein.isFinite() && protein in 0.0..100.0 &&
                 fat.isFinite() && fat in 0.0..100.0 &&
                 carbs.isFinite() && carbs in 0.0..100.0 &&
                 (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0)) &&
-                (barcode.isNullOrBlank() || barcode.length in 4..32) &&
+                (barcode.isNullOrBlank() || FoodBarcodeValidator.normalize(barcode) != null) &&
                 (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
                 (basis != NutritionBasis.MILLILITERS || unitWeight == null || density != null)
             if (!valid) {
@@ -82,7 +84,7 @@ object FoodCsvImporter {
                     carbohydratesPer100 = carbs!!,
                     unitWeightGrams = unitWeight,
                     barcode = barcode,
-                    nutritionBasis = basis,
+                    nutritionBasis = basis!!,
                     densityGramsPerMl = density
                 )
             }
@@ -147,6 +149,7 @@ object FoodCsvImporter {
             }
             index++
         }
+        if (quoted) throw IllegalArgumentException("Niezamknięte pole tekstowe w CSV.")
         fields += field.toString()
         if (fields.any { it.isNotBlank() }) records += fields
         return records
