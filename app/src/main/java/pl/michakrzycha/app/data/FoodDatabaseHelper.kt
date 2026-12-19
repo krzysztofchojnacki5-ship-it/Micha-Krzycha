@@ -52,9 +52,7 @@ class FoodDatabaseHelper(context: Context) :
             ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
             ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "density_grams_per_ml", "REAL")
         }
-    }
-
-        if (oldVersion < 9) db.execSQL("CREATE INDEX IF NOT EXISTS idx_products_name ON food_products(name COLLATE NOCASE)")
+        if (oldVersion < 9) db.execSQL("CREATE INDEX IF NOT EXISTS idx_products_name ON $TABLE_PRODUCTS(name COLLATE NOCASE)")
     }
 
     private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
