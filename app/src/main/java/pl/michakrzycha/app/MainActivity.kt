@@ -366,6 +366,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Mint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text("$mealGoalPercent% dziennego celu", color = Pale, fontSize = 9.sp)
+                                ProgressBar(mealGoalPercent / 100.0)
                                 TextButton(onClick = { expandedMeal = !expandedMeal }) { Text(if (expandedMeal) "Zwiń⌃" else "Rozwiń⌄") }
                             }
                         }
