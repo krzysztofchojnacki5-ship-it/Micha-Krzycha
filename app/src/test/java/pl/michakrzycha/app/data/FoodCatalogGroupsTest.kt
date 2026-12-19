@@ -8,13 +8,26 @@ class FoodCatalogGroupsTest {
     private fun product(name: String) = FoodProduct("test", name, 100.0, 5.0, 3.0, 10.0)
 
     @Test
-    fun classifiesRequestedEverydayFoodGroups() {
+    fun classifiesEverydayFoodGroupsAndPolishNameVariants() {
         assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Bułka kajzerka pszenna")))
+        assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Pieczywo chrupkie żytnie")))
+        assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Bułka tarta")))
         assertEquals(FoodCatalogGroup.FRUIT, FoodCatalogGroups.classify(product("Truskawki mrożone bez dodatku cukru")))
+        assertEquals(FoodCatalogGroup.FRUIT, FoodCatalogGroups.classify(product("Owoce leśne")))
         assertEquals(FoodCatalogGroup.VEGETABLE, FoodCatalogGroups.classify(product("Brokuł gotowany")))
+        assertEquals(FoodCatalogGroup.VEGETABLE, FoodCatalogGroups.classify(product("Mieszanka warzywna")))
         assertEquals(FoodCatalogGroup.DAIRY, FoodCatalogGroups.classify(product("Jogurt naturalny 2%")))
+        assertEquals(FoodCatalogGroup.DAIRY, FoodCatalogGroups.classify(product("Ser żółty Gouda")))
         assertEquals(FoodCatalogGroup.MEAT_FISH, FoodCatalogGroups.classify(product("Łosoś świeży")))
         assertEquals(FoodCatalogGroup.DRY_GOODS, FoodCatalogGroups.classify(product("Kasza gryczana (sucha)")))
+        assertEquals(FoodCatalogGroup.DRY_GOODS, FoodCatalogGroups.classify(product("Mąka orkiszowa")))
+    }
+
+    @Test
+    fun classifierAvoidsBroadSubstringCollisions() {
+        assertEquals(FoodCatalogGroup.OTHER, FoodCatalogGroups.classify(product("Masło orzechowe 100%")))
+        assertEquals(FoodCatalogGroup.OTHER, FoodCatalogGroups.classify(product("Napój o smaku truskawkowym")))
+        assertEquals(FoodCatalogGroup.OTHER, FoodCatalogGroups.classify(product("Baton proteinowy")))
     }
 
     @Test
