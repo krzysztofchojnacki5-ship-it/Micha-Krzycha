@@ -35,6 +35,13 @@ class FoodImportPolicyTest {
     }
 
     @Test
+    fun equivalentPolishNamesShareOneBatchKey() {
+        val accented = product(name = "Żółty ser", barcode = null)
+        val plain = product(name = "Zolty   ser", barcode = null)
+        assertEquals(FoodImportPolicy.batchKey(accented), FoodImportPolicy.batchKey(plain))
+    }
+
+    @Test
     fun rejectsMalformedStandardGtinBeforeImport() {
         assertFalse(FoodImportPolicy.isImportable(product(barcode = "5901234123458")))
         assertFalse(FoodImportPolicy.isImportable(product(barcode = "59012A4123457")))
