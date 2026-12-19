@@ -148,13 +148,17 @@ object OpenFoodFactsClient {
     }
 
     /**
-     * Open Food Facts normalized _100g/_100ml values are expressed in grams for
-     * weight-based nutrients, including minerals and vitamins. Convert to the units
-     * used by FoodNutrientProfile. Missing fields remain null rather than becoming zero.
+     * Open Food Facts normalized _100g values are expressed in grams for weight-based
+     * nutrients, including minerals and vitamins; for liquid products the normalized
+     * _100g value represents 100 ml. Older responses may also expose _100ml fields.
+     * Convert to FoodNutrientProfile units. Missing fields remain null, never zero.
      */
     private fun parseNutrientProfile(nutrients: JSONObject, basis: NutritionBasis): FoodNutrientProfile {
-        val suffix = if (basis == NutritionBasis.GRAMS) "_100g" else "_100ml"
-        fun value(name: String): Double? = firstNumber(nutrients, name + suffix)
+        fun value(name: String): Double? = if (basis == NutritionBasis.GRAMS) {
+            firstNumber(nutrients, name + "_100g")
+        } else {
+            firstNumber(nutrients, name + "_100ml", name + "_100g")
+        }
         val profile = FoodNutrientProfile(
             fiberGrams = value("fiber"),
             sugarsGrams = value("sugars"),
