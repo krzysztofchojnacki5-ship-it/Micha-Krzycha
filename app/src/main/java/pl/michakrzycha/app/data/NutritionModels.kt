@@ -53,6 +53,31 @@ data class FoodNutrientProfile(
     val vitaminDMicrograms: Double? = null,
     val vitaminB12Micrograms: Double? = null
 ) {
+    private val values: List<Pair<String, Double?>>
+        get() = listOf(
+            "Błonnik" to fiberGrams,
+            "Cukry" to sugarsGrams,
+            "Tłuszcze nasycone" to saturatedFatGrams,
+            "Sód" to sodiumMg,
+            "Potas" to potassiumMg,
+            "Wapń" to calciumMg,
+            "Żelazo" to ironMg,
+            "Magnez" to magnesiumMg,
+            "Witamina C" to vitaminCMg,
+            "Witamina D" to vitaminDMicrograms,
+            "Witamina B12" to vitaminB12Micrograms
+        )
+
+    /** Number of micronutrients actually supplied by the source; null is not treated as zero. */
+    val availableNutrientCount: Int
+        get() = values.count { it.second != null }
+
+    val nutrientCoveragePercent: Int
+        get() = (availableNutrientCount * 100.0 / values.size).toInt()
+
+    val availableNutrientLabels: List<String>
+        get() = values.filter { it.second != null }.map { it.first }
+
     fun isValid(): Boolean = listOf(
         fiberGrams to 100.0, sugarsGrams to 100.0, saturatedFatGrams to 100.0,
         sodiumMg to 100000.0, potassiumMg to 100000.0, calciumMg to 100000.0,
