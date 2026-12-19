@@ -1,6 +1,9 @@
 package pl.michakrzycha.app.data
 
-/** Practical browse groups inferred from product names; this never changes nutrition data. */
+/**
+ * Practical browse groups inferred from product names; classification never changes nutrition data.
+ * Matching uses normalized word prefixes to support Polish variants without broad substring collisions.
+ */
 enum class FoodCatalogGroup(val title: String) {
     ALL("Wszystkie"),
     BREAD("Pieczywo"),
@@ -13,21 +16,53 @@ enum class FoodCatalogGroup(val title: String) {
 }
 
 object FoodCatalogGroups {
+    private fun tokens(name: String): List<String> =
+        FoodProductSearchRanking.normalize(name).split(Regex("\\s+")).filter(String::isNotBlank)
+
+    private fun hasPrefix(tokens: List<String>, vararg prefixes: String): Boolean =
+        tokens.any { token -> prefixes.any(token::startsWith) }
+
     fun classify(product: FoodProduct): FoodCatalogGroup {
-        val name = FoodProductSearchRanking.normalize(product.name)
+        val words = tokens(product.name)
+        val normalized = words.joinToString(" ")
+
         return when {
-            listOf("bulka", "chleb", "kajzerka", "graham", "bagietka", "tortilla", "pita", "croissant", "rog al", "drozdzowka", "p aczek", "bulka tarta")
-                .any { name.contains(it.replace(" ", "")) } -> FoodCatalogGroup.BREAD
-            listOf("jablko", "banan", "gruszka", "pomarancza", "mandarynka", "winogrona", "truskawk", "malin", "borow", "jagod", "wisni", "czere", "sliwk", "brzoskw", "nektaryn", "kiwi", "mango", "ananas", "arbuz", "melon", "grejpfrut", "awokado", "cytryn", "granat", "figi", "daktyle", "rodzyn", "morele")
-                .any(name::contains) -> FoodCatalogGroup.FRUIT
-            listOf("pomidor", "ogorek", "papryk", "marchew", "brokul", "kalafior", "cukinia", "cebula", "czosnek", "salata", "szpinak", "pieczark", "kapusta", "burak", "kukurydza", "groszek", "fasola", "ciecierzyca", "soczewica", "ziemniak")
-                .any(name::contains) -> FoodCatalogGroup.VEGETABLE
-            listOf("mleko", "jogurt", "skyr", "kefir", "maslanka", "serek", "twarog", "ser ", "mozzarella", "gouda", "maslo", "smietana", "odzywka bialkowa")
-                .any(name::contains) -> FoodCatalogGroup.DAIRY
-            listOf("kurczak", "indyk", "wolowina", "wieprzowina", "schab", "losos", "tunczyk", "ryba", "wedlin", "szynk", "kielbas")
-                .any(name::contains) -> FoodCatalogGroup.MEAT_FISH
-            listOf("ryz", "makaron", "kasza", "bulgur", "komosa", "quinoa", "platki", "owsiane")
-                .any(name::contains) -> FoodCatalogGroup.DRY_GOODS
+            hasPrefix(
+                words, "bulka", "chleb", "pieczyw", "kajzer", "graham", "bagiet",
+                "tortilla", "pita", "croissant", "rogal", "drozdzow", "paczek"
+            ) || normalized.contains("bulka tarta") -> FoodCatalogGroup.BREAD
+
+            normalized.contains("maslo orzechowe") -> FoodCatalogGroup.OTHER
+            hasPrefix(
+                words, "jablk", "banan", "gruszk", "pomarancz", "mandarynk", "winogron",
+                "truskawk", "malin", "borow", "jagod", "wisni", "czere", "sliwk",
+                "brzoskw", "nektaryn", "kiwi", "mango", "ananas", "arbuz", "melon",
+                "grejpfrut", "awokado", "cytryn", "granat", "fig", "daktyl", "rodzyn",
+                "morel", "owoc"
+            ) -> FoodCatalogGroup.FRUIT
+
+            hasPrefix(
+                words, "pomidor", "ogork", "papryk", "marchew", "brokul", "kalafior",
+                "cukini", "cebul", "czosn", "salat", "szpinak", "pieczark", "kapust",
+                "burak", "kukurydz", "grosz", "fasol", "ciecierzyc", "soczewic",
+                "ziemniak", "warzyw"
+            ) -> FoodCatalogGroup.VEGETABLE
+
+            hasPrefix(
+                words, "mlek", "jogurt", "skyr", "kefir", "maslank", "serek", "twarog",
+                "ser", "mozzarella", "gouda", "masl", "smietan"
+            ) -> FoodCatalogGroup.DAIRY
+
+            hasPrefix(
+                words, "kurczak", "indyk", "wolowin", "wieprzowin", "schab", "losos",
+                "tunczyk", "ryb", "wedlin", "szynk", "kielbas", "mieso"
+            ) -> FoodCatalogGroup.MEAT_FISH
+
+            hasPrefix(
+                words, "ryz", "makaron", "kasz", "bulgur", "komos", "quinoa",
+                "platk", "owsian", "maka", "orkisz"
+            ) -> FoodCatalogGroup.DRY_GOODS
+
             else -> FoodCatalogGroup.OTHER
         }
     }
