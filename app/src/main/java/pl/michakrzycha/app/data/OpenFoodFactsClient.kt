@@ -4,7 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
-import java.net.URLEncoder
+import java.net.URL
+import java.io.ByteArrayOutputStreamEncoder
 import java.net.URL
 
 /**
@@ -14,6 +15,7 @@ import java.net.URL
 object OpenFoodFactsClient {
     private const val ENDPOINT = "https://world.openfoodfacts.org/cgi/search.pl"
     private const val USER_AGENT = "MichaKrzycha Android nutrition tracker"
+    private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = term.trim()
@@ -37,7 +39,7 @@ object OpenFoodFactsClient {
                     else "Baza produktów zwróciła błąd HTTP $status."
                 )
             }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val body = connection.inputStream.use { readBoundedBody(it) }
             parseProducts(JSONObject(body))
         } finally {
             connection.disconnect()
@@ -104,6 +106,21 @@ object OpenFoodFactsClient {
         }
     }
 
+    private fun readBoundedBody(input: java.io.InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= MAX_RESPONSE_BYTES) {
+                "Odpowiedź bazy produktów jest zbyt duża. Zmniejsz zakres wyszukiwania."
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
     private fun parseProducts(root: JSONObject): List<FoodProduct> {
         val products = root.optJSONArray("products") ?: return emptyList()
         return buildList {
