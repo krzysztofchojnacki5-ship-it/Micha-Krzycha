@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
 import java.text.Normalizer
+import java.time.LocalDate
 
 /**
  * Local SQLite storage for the food catalogue, meal journal and daily targets.
@@ -24,6 +25,7 @@ class FoodDatabaseHelper(context: Context) :
         createMealTemplatesTables(db)
         createWaterTables(db)
         createUserProfileTable(db)
+        createBodyWeightTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -53,6 +55,7 @@ class FoodDatabaseHelper(context: Context) :
             ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "density_grams_per_ml", "REAL")
         }
         if (oldVersion < 9) db.execSQL("CREATE INDEX IF NOT EXISTS idx_products_name ON $TABLE_PRODUCTS(name COLLATE NOCASE)")
+        if (oldVersion < 10) createBodyWeightTable(db)
     }
 
     private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -69,6 +72,55 @@ class FoodDatabaseHelper(context: Context) :
         }
         if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
     }
+
+    private fun createBodyWeightTable(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_BODY_WEIGHT (
+            id TEXT PRIMARY KEY NOT NULL,
+            entry_date TEXT NOT NULL,
+            weight_kg REAL NOT NULL CHECK(weight_kg >= 25 AND weight_kg <= 350),
+            UNIQUE(entry_date)
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_body_weight_date ON $TABLE_BODY_WEIGHT(entry_date)")
+    }
+
+    /** One measurement per calendar day; saving again replaces that day's value. */
+    fun saveBodyWeight(date: String, weightKg: Double): Boolean {
+        val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull() ?: return false
+        if (!weightKg.isFinite() || weightKg !in 25.0..350.0) return false
+        val values = ContentValues().apply {
+            put("id", "weight:$parsedDate")
+            put("entry_date", parsedDate.toString())
+            put("weight_kg", weightKg)
+        }
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_BODY_WEIGHT, null, values, SQLiteDatabase.CONFLICT_REPLACE
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
+    }
+
+    fun getBodyWeightEntries(fromDate: String, throughDate: String): List<BodyWeightEntry> {
+        val from = runCatching { LocalDate.parse(fromDate) }.getOrNull() ?: return emptyList()
+        val through = runCatching { LocalDate.parse(throughDate) }.getOrNull() ?: return emptyList()
+        if (through.isBefore(from)) return emptyList()
+        return readableDatabase.query(
+            TABLE_BODY_WEIGHT, arrayOf("id", "entry_date", "weight_kg"),
+            "entry_date >= ? AND entry_date <= ?",
+            arrayOf(from.toString(), through.toString()), null, null, "entry_date ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val date = runCatching { LocalDate.parse(cursor.getString(1)) }.getOrNull() ?: continue
+                    add(BodyWeightEntry(cursor.getString(0), date, cursor.getDouble(2)))
+                }
+            }
+        }
+    }
+
+    fun deleteBodyWeightEntry(entryId: String): Boolean =
+        writableDatabase.delete(TABLE_BODY_WEIGHT, "id = ?", arrayOf(entryId)) == 1
 
     private fun createUserProfileTable(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_USER_PROFILE (
@@ -742,7 +794,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 9
+        private const val DATABASE_VERSION = 10
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
@@ -752,5 +804,6 @@ class FoodDatabaseHelper(context: Context) :
         private const val TABLE_WATER_ENTRIES = "water_entries"
         private const val TABLE_WATER_GOAL = "water_goal"
         private const val TABLE_USER_PROFILE = "user_profile"
+        private const val TABLE_BODY_WEIGHT = "body_weight_entries"
     }
 }
