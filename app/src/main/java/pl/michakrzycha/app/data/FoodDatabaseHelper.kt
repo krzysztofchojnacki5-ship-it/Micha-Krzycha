@@ -158,6 +158,38 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
+    /** Inserts a catalogue batch atomically. Existing names/IDs are skipped, never overwritten. */
+    fun importProducts(products: List<FoodProduct>): ProductBulkImportResult {
+        if (products.isEmpty()) return ProductBulkImportResult(0, 0)
+        val db = writableDatabase
+        var inserted = 0
+        var duplicates = 0
+        db.beginTransaction()
+        try {
+            products.forEach { product ->
+                val values = ContentValues().apply {
+                    put("id", product.id.ifBlank { UUID.randomUUID().toString() })
+                    put("name", product.name.trim())
+                    put("calories", product.caloriesPer100)
+                    put("protein", product.proteinPer100)
+                    put("fat", product.fatPer100)
+                    put("carbohydrates", product.carbohydratesPer100)
+                    if (product.unitWeightGrams == null) putNull("unit_weight_grams")
+                    else put("unit_weight_grams", product.unitWeightGrams)
+                }
+                if (db.insertWithOnConflict(TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1L) {
+                    duplicates++
+                } else {
+                    inserted++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return ProductBulkImportResult(inserted, duplicates)
+    }
+
     fun insertProduct(product: FoodProduct): Boolean {
         val values = ContentValues().apply {
             put("id", product.id.ifBlank { UUID.randomUUID().toString() })
