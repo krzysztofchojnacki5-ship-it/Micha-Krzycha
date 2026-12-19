@@ -752,7 +752,7 @@ private fun FoodCatalog(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         savedPortions.forEach { portion ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedButton(onClick = { amount = portion.amountGrams.toString() }) {
+                                OutlinedButton(onClick = { amountMode = "g"; amount = portion.amountGrams.toString() }) {
                                     Text("${portion.name} · ${portion.amountGrams.toInt()} g", fontSize = 10.sp)
                                 }
                                 TextButton(onClick = {
