@@ -119,8 +119,8 @@ object FoodSearchCache {
             })
         }
         // SharedPreferences is not a database: cap the serialized snapshot to avoid oversized XML.
-        while (array.length() > 1 && array.toString().length > MAX_PERSISTED_CHARS) {
-            array.remove(0) // Oldest persisted queries are sacrificed first.
+        while (array.length() > 0 && array.toString().length > MAX_PERSISTED_CHARS) {
+            array.remove(0) // Oldest persisted queries are sacrificed first; even one oversized entry is dropped.
         }
         target.edit().putString(PREFS_KEY, array.toString()).apply()
     }
