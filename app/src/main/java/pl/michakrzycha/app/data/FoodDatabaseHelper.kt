@@ -359,23 +359,26 @@ class FoodDatabaseHelper(context: Context) :
                 while (c.moveToNext()) existing += Triple(c.getString(0), c.getString(1), c.getString(2))
             }
             val byBarcode = existing.mapNotNull { row -> row.third?.takeIf { it.isNotBlank() }?.let { it to row.first } }.toMap().toMutableMap()
-            val byName = existing.associate { normalizeProductName(it.second) to it.first }.toMutableMap()
+            // Name matching is only safe when normalization leaves searchable characters.
+            val byName = existing.mapNotNull { row ->
+                normalizeProductName(row.second).takeIf { it.isNotBlank() }?.let { it to row.first }
+            }.toMap().toMutableMap()
 
             products.forEach { product ->
                 val cleanName = product.name.trim()
                 val normalizedName = normalizeProductName(cleanName)
                 val matchedId = product.barcode?.takeIf { it.isNotBlank() }?.let(byBarcode::get)
-                    ?: byName[normalizedName]
+                    ?: normalizedName.takeIf { it.isNotBlank() }?.let(byName::get)
                 val values = ContentValues().apply {
                     put("name", cleanName)
                     put("calories", product.caloriesPer100)
                     put("protein", product.proteinPer100)
                     put("fat", product.fatPer100)
                     put("carbohydrates", product.carbohydratesPer100)
-                    product.unitWeightGrams?.let { put("unit_weight_grams", it) }
+                    if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
                     product.barcode?.takeIf { it.isNotBlank() }?.let { put("barcode", it) }
                     put("nutrition_basis", product.nutritionBasis.name)
-                    product.densityGramsPerMl?.let { put("density_grams_per_ml", it) }
+                    if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
                     val nutrientJson = encodeNutrientProfile(product.nutrientProfile)
                     if (nutrientJson == null) putNull("nutrient_profile_json") else put("nutrient_profile_json", nutrientJson)
                 }
@@ -388,7 +391,7 @@ class FoodDatabaseHelper(context: Context) :
                                 updated++
                                 byName.entries.removeAll { it.value == matchedId }
                                 byBarcode.entries.removeAll { it.value == matchedId }
-                                byName[normalizedName] = matchedId
+                                if (normalizedName.isNotBlank()) byName[normalizedName] = matchedId
                                 product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = matchedId }
                             } else duplicates++
                         } catch (_: android.database.sqlite.SQLiteConstraintException) {
@@ -403,7 +406,7 @@ class FoodDatabaseHelper(context: Context) :
                         } else {
                             inserted++
                             val id = values.getAsString("id")
-                            byName[normalizedName] = id
+                            if (normalizedName.isNotBlank()) byName[normalizedName] = id
                             product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = id }
                         }
                     } catch (_: android.database.sqlite.SQLiteException) {
