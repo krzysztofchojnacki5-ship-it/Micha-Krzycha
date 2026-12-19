@@ -46,7 +46,7 @@ object FoodCatalogGzipImporter {
             products = identifiedProducts,
             rejectedRows = parsed.rejectedRows + missingBarcodeRows,
             errors = (parsed.errors + if (missingBarcodeRows > 0) {
-                "$missingBarcodeRows produktów odrzucono: brak poprawnego kodu kreskowego EAN/GTIN."
+                listOf("$missingBarcodeRows produktów odrzucono: brak poprawnego kodu kreskowego EAN/GTIN.")
             } else emptyList()).take(10)
         )
         if (validated.products.size >= minimumProductCount) return validated
