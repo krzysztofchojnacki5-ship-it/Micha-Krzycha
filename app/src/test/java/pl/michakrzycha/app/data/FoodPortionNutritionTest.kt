@@ -29,7 +29,7 @@ class FoodPortionNutritionTest {
         )
         assertEquals(120.0, one?.caloriesKcal ?: 0.0, 0.0001)
         assertEquals(6.0, one?.proteinGrams ?: 0.0, 0.0001)
-        assertEquals(60.0, half?.carbohydratesGrams ?: 0.0, 0.0001)
+        assertEquals(9.0, half?.carbohydratesGrams ?: 0.0, 0.0001)
     }
 
     @Test
