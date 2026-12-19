@@ -142,6 +142,40 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
     }
 
+    var pendingMealTemplateCsv by remember { mutableStateOf("") }
+    var mealTemplateTransferMessage by remember { mutableStateOf<String?>(null) }
+    var replaceMealTemplateConflicts by remember { mutableStateOf(false) }
+    val templateScope = rememberCoroutineScope()
+    val mealTemplateExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(pendingMealTemplateCsv) }
+                ?: error("Nie udało się zapisać pliku szablonów.")
+        }
+    }
+    val mealTemplateImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) templateScope.launch {
+            mealTemplateTransferMessage = "Importowanie szablonów…"
+            try {
+                val csv = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Nie udało się otworzyć pliku.")
+                }
+                val parsed = withContext(Dispatchers.Default) { MealTemplateCsvTransfer.parse(csv) }
+                if (parsed.templates.isEmpty()) {
+                    mealTemplateTransferMessage = parsed.errors.firstOrNull() ?: "Plik nie zawiera poprawnych szablonów."
+                } else {
+                    val result = withContext(Dispatchers.IO) {
+                        database.importMealTemplates(parsed.templates, replaceMealTemplateConflicts)
+                    }
+                    mealTemplates = database.getMealTemplates()
+                    mealTemplateTransferMessage = "Zaimportowano: ${result.first}, pominięto konflikty: ${result.second}. Błędy wierszy: ${parsed.errors.size}."
+                }
+            } catch (error: Exception) {
+                mealTemplateTransferMessage = "Import nieudany: ${error.message ?: "błąd pliku"}"
+            }
+        }
+    }
+
 
 
     LaunchedEffect(historyDays, goals, historyRefresh) {
@@ -266,6 +300,25 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Szablony posiłków", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text("Zapisz często powtarzany zestaw i dodawaj go jednym dotknięciem.", color = Pale, fontSize = 11.sp)
+                OutlinedButton(onClick = {
+                    pendingMealTemplateCsv = MealTemplateCsvTransfer.export(mealTemplates)
+                    mealTemplateExportLauncher.launch("szablony_posilkow.csv")
+                }, enabled = mealTemplates.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Eksportuj szablony do CSV") }
+                OutlinedButton(onClick = { mealTemplateImportLauncher.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Importuj szablony z CSV")
+                }
+                OutlinedButton(onClick = {
+                    pendingMealTemplateCsv = MealTemplateCsvTransfer.templateCsv()
+                    mealTemplateExportLauncher.launch("szablon_importu_posilkow.csv")
+                }, modifier = Modifier.fillMaxWidth()) { Text("Pobierz pusty szablon CSV") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Przy konflikcie nazw:", color = Pale, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = { replaceMealTemplateConflicts = false }) { Text(if (!replaceMealTemplateConflicts) "✓ Pomiń" else "Pomiń") }
+                        OutlinedButton(onClick = { replaceMealTemplateConflicts = true }) { Text(if (replaceMealTemplateConflicts) "✓ Nadpisz" else "Nadpisz") }
+                    }
+                }
+                mealTemplateTransferMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
                 OutlinedTextField(templateName, { templateName = it }, label = { Text("Nazwa zestawu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     val mealEntries = entries.filter { it.meal == selectedMeal }
