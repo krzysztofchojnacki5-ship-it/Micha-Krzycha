@@ -16,6 +16,34 @@ class FoodPortionCalculatorTest {
     }
 
     @Test
+    fun convertsMassBasedPiecesToMillilitersUsingExplicitDensity() {
+        val volume = FoodPortionCalculator.nutritionAmountForPieces(
+            pieces = 1.0,
+            gramsPerPiece = 30.0,
+            basis = NutritionBasis.MILLILITERS,
+            densityGramsPerMl = 1.03
+        )
+        assertEquals(30.0 / 1.03, volume!!, 0.0001)
+    }
+
+    @Test
+    fun refusesMassToVolumeConversionWhenDensityIsUnknown() {
+        assertNull(
+            FoodPortionCalculator.nutritionAmountForPieces(
+                1.0, 30.0, NutritionBasis.MILLILITERS, null
+            )
+        )
+    }
+
+    @Test
+    fun convertsBetweenGramsAndMillilitersOnlyWithDensity() {
+        assertEquals(100.0 / 1.03,
+            FoodPortionCalculator.convertAmount(100.0, NutritionBasis.GRAMS, NutritionBasis.MILLILITERS, 1.03)!!,
+            0.0001)
+        assertNull(FoodPortionCalculator.convertAmount(100.0, NutritionBasis.GRAMS, NutritionBasis.MILLILITERS, null))
+    }
+
+    @Test
     fun rejectsInvalidPieceCountsAndMasses() {
         assertNull(FoodPortionCalculator.gramsForPieces(0.0, 55.0))
         assertNull(FoodPortionCalculator.gramsForPieces(-1.0, 55.0))
