@@ -34,4 +34,30 @@ class OpenFoodFactsClientTest {
         val product = OpenFoodFactsClient.parseProducts(root).single()
         assertEquals(null, product.stores)
     }
+
+    @Test
+    fun normalizesCategoryTagsBeforeBuildingRequests() {
+        assertEquals("breakfast-cereals", OpenFoodFactsClient.normalizeCategoryTag(" Breakfast-Cereals "))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsCategoryTagsWithQuerySyntax() {
+        OpenFoodFactsClient.normalizeCategoryTag("fruits&page=999")
+    }
+
+    @Test
+    fun acceptsOnlyBoundedPositiveCategoryPages() {
+        assertEquals(1, OpenFoodFactsClient.normalizeCategoryPage(1))
+        assertEquals(10000, OpenFoodFactsClient.normalizeCategoryPage(10000))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsCategoryPageZero() {
+        OpenFoodFactsClient.normalizeCategoryPage(0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnboundedCategoryPage() {
+        OpenFoodFactsClient.normalizeCategoryPage(10001)
+    }
 }
