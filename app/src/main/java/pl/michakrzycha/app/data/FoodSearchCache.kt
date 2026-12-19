@@ -90,34 +90,35 @@ object FoodSearchCache {
         )
     }.getOrNull()
 
+    internal fun encodeProduct(product: FoodProduct): JSONObject {
+        val profile = product.nutrientProfile
+        val nutrients = JSONObject()
+        listOf(
+            "fiber" to profile.fiberGrams, "sugars" to profile.sugarsGrams,
+            "satFat" to profile.saturatedFatGrams, "sodium" to profile.sodiumMg,
+            "potassium" to profile.potassiumMg, "calcium" to profile.calciumMg,
+            "iron" to profile.ironMg, "magnesium" to profile.magnesiumMg,
+            "vitC" to profile.vitaminCMg, "vitD" to profile.vitaminDMicrograms,
+            "vitB12" to profile.vitaminB12Micrograms
+        ).forEach { (name, value) -> if (value != null) nutrients.put(name, value) }
+        return JSONObject().apply {
+            put("id", product.id); put("name", product.name)
+            put("calories", product.caloriesPer100); put("protein", product.proteinPer100)
+            put("fat", product.fatPer100); put("carbs", product.carbohydratesPer100)
+            put("unitWeight", product.unitWeightGrams ?: JSONObject.NULL)
+            put("barcode", product.barcode ?: ""); put("basis", product.nutritionBasis.name)
+            put("density", product.densityGramsPerMl ?: JSONObject.NULL)
+            put("brand", product.brand ?: ""); put("stores", product.stores ?: "")
+            put("nutrients", nutrients)
+        }
+    }
+
     private fun persistEntries() {
         val target = preferences ?: return
         val array = JSONArray()
         entries.forEach { (key, entry) ->
             val products = JSONArray()
-            entry.products.forEach { product ->
-                val nutrients = JSONObject()
-                val profile = product.nutrientProfile
-                listOf(
-                    "fiber" to profile.fiberGrams, "sugars" to profile.sugarsGrams,
-                    "satFat" to profile.saturatedFatGrams, "sodium" to profile.sodiumMg,
-                    "potassium" to profile.potassiumMg, "calcium" to profile.calciumMg,
-                    "iron" to profile.ironMg, "magnesium" to profile.magnesiumMg,
-                    "vitC" to profile.vitaminCMg, "vitD" to profile.vitaminDMicrograms,
-                    "vitB12" to profile.vitaminB12Micrograms
-                ).forEach { (name, value) -> if (value != null) nutrients.put(name, value) }
-                products.put(JSONObject().apply {
-                    put("id", product.id); put("name", product.name)
-                    put("calories", product.caloriesPer100); put("protein", product.proteinPer100)
-                    put("fat", product.fatPer100); put("carbs", product.carbohydratesPer100)
-                    put("unitWeight", product.unitWeightGrams ?: JSONObject.NULL)
-                    put("barcode", product.barcode ?: ""); put("basis", product.nutritionBasis.name)
-                    put("density", product.densityGramsPerMl ?: JSONObject.NULL)
-                    put("brand", product.brand ?: "")
-                    put("stores", product.stores ?: "")
-                    put("nutrients", nutrients)
-                })
-            }
+            entry.products.forEach { product -> products.put(encodeProduct(product)) }
             array.put(JSONObject().apply {
                 put("key", key); put("expires", entry.expiresAtMillis)
                 put("staleUntil", entry.staleUntilMillis); put("products", products)
