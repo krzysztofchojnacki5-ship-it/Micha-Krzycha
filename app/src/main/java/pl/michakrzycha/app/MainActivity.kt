@@ -482,6 +482,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 
         NutritionHistoryCard(
             database = database,
+            referenceDate = selectedDate,
             days = historyDays,
             onDaysChange = { historyDays = it },
             summary = historySummary,
@@ -724,6 +725,7 @@ private fun UserProfileCard(
 @Composable
 private fun NutritionHistoryCard(
     database: FoodDatabaseHelper,
+    referenceDate: LocalDate,
     days: Int,
     onDaysChange: (Int) -> Unit,
     summary: NutritionHistorySummary?,
@@ -733,33 +735,50 @@ private fun NutritionHistoryCard(
     var productResults by remember { mutableStateOf<List<Pair<String, NutritionTotals>>>(emptyList()) }
     var productSearchMessage by remember { mutableStateOf<String?>(null) }
     var searchingProducts by remember { mutableStateOf(false) }
+    var productSearchRequestId by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Historia i statystyki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Wyszukaj produkt w historii wybranego okresu", color = Pale, fontSize = 11.sp)
-            OutlinedTextField(productSearch, { productSearch = it }, label = { Text("Nazwa produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text("Wyszukaj produkt w historii ${days}-dniowej kończącej się ${referenceDate.format(DateTimeFormatter.ofPattern("d.MM.yyyy"))}.", color = Pale, fontSize = 11.sp)
+            OutlinedTextField(
+                value = productSearch,
+                onValueChange = {
+                    productSearch = it
+                    productSearchRequestId++
+                    productResults = emptyList()
+                    productSearchMessage = null
+                },
+                label = { Text("Nazwa produktu") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
             OutlinedButton(
                 onClick = {
                     scope.launch {
                         searchingProducts = true
                         productResults = emptyList()
                         productSearchMessage = null
+                        val requestId = ++productSearchRequestId
+                        val query = productSearch.trim()
+                        val through = referenceDate
+                        val from = through.minusDays((days - 1).toLong())
                         try {
-                            val through = LocalDate.now()
-                            val from = through.minusDays((days - 1).toLong())
                             val grouped = withContext(Dispatchers.IO) {
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
                             val matches = grouped.values.flatten()
-                                .filter { it.product.name.contains(productSearch.trim(), ignoreCase = true) }
-                                .groupBy { it.product.name }
-                            productResults = matches.map { (name, rows) ->
-                                name to DailyNutritionCalculator.sum(rows)
+                                .filter { it.product.name.contains(query, ignoreCase = true) }
+                                .groupBy { it.product.name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) }
+                            val results = matches.values.map { rows ->
+                                rows.first().product.name to DailyNutritionCalculator.sum(rows)
                             }.sortedByDescending { it.second.caloriesKcal }.take(10)
-                            if (productResults.isEmpty()) productSearchMessage = "Brak pasujących produktów w tym okresie."
+                            if (requestId == productSearchRequestId) {
+                                productResults = results
+                                if (results.isEmpty()) productSearchMessage = "Brak pasujących produktów w okresie ${from} – ${through}."
+                            }
                         } catch (_: Exception) {
-                            productSearchMessage = "Nie udało się odczytać historii."
+                            if (requestId == productSearchRequestId) productSearchMessage = "Nie udało się odczytać historii."
                         } finally {
                             searchingProducts = false
                         }
