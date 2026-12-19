@@ -1822,12 +1822,23 @@ private fun FoodCatalog(
                                 scope.launch {
                                     barcodeLoading = true
                                     try {
-                                        val product = OpenFoodFactsClient.lookupBarcode(scanned)
                                         val cacheKey = "ean:" + scanned.trim()
-                                        FoodSearchCache.put(cacheKey, listOfNotNull(product))
+                                        val cached = FoodSearchCache.get(cacheKey)
+                                        val product = cached?.firstOrNull() ?: OpenFoodFactsClient.lookupBarcode(scanned)
+                                        if (cached == null) FoodSearchCache.put(cacheKey, listOfNotNull(product))
                                         onlineSearchTerm = "kod: " + scanned
                                         onlineProducts = listOfNotNull(product)
-                                        message = if (product == null) "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts." else "Znaleziono: " + product.name
+                                        if (product != null) {
+                                            val imported = withContext(Dispatchers.IO) {
+                                                runCatching { database.importProducts(listOf(product), updateExisting = false) }.getOrNull()
+                                            }
+                                            if ((imported?.inserted ?: 0) > 0) onProductsChanged()
+                                        }
+                                        message = when {
+                                            cached != null -> "Znaleziono lokalnie: " + (product?.name ?: "brak produktu")
+                                            product == null -> "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts."
+                                            else -> "Znaleziono: " + product.name
+                                        }
                                     } catch (error: Exception) {
                                         val cacheKey = "ean:" + scanned.trim()
                                         val stale = FoodSearchCache.getStale(cacheKey)
