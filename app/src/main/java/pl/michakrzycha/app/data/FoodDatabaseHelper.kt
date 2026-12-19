@@ -802,5 +802,8 @@ class FoodDatabaseHelper(context: Context) :
         private const val TABLE_MEAL_TEMPLATE_ITEMS = "meal_template_items"
         private const val TABLE_USER_PROFILE = "user_profile"
         private const val TABLE_BODY_WEIGHT = "body_weight_entries"
+        // Legacy names are retained only so the v11 migration can drop old hydration tables.
+        private const val TABLE_WATER_ENTRIES = "water_entries"
+        private const val TABLE_WATER_GOAL = "water_goal"
     }
 }
