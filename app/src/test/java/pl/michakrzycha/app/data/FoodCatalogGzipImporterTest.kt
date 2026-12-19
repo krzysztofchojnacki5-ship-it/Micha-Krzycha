@@ -52,7 +52,7 @@ class FoodCatalogGzipImporterTest {
         val csv = listOf(
             "code,product_name,brands,stores,energy-kcal_100g,proteins_100g,fat_100g,carbohydrates_100g",
             ",Jogurt naturalny,Pilos,Lidl,62,4.3,2,5.1"
-        ).joinToString("\\n")
+        ).joinToString("\n")
 
         val result = FoodCatalogGzipImporter.parse(
             ByteArrayInputStream(gzip(csv)), minimumProductCount = 1
