@@ -71,6 +71,18 @@ class FoodCsvImporterTest {
     }
 
     @Test
+    fun importsShelfPediaStyleNutrientHeadersWithoutDroppingOptionalValues() {
+        val csv = """code,product_name,brands,stores,energy-kcal_100g,proteins_100g,fat_100g,carbohydrates_100g,fiber_100g,sugars_100g,saturated-fat_100g
+5901234123457,"Jogurt naturalny","Pilos","Lidl",62,4.3,2.0,5.1,0.2,5.1,1.3"""
+        val result = FoodCsvImporter.parse(csv)
+        assertEquals(1, result.products.size)
+        val profile = result.products.single().nutrientProfile
+        assertEquals(0.2, profile.fiberGrams!!, 0.0001)
+        assertEquals(5.1, profile.sugarsGrams!!, 0.0001)
+        assertEquals(1.3, profile.saturatedFatGrams!!, 0.0001)
+    }
+
+    @Test
     fun rejectsPieceBasedMilliliterProductWithoutDensity() {
         val csv = """name;calories;protein;fat;carbohydrates;unit_weight_grams;nutrition_basis
 Syrop;250;0;0;60;20;MILLILITERS"""
