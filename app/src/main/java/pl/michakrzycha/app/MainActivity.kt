@@ -93,9 +93,9 @@ private fun MichaKrzychaHome() {
 
         Text("Dzienne cele", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            GoalCard("Białko", "${goals.proteinGrams.toInt()} g")
-            GoalCard("Tłuszcze", "${goals.fatGrams.toInt()} g")
-            GoalCard("Węgle", "${goals.carbohydratesGrams.toInt()} g")
+            GoalCard("Białko", "${goals.proteinGrams.toInt()} g", Modifier.weight(1f))
+            GoalCard("Tłuszcze", "${goals.fatGrams.toInt()} g", Modifier.weight(1f))
+            GoalCard("Węgle", "${goals.carbohydratesGrams.toInt()} g", Modifier.weight(1f))
         }
 
         Button(
@@ -130,9 +130,9 @@ private fun MichaKrzychaHome() {
 }
 
 @Composable
-private fun GoalCard(title: String, value: String) {
+private fun GoalCard(title: String, value: String, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = ForestCard),
         shape = RoundedCornerShape(14.dp)
     ) {
