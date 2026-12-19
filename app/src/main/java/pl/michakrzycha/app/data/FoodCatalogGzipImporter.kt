@@ -38,9 +38,20 @@ object FoodCatalogGzipImporter {
         }
 
         val parsed = FoodCsvImporter.parse(csv)
-        if (parsed.products.size >= minimumProductCount) return parsed
-        return parsed.copy(
-            errors = (parsed.errors + "Katalog zawiera tylko ${parsed.products.size} poprawnych produktów; wymagane minimum: $minimumProductCount.").take(10)
+        // This particular retailer/country snapshot is keyed by GTIN. Do not admit
+        // anonymous rows into the embedded catalogue, even if their nutrition is valid.
+        val identifiedProducts = parsed.products.filter { !it.barcode.isNullOrBlank() }
+        val missingBarcodeRows = parsed.products.size - identifiedProducts.size
+        val validated = parsed.copy(
+            products = identifiedProducts,
+            rejectedRows = parsed.rejectedRows + missingBarcodeRows,
+            errors = (parsed.errors + if (missingBarcodeRows > 0) {
+                "$missingBarcodeRows produktów odrzucono: brak poprawnego kodu kreskowego EAN/GTIN."
+            } else emptyList()).take(10)
+        )
+        if (validated.products.size >= minimumProductCount) return validated
+        return validated.copy(
+            errors = (validated.errors + "Katalog zawiera tylko ${validated.products.size} produktów z poprawnym kodem kreskowym; wymagane minimum: $minimumProductCount.").take(10)
         )
     }
 
