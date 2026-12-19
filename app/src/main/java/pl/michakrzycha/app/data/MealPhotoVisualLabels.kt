@@ -6,7 +6,11 @@ data class MealPhotoVisualLabel(
     val confidence: Double
 ) {
     val displayName: String
-        get() = POLISH_LABELS[rawLabel.lowercase()] ?: rawLabel
+        get() = POLISH_LABELS[rawLabel.trim().lowercase()] ?: rawLabel.trim()
+
+    /** Broad labels such as "Food" are not useful catalogue search terms. */
+    val isUsefulSearchHint: Boolean
+        get() = displayName.lowercase() !in setOf("jedzenie", "potrawa", "składnik")
 
     fun isValid(): Boolean =
         rawLabel.isNotBlank() && rawLabel.length <= 120 &&
