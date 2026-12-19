@@ -752,6 +752,57 @@ private fun FoodCatalog(
                 }
             }
             bulkImportMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
+            OutlinedButton(
+                onClick = {
+                    GmsBarcodeScanning.getClient(context).startScan()
+                        .addOnSuccessListener { result ->
+                            val scanned = result.rawValue.orEmpty()
+                            if (scanned.isNotBlank()) {
+                                barcodeQuery = scanned
+                                scope.launch {
+                                    barcodeLoading = true
+                                    try {
+                                        val product = OpenFoodFactsClient.lookupBarcode(scanned)
+                                        onlineProducts = listOfNotNull(product)
+                                        message = if (product == null) "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts." else "Znaleziono: " + product.name
+                                    } catch (error: Exception) {
+                                        message = error.message ?: "Nie udało się odczytać produktu."
+                                    } finally {
+                                        barcodeLoading = false
+                                    }
+                                }
+                            }
+                        }
+                        .addOnFailureListener { error -> message = error.message ?: "Nie udało się uruchomić skanera." }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !barcodeLoading
+            ) { Text(if (barcodeLoading) "Szukam kodu…" else "▦ Skanuj kod kreskowy aparatem") }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    barcodeQuery, { barcodeQuery = it.filter(Char::isDigit).take(32) },
+                    label = { Text("Lub wpisz kod EAN") },
+                    modifier = Modifier.weight(1f), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            barcodeLoading = true
+                            try {
+                                val product = OpenFoodFactsClient.lookupBarcode(barcodeQuery)
+                                onlineProducts = listOfNotNull(product)
+                                message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else "Znaleziono: " + product.name
+                            } catch (error: Exception) {
+                                message = error.message ?: "Nie udało się wyszukać kodu."
+                            } finally {
+                                barcodeLoading = false
+                            }
+                        }
+                    },
+                    enabled = !barcodeLoading && barcodeQuery.length in 8..32
+                ) { Text("Szukaj") }
+            }
             OutlinedTextField(search, { search = it }, label = { Text("Szukaj w zapisanych produktach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
                 onClick = {
