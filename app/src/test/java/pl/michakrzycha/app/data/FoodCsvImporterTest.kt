@@ -31,7 +31,9 @@ class FoodCsvImporterTest {
             carbohydratesPer100 = 4.8,
             barcode = "5901234123457",
             nutritionBasis = NutritionBasis.MILLILITERS,
-            densityGramsPerMl = 1.03
+            densityGramsPerMl = 1.03,
+            brand = "Pilos",
+            stores = "Lidl"
         )
         val csv = FoodCsvImporter.exportProductsCsv(listOf(original))
         val parsed = FoodCsvImporter.parse(csv)
@@ -41,6 +43,31 @@ class FoodCsvImporterTest {
         assertEquals(original.barcode, imported.barcode)
         assertEquals(original.nutritionBasis, imported.nutritionBasis)
         assertEquals(original.densityGramsPerMl!!, imported.densityGramsPerMl!!, 0.0001)
+        assertEquals(original.brand, imported.brand)
+        assertEquals(original.stores, imported.stores)
+    }
+
+
+    @Test
+    fun importsOpenFoodFactsStyleColumnsWithBrandAndRetailerMetadata() {
+        val csv = """code,product_name,brands,stores,energy-kcal_100g,proteins_100g,fat_100g,carbohydrates_100g
+5901234123457,"Jogurt naturalny truskawkowy","Pilos","Lidl",96,4.2,3.1,12.0"""
+        val result = FoodCsvImporter.parse(csv)
+        assertEquals(1, result.products.size)
+        val product = result.products.single()
+        assertEquals("5901234123457", product.barcode)
+        assertEquals("Pilos", product.brand)
+        assertEquals("Lidl", product.stores)
+        assertEquals(NutritionBasis.GRAMS, product.nutritionBasis)
+    }
+
+    @Test
+    fun infersMilliliterBasisFromSourceColumnNames() {
+        val csv = """code,product_name,energy-kcal_100ml,proteins_100ml,fat_100ml,carbohydrates_100ml
+5901234123457,"Napój mleczny",52,3.2,2.0,5.1"""
+        val result = FoodCsvImporter.parse(csv)
+        assertEquals(1, result.products.size)
+        assertEquals(NutritionBasis.MILLILITERS, result.products.single().nutritionBasis)
     }
 
     @Test

@@ -100,7 +100,10 @@ data class FoodProduct(
     val nutritionBasis: NutritionBasis = NutritionBasis.GRAMS,
     /** Required only when converting between mass and volume; grams per 1 ml. */
     val densityGramsPerMl: Double? = null,
-    val nutrientProfile: FoodNutrientProfile = FoodNutrientProfile()
+    val nutrientProfile: FoodNutrientProfile = FoodNutrientProfile(),
+    /** Manufacturer brand and retailer tags supplied by the source; null means unknown. */
+    val brand: String? = null,
+    val stores: String? = null
 ) {
     /** Reject implausible macro totals at write boundaries without breaking legacy catalogue reads. */
     val hasPlausibleMacroTotal: Boolean

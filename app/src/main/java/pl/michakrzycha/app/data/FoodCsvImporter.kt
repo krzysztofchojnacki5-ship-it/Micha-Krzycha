@@ -18,13 +18,15 @@ data class FoodCsvParseResult(
  */
 object FoodCsvImporter {
     private val aliases = mapOf(
-        "name" to setOf("name", "product", "product_name", "nazwa", "produkt"),
-        "calories" to setOf("calories", "kcal", "calories_kcal_100", "kalorie", "kcal_100g", "kcal_100ml", "kcal/100g", "kcal/100ml"),
-        "protein" to setOf("protein", "protein_g_100", "bialko", "białko", "proteiny", "protein/100g", "protein/100ml"),
-        "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz", "fat/100g", "fat/100ml"),
-        "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle", "carbs/100g", "carbs/100ml"),
+        "name" to setOf("name", "product", "product_name", "product_name_pl", "nazwa", "produkt"),
+        "calories" to setOf("calories", "kcal", "calories_kcal_100", "kalorie", "kcal_100g", "kcal_100ml", "kcal/100g", "kcal/100ml", "energy-kcal_100g", "energy-kcal_100ml"),
+        "protein" to setOf("protein", "protein_g_100", "bialko", "białko", "proteiny", "protein/100g", "protein/100ml", "proteins_100g", "proteins_100ml"),
+        "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz", "fat/100g", "fat/100ml", "fat_100g", "fat_100ml"),
+        "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle", "carbs/100g", "carbs/100ml", "carbohydrates_100g", "carbohydrates_100ml"),
         "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g"),
-        "barcode" to setOf("barcode", "ean", "gtin", "kod_kreskowy"),
+        "barcode" to setOf("barcode", "ean", "gtin", "code", "kod_kreskowy"),
+        "brand" to setOf("brand", "brands", "marka", "producent_marki"),
+        "stores" to setOf("stores", "store", "retailers", "sklepy", "sklep"),
         "basis" to setOf("nutrition_basis", "basis", "unit", "jednostka", "baza"),
         "density" to setOf("density_grams_per_ml", "density", "gestosc_g_ml", "g_na_ml"),
         "fiber" to setOf("fiber_g", "fiber", "blonnik_g", "błonnik_g"),
@@ -92,11 +94,16 @@ object FoodCsvImporter {
             val weightText = value("unit_weight")
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
             val rawBarcode = value("barcode")?.takeIf { it.isNotBlank() }
+            val brand = value("brand")?.takeIf { it.isNotBlank() }?.take(160)
+            val stores = value("stores")?.takeIf { it.isNotBlank() }?.take(240)
             val barcode = rawBarcode?.let(FoodBarcodeValidator::normalize)
             val duplicateBarcode = barcode != null && !seenBarcodes.add(barcode)
             val basisText = value("basis")?.trim()?.lowercase(Locale.ROOT)
+            val inferredBasis = indexes["calories"]?.let(header::getOrNull)?.endsWith("_100ml") == true ||
+                indexes["protein"]?.let(header::getOrNull)?.endsWith("_100ml") == true
             val basis = when (basisText) {
-                null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g" -> NutritionBasis.GRAMS
+                null, "" -> if (inferredBasis) NutritionBasis.MILLILITERS else NutritionBasis.GRAMS
+                "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g" -> NutritionBasis.GRAMS
                 "ml", "milliliter", "milliliters", "millilitre", "millilitres", "mililitr", "mililitry", "na 100 ml", "100ml" -> NutritionBasis.MILLILITERS
                 else -> null
             }
@@ -144,7 +151,9 @@ object FoodCsvImporter {
                     barcode = barcode,
                     nutritionBasis = basis!!,
                     densityGramsPerMl = density,
-                    nutrientProfile = nutrientProfile
+                    nutrientProfile = nutrientProfile,
+                    brand = brand,
+                    stores = stores
                 )
             }
         }
@@ -164,7 +173,7 @@ object FoodCsvImporter {
 
     fun exportProductsCsv(products: List<FoodProduct>): String {
         fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-        val header = listOf("name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "fiber_g", "sugars_g", "saturated_fat_g", "sodium_mg", "potassium_mg", "calcium_mg", "iron_mg", "magnesium_mg", "vitamin_c_mg", "vitamin_d_ug", "vitamin_b12_ug")
+        val header = listOf("name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "brand", "stores", "fiber_g", "sugars_g", "saturated_fat_g", "sodium_mg", "potassium_mg", "calcium_mg", "iron_mg", "magnesium_mg", "vitamin_c_mg", "vitamin_d_ug", "vitamin_b12_ug")
         val rows = products.map { product ->
             listOf(
                 product.name,
@@ -176,6 +185,8 @@ object FoodCsvImporter {
                 product.barcode.orEmpty(),
                 product.nutritionBasis.name,
                 product.densityGramsPerMl?.toString().orEmpty(),
+                product.brand.orEmpty(),
+                product.stores.orEmpty(),
                 product.nutrientProfile.fiberGrams?.toString().orEmpty(),
                 product.nutrientProfile.sugarsGrams?.toString().orEmpty(),
                 product.nutrientProfile.saturatedFatGrams?.toString().orEmpty(),

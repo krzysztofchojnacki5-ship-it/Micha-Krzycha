@@ -2081,6 +2081,7 @@ private fun FoodCatalog(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(product.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                listOfNotNull(product.brand, product.stores).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), color = Mint, fontSize = 10.sp) }
                                 Text("${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                                 Text(
                                     "Mikroskładniki: ${product.nutrientProfile.availableNutrientCount}/11 (${product.nutrientProfile.nutrientCoveragePercent}%)" +

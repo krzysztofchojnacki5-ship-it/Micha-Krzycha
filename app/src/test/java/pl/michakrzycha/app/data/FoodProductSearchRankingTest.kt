@@ -64,6 +64,25 @@ class FoodProductSearchRankingTest {
         )
     }
 
+
+    @Test
+    fun brandAndRetailerMetadataAreSearchable() {
+        val product = FoodProduct(
+            id = "pilos-yogurt", name = "Jogurt naturalny", caloriesPer100 = 60.0,
+            proteinPer100 = 4.0, fatPer100 = 2.0, carbohydratesPer100 = 6.0,
+            brand = "Pilos", stores = "Lidl"
+        )
+        assertEquals(listOf(product), FoodProductSearchRanking.rank(listOf(product), "Pilos"))
+        assertEquals(listOf(product), FoodProductSearchRanking.rank(listOf(product), "Lidl"))
+    }
+
+    @Test
+    fun retailerVariantsWithSameNameAndDifferentBrandsAreNotCollapsed() {
+        val lidl = FoodProduct("lidl", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0, brand = "Pilos", stores = "Lidl")
+        val biedronka = FoodProduct("biedronka", "Jogurt naturalny", 61.0, 4.1, 2.1, 6.1, brand = "Mleczna Dolina", stores = "Biedronka")
+        assertEquals(2, FoodProductSearchRanking.rank(listOf(lidl, biedronka), "jogurt").size)
+    }
+
     @Test
     fun resultLimitIsAppliedAndClamped() {
         val products = (1..12).map { product("id-$it", "Produkt $it") }

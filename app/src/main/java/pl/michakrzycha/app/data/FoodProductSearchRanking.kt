@@ -27,7 +27,7 @@ object FoodProductSearchRanking {
                 val keys = buildList {
                     add("id:" + product.id)
                     product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { add("ean:$it") }
-                    add("name:" + normalize(product.name))
+                    add("name:" + normalize(product.name) + "|brand:" + normalize(product.brand.orEmpty()) + "|stores:" + normalize(product.stores.orEmpty()))
                 }
                 if (keys.any(seenKeys::contains)) false else {
                     seenKeys.addAll(keys)
@@ -53,12 +53,15 @@ object FoodProductSearchRanking {
 
     private fun score(product: FoodProduct, query: String, terms: List<String>): Int {
         val name = normalize(product.name)
-        if (name.isBlank()) return Int.MIN_VALUE
-        val words = name.split(' ')
+        val searchable = normalize(listOfNotNull(product.name, product.brand, product.stores).joinToString(" "))
+        if (searchable.isBlank()) return Int.MIN_VALUE
+        val words = searchable.split(' ')
         var score = when {
             name == query -> 1000
             name.startsWith(query) -> 800
             name.contains(query) -> 650
+            normalize(product.brand.orEmpty()) == query -> 750
+            normalize(product.stores.orEmpty()).split(" ").containsAll(query.split(" ")) -> 700
             else -> 0
         }
         val matched = terms.count { term -> words.any { it == term } }
