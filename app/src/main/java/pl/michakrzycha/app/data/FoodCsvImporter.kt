@@ -1,6 +1,7 @@
 package pl.michakrzycha.app.data
 
 import java.util.UUID
+import java.util.Locale
 
 data class ProductBulkImportResult(val inserted: Int, val duplicates: Int, val updated: Int = 0)
 
@@ -45,7 +46,7 @@ object FoodCsvImporter {
         val delimiter = detectDelimiter(normalized)
         val rows = parseRecords(normalized, delimiter)
         if (rows.isEmpty()) return FoodCsvParseResult(emptyList(), 0, listOf("Nie znaleziono wiersza nagłówka."))
-        val header = rows.first().map { it.trim().lowercase() }
+        val header = rows.first().map { it.trim().lowercase(Locale.ROOT) }
         val indexes = aliases.mapValues { (_, names) -> header.indexOfFirst { it in names } }
         val required = listOf("name", "calories", "protein", "fat", "carbs")
         val missing = required.filter { (indexes[it] ?: -1) < 0 }
@@ -65,8 +66,8 @@ object FoodCsvImporter {
             val carbs = value("carbs")?.toDoubleOrNullFlexible()
             val weightText = value("unit_weight")
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
-            val barcode = value("barcode")?.takeIf { it.isNotBlank() }
-            val basisText = value("basis")?.trim()?.lowercase()
+            val barcode = value("barcode")?.takeIf { it.isNotBlank() }?.let(FoodBarcodeValidator::normalize)
+            val basisText = value("basis")?.trim()?.lowercase(Locale.ROOT)
             val basis = when (basisText) {
                 null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g" -> NutritionBasis.GRAMS
                 "ml", "milliliter", "milliliters", "millilitre", "millilitres", "mililitr", "mililitry", "na 100 ml", "100ml" -> NutritionBasis.MILLILITERS
