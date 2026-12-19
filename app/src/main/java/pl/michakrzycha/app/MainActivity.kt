@@ -61,6 +61,7 @@ import pl.michakrzycha.app.data.NutritionHistorySummary
 import pl.michakrzycha.app.data.DailyHistoryPoint
 import pl.michakrzycha.app.data.SavedFoodPortion
 import pl.michakrzycha.app.data.SavedMealTemplate
+import pl.michakrzycha.app.data.MealTemplateCsvTransfer
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.UserProfile
 import pl.michakrzycha.app.data.BodyWeightEntry
