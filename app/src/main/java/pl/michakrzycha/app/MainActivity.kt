@@ -52,6 +52,7 @@ import pl.michakrzycha.app.data.FoodDatabaseHelper
 import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
 import pl.michakrzycha.app.data.FoodPortionCalculator
+import pl.michakrzycha.app.data.FoodCsvImporter
 import pl.michakrzycha.app.data.MealType
 import pl.michakrzycha.app.data.NutritionTotals
 import pl.michakrzycha.app.data.NutritionHistoryCalculator
@@ -628,10 +629,95 @@ private fun FoodCatalog(
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var importingCsv by remember { mutableStateOf(false) }
+    var importingCategory by remember { mutableStateOf<String?>(null) }
+    var bulkImportMessage by remember { mutableStateOf<String?>(null) }
+    val csvImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            importingCsv = true
+            bulkImportMessage = null
+            try {
+                val csv = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Nie udało się otworzyć pliku.")
+                }
+                val parsed = withContext(Dispatchers.Default) { FoodCsvImporter.parse(csv) }
+                if (parsed.products.isEmpty()) {
+                    bulkImportMessage = parsed.errors.firstOrNull() ?: "Nie znaleziono poprawnych produktów."
+                } else {
+                    val result = withContext(Dispatchers.IO) { database.importProducts(parsed.products) }
+                    onProductsChanged()
+                    bulkImportMessage = "Import CSV: dodano ${result.inserted}, pominięto duplikatów ${result.duplicates}, błędnych wierszy ${parsed.rejectedRows}."
+                }
+            } catch (error: Exception) {
+                bulkImportMessage = error.message ?: "Nie udało się zaimportować pliku CSV."
+            } finally {
+                importingCsv = false
+            }
+        }
+    }
+    val csvTemplateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(FoodCsvImporter.templateCsv())
+                    } ?: error("Nie udało się zapisać szablonu.")
+                }
+            }.onSuccess { bulkImportMessage = "Zapisano szablon CSV. Uzupełnij go i zaimportuj z powrotem." }
+                .onFailure { bulkImportMessage = it.message ?: "Nie udało się zapisać szablonu." }
+        }
+    }
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Nie musisz dodawać produktów pojedynczo. Zaimportuj cały katalog z CSV albo pobierz gotową kategorię online.", color = Pale, fontSize = 11.sp)
+            OutlinedButton(
+                onClick = { csvTemplateLauncher.launch("szablon_produktow_micha_krzycha.csv") },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Pobierz szablon CSV do uzupełnienia") }
+            OutlinedButton(
+                onClick = { csvImportLauncher.launch(arrayOf("text/*", "application/*")) },
+                enabled = !importingCsv,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (importingCsv) "Importuję plik…" else "Importuj wiele produktów z CSV") }
+            Text("Szybki import online · do 100 produktów z kategorii", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            listOf(
+                "Nabiał" to "dairies",
+                "Owoce" to "fruits",
+                "Warzywa" to "vegetables",
+                "Płatki i musli" to "breakfast-cereals",
+                "Mięso" to "meats"
+            ).chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (label, tag) ->
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    importingCategory = tag
+                                    bulkImportMessage = null
+                                    try {
+                                        val remote = OpenFoodFactsClient.searchCategory(tag, 100)
+                                        val result = withContext(Dispatchers.IO) { database.importProducts(remote) }
+                                        onProductsChanged()
+                                        bulkImportMessage = "$label: znaleziono ${remote.size}, dodano ${result.inserted}, duplikaty ${result.duplicates}."
+                                    } catch (error: Exception) {
+                                        bulkImportMessage = error.message ?: "Nie udało się pobrać kategorii."
+                                    } finally {
+                                        importingCategory = null
+                                    }
+                                }
+                            },
+                            enabled = importingCategory == null && !importingCsv,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (importingCategory == tag) "Pobieram…" else label, fontSize = 10.sp) }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            bulkImportMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
             OutlinedTextField(search, { search = it }, label = { Text("Szukaj w zapisanych produktach") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
                 onClick = {
