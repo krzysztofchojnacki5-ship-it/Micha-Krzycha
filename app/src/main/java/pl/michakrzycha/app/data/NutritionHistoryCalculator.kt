@@ -6,7 +6,8 @@ import java.time.temporal.ChronoUnit
 /** One calendar day's nutrition, including days with no journal entries. */
 data class DailyHistoryPoint(
     val date: LocalDate,
-    val totals: NutritionTotals
+    val totals: NutritionTotals,
+    val hasEntries: Boolean = false
 )
 
 data class NutritionHistorySummary(
@@ -15,9 +16,9 @@ data class NutritionHistorySummary(
     val total: NutritionTotals,
     val daysAtOrAboveCalorieTarget: Int,
     val daysWithEntries: Int,
-    val bestCalorieDay: DailyHistoryPoint?
+    val bestCalorieDay: DailyHistoryPoint?,
+    val calorieTargetKcal: Double = 0.0
 ) {
-    /** Calendar days in the selected range that contain no journal entries. */
     val daysWithoutEntries: Int
         get() = (points.size - daysWithEntries).coerceAtLeast(0)
 
@@ -30,9 +31,9 @@ data class NutritionHistorySummary(
     /** Recorded days whose intake was within ±10% of the daily calorie target. */
     val daysNearCalorieTarget: Int
         get() = points.count { point ->
-            val calories = point.totals.caloriesKcal
-            point.totalsHasEntries() && calories >= 0.9 * calorieTargetForInsight &&
-                calories <= 1.1 * calorieTargetForInsight
+            point.hasEntries &&
+                point.totals.caloriesKcal >= 0.9 * calorieTargetKcal &&
+                point.totals.caloriesKcal <= 1.1 * calorieTargetKcal
         }
 
     /** Longest consecutive run of days with at least one journal entry. */
@@ -41,7 +42,7 @@ data class NutritionHistorySummary(
             var current = 0
             var longest = 0
             points.forEach { point ->
-                if (point.totalsHasEntries()) {
+                if (point.hasEntries) {
                     current++
                     if (current > longest) longest = current
                 } else current = 0
@@ -54,18 +55,11 @@ data class NutritionHistorySummary(
         get() {
             var streak = 0
             for (point in points.asReversed()) {
-                if (!point.totalsHasEntries()) break
+                if (!point.hasEntries) break
                 streak++
             }
             return streak
         }
-
-    // The target is attached by the calculator through this private insight value.
-    internal var calorieTargetForInsight: Double = 0.0
-
-    private fun DailyHistoryPoint.totalsHasEntries(): Boolean =
-        totals.caloriesKcal > 0.0 || totals.proteinGrams > 0.0 ||
-            totals.fatGrams > 0.0 || totals.carbohydratesGrams > 0.0
 }
 
 /**
@@ -88,10 +82,10 @@ object NutritionHistoryCalculator {
         require(dayCountLong in 1..MAX_HISTORY_DAYS.toLong()) {
             "History range must not exceed $MAX_HISTORY_DAYS days."
         }
-        val dayCount = dayCountLong.toInt()
-        val points = (0 until dayCount).map { offset ->
+        val points = (0 until dayCountLong.toInt()).map { offset ->
             val date = from.plusDays(offset.toLong())
-            DailyHistoryPoint(date, DailyNutritionCalculator.sum(entriesByDate[date].orEmpty()))
+            val dayEntries = entriesByDate[date].orEmpty()
+            DailyHistoryPoint(date, DailyNutritionCalculator.sum(dayEntries), dayEntries.isNotEmpty())
         }
         val total = points.fold(NutritionTotals()) { acc, point ->
             NutritionTotals(
@@ -101,23 +95,21 @@ object NutritionHistoryCalculator {
                 acc.carbohydratesGrams + point.totals.carbohydratesGrams
             )
         }
-        val divisor = points.size.toDouble()
         val average = NutritionTotals(
-            total.caloriesKcal / divisor,
-            total.proteinGrams / divisor,
-            total.fatGrams / divisor,
-            total.carbohydratesGrams / divisor
+            total.caloriesKcal / points.size,
+            total.proteinGrams / points.size,
+            total.fatGrams / points.size,
+            total.carbohydratesGrams / points.size
         )
-        val recorded = points.filter { entriesByDate[it.date].orEmpty().isNotEmpty() }
+        val recorded = points.filter { it.hasEntries }
         return NutritionHistorySummary(
             points = points,
             average = average,
             total = total,
             daysAtOrAboveCalorieTarget = recorded.count { it.totals.caloriesKcal >= goals.caloriesKcal },
             daysWithEntries = recorded.size,
-            bestCalorieDay = recorded.maxByOrNull { it.totals.caloriesKcal }
-        ).apply {
-            calorieTargetForInsight = goals.caloriesKcal.toDouble()
-        }
+            bestCalorieDay = recorded.maxByOrNull { it.totals.caloriesKcal },
+            calorieTargetKcal = goals.caloriesKcal.toDouble()
+        )
     }
 }
