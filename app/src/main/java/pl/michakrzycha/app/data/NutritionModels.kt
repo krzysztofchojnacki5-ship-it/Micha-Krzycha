@@ -161,7 +161,31 @@ data class SavedMealTemplate(
     val name: String,
     val meal: MealType,
     val items: List<SavedMealTemplateItem>
-)
+) {
+    /** Nutrition totals for one saved template, using each product's declared g/ml basis. */
+    val nutritionTotals: NutritionTotals
+        get() = items.fold(NutritionTotals()) { total, item ->
+            val factor = item.amountGrams / 100.0
+            NutritionTotals(
+                caloriesKcal = total.caloriesKcal + item.product.caloriesPer100 * factor,
+                proteinGrams = total.proteinGrams + item.product.proteinPer100 * factor,
+                fatGrams = total.fatGrams + item.product.fatPer100 * factor,
+                carbohydratesGrams = total.carbohydratesGrams + item.product.carbohydratesPer100 * factor
+            )
+        }
+
+    /** Scales a template to a requested number of servings; invalid quantities return null. */
+    fun nutritionForServings(servings: Double): NutritionTotals? {
+        if (!servings.isFinite() || servings !in 0.1..100.0) return null
+        val totals = nutritionTotals
+        return NutritionTotals(
+            totals.caloriesKcal * servings,
+            totals.proteinGrams * servings,
+            totals.fatGrams * servings,
+            totals.carbohydratesGrams * servings
+        )
+    }
+}
 
 data class SavedMealTemplateItem(
     val product: FoodProduct,
