@@ -65,7 +65,7 @@ object FoodSearchCache {
         while (entries.size > MAX_ENTRIES) entries.remove(entries.entries.iterator().next().key)
     }
 
-    private fun decodeProduct(json: JSONObject): FoodProduct? = runCatching {
+    internal fun decodeProduct(json: JSONObject): FoodProduct? = runCatching {
         val nutrients = json.optJSONObject("nutrients") ?: JSONObject()
         fun optional(key: String): Double? = if (nutrients.has(key) && !nutrients.isNull(key))
             nutrients.optDouble(key, Double.NaN).takeIf { it.isFinite() } else null
@@ -77,6 +77,8 @@ object FoodSearchCache {
             barcode = json.optString("barcode").takeIf { it.isNotBlank() },
             nutritionBasis = runCatching { NutritionBasis.valueOf(json.optString("basis")) }.getOrDefault(NutritionBasis.GRAMS),
             densityGramsPerMl = if (json.isNull("density")) null else json.optDouble("density"),
+            brand = json.optString("brand").takeIf { it.isNotBlank() },
+            stores = json.optString("stores").takeIf { it.isNotBlank() },
             nutrientProfile = FoodNutrientProfile(
                 fiberGrams = optional("fiber"), sugarsGrams = optional("sugars"),
                 saturatedFatGrams = optional("satFat"), sodiumMg = optional("sodium"),
@@ -111,6 +113,8 @@ object FoodSearchCache {
                     put("unitWeight", product.unitWeightGrams ?: JSONObject.NULL)
                     put("barcode", product.barcode ?: ""); put("basis", product.nutritionBasis.name)
                     put("density", product.densityGramsPerMl ?: JSONObject.NULL)
+                    put("brand", product.brand ?: "")
+                    put("stores", product.stores ?: "")
                     put("nutrients", nutrients)
                 })
             }
