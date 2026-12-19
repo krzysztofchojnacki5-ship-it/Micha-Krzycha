@@ -95,8 +95,10 @@ class FoodCsvImporterTest {
 
     @Test
     fun rejectsControlCharactersInRetailerMetadata() {
-        val csv = """name;calories;protein;fat;carbohydrates;brand;stores
-Jogurt;62;4.3;2.0;5.1;"Pilos";"Lidl\u0001""""
+        val csv = listOf(
+            "name;calories;protein;fat;carbohydrates;brand;stores",
+            "Jogurt;62;4.3;2.0;5.1;Pilos;Lidl" + 1.toChar()
+        ).joinToString("\n")
         val result = FoodCsvImporter.parse(csv)
 
         assertTrue(result.products.isEmpty())
