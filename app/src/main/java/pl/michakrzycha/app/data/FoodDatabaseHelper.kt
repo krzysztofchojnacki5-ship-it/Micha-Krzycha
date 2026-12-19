@@ -120,9 +120,13 @@ class FoodDatabaseHelper(context: Context) :
             put("fat", product.fatPer100)
             put("carbohydrates", product.carbohydratesPer100)
         }
-        return writableDatabase.update(
-            TABLE_PRODUCTS, values, "id = ?", arrayOf(product.id)
-        ) == 1
+        return try {
+            writableDatabase.update(
+                TABLE_PRODUCTS, values, "id = ?", arrayOf(product.id)
+            ) == 1
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            false
+        }
     }
 
     private fun createPortionsTable(db: SQLiteDatabase) {
