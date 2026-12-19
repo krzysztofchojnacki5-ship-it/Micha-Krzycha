@@ -40,6 +40,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1509,14 +1511,18 @@ private fun FoodCatalog(
                                     analyzingMealPhoto = true
                                     mealPhotoLabels = emptyList()
                                     try {
-                                        mealPhotoLabels = withContext(Dispatchers.Default) {
-                                            MealPhotoOnDeviceLabeler.analyze(photo)
+                                        mealPhotoLabels = withTimeout(30_000L) {
+                                            withContext(Dispatchers.Default) {
+                                                MealPhotoOnDeviceLabeler.analyze(photo)
+                                            }
                                         }
                                         mealPhotoMessage = if (mealPhotoLabels.isEmpty()) {
                                             "Model nie znalazł pewnych etykiet. Spróbuj wyraźniejszego zdjęcia."
                                         } else {
                                             "To podpowiedzi modelu obrazu, a nie potwierdzone składniki ani wartości odżywcze."
                                         }
+                                    } catch (_: TimeoutCancellationException) {
+                                        mealPhotoMessage = "Analiza trwała zbyt długo. Spróbuj ponownie."
                                     } catch (error: CancellationException) {
                                         throw error
                                     } catch (error: Exception) {
