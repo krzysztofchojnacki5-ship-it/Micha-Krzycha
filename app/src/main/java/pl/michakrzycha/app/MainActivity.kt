@@ -1693,6 +1693,8 @@ private fun FoodCatalog(
                                     barcodeLoading = true
                                     try {
                                         val product = OpenFoodFactsClient.lookupBarcode(scanned)
+                                        val cacheKey = "ean:" + scanned.trim()
+                                        FoodSearchCache.put(cacheKey, listOfNotNull(product))
                                         onlineSearchTerm = "kod: " + scanned
                                         onlineProducts = listOfNotNull(product)
                                         message = if (product == null) "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts." else "Znaleziono: " + product.name
