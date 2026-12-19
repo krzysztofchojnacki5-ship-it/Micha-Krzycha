@@ -1111,6 +1111,7 @@ private fun FoodCatalog(
     val suggestedProducts = remember(products) { database.getSuggestedProducts(6) }
     var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var savedPortions by remember { mutableStateOf<List<SavedFoodPortion>>(emptyList()) }
+    var lastUsedAmount by remember { mutableStateOf<Double?>(null) }
     var portionName by remember { mutableStateOf("") }
     var isAddingEntry by remember { mutableStateOf(false) }
     var lastAddAttemptAt by remember { mutableLongStateOf(0L) }
@@ -1655,6 +1656,7 @@ private fun FoodCatalog(
             selectedProduct?.let { product ->
                 LaunchedEffect(product.id) {
                     savedPortions = database.getPortions(product.id)
+                    lastUsedAmount = database.getLastUsedAmount(product.id)
                     portionName = ""
                 }
                 AlertDialog(
@@ -1669,6 +1671,9 @@ private fun FoodCatalog(
                         Text("WYBRANY PRODUKT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(product.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                         Text("Dodajesz do: ${selectedMeal.label}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        lastUsedAmount?.let { previousAmount ->
+                            Text("Ostatnio użyta porcja: ${formatAmount(previousAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                        }
                         Text("Wartości na 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}: ${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 10.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
@@ -1736,7 +1741,10 @@ private fun FoodCatalog(
                     ) {
                         savedPortions.forEach { portion ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedButton(onClick = { amountMode = "g"; amount = portion.amountGrams.toString() }) {
+                                OutlinedButton(onClick = {
+                                    amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                    amount = formatAmount(portion.amountGrams)
+                                }) {
                                     Text("${portion.name} · ${portion.amountGrams.toInt()} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
                                 }
                                 TextButton(onClick = {
@@ -1780,7 +1788,10 @@ private fun FoodCatalog(
                             isAddingEntry = true
                             val saved = onAddEntry(product, nutritionAmount)
                             message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
-                            if (saved) selectedProduct = null
+                            if (saved) {
+                                lastUsedAmount = nutritionAmount
+                                selectedProduct = null
+                            }
                             isAddingEntry = false
                         } else if (nutritionAmount == null || nutritionAmount <= 0) {
                             message = "Podaj ilość większą od zera."
