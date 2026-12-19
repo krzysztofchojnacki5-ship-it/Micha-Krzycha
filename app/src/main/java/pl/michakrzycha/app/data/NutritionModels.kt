@@ -46,35 +46,6 @@ data class FoodProduct(
     }
 }
 
-/** Converts piece weights into the product's declared nutrition basis without assuming water density. */
-object FoodPortionCalculator {
-    fun gramsForPieces(pieces: Double, gramsPerPiece: Double): Double? {
-        if (!pieces.isFinite() || pieces <= 0.0 || !gramsPerPiece.isFinite() || gramsPerPiece <= 0.0) return null
-        val result = pieces * gramsPerPiece
-        return result.takeIf { it.isFinite() && it > 0.0 }
-    }
-
-    fun nutritionAmountForPieces(
-        pieces: Double,
-        gramsPerPiece: Double,
-        basis: NutritionBasis,
-        densityGramsPerMl: Double?
-    ): Double? {
-        val grams = gramsForPieces(pieces, gramsPerPiece) ?: return null
-        if (basis == NutritionBasis.GRAMS) return grams
-        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
-        return (grams / density).takeIf { it.isFinite() && it > 0.0 }
-    }
-
-    fun convertAmount(amount: Double, from: NutritionBasis, to: NutritionBasis, densityGramsPerMl: Double?): Double? {
-        if (!amount.isFinite() || amount <= 0.0) return null
-        if (from == to) return amount
-        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
-        val converted = if (from == NutritionBasis.GRAMS) amount / density else amount * density
-        return converted.takeIf { it.isFinite() && it > 0.0 }
-    }
-}
-
 /** A consumed amount measured in the product's declared nutrition basis (g or ml). */
 data class FoodEntry(
     val id: String,
@@ -149,12 +120,32 @@ data class SavedMealTemplateItem(
 )
 
 
-/** Converts a count of pieces into the gram amount used by the nutrition engine. */
+/** Converts piece weights into the product's declared nutrition basis without assuming water density. */
 object FoodPortionCalculator {
     fun gramsForPieces(pieces: Double, gramsPerPiece: Double): Double? {
         if (!pieces.isFinite() || pieces <= 0.0 || pieces > 1000.0) return null
         if (!gramsPerPiece.isFinite() || gramsPerPiece !in 0.1..5000.0) return null
         val grams = pieces * gramsPerPiece
         return grams.takeIf { it.isFinite() && it > 0.0 && it <= 100000.0 }
+    }
+
+    fun nutritionAmountForPieces(
+        pieces: Double,
+        gramsPerPiece: Double,
+        basis: NutritionBasis,
+        densityGramsPerMl: Double?
+    ): Double? {
+        val grams = gramsForPieces(pieces, gramsPerPiece) ?: return null
+        if (basis == NutritionBasis.GRAMS) return grams
+        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
+        return (grams / density).takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    fun convertAmount(amount: Double, from: NutritionBasis, to: NutritionBasis, densityGramsPerMl: Double?): Double? {
+        if (!amount.isFinite() || amount <= 0.0) return null
+        if (from == to) return amount
+        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
+        val converted = if (from == NutritionBasis.GRAMS) amount / density else amount * density
+        return converted.takeIf { it.isFinite() && it > 0.0 }
     }
 }
