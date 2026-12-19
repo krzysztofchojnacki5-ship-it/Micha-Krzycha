@@ -793,6 +793,27 @@ private fun BodyWeightCard(
             } else {
                 Text("Potrzebne są co najmniej dwa pomiary w wybranym okresie, aby narysować wykres.", color = Pale, fontSize = 11.sp)
             }
+            if (visible.isNotEmpty()) {
+                val median = BodyWeightTrendCalculator.median(entries, from, today)
+                val minimum = BodyWeightTrendCalculator.minimum(entries, from, today)
+                val maximum = BodyWeightTrendCalculator.maximum(entries, from, today)
+                val measurementCount = BodyWeightTrendCalculator.measurementCount(entries, from, today)
+                val averageInterval = BodyWeightTrendCalculator.averageIntervalDays(entries, from, today)
+                rangeAverage?.let {
+                    Text("Średnia w wybranym okresie: ${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+                }
+                if (median != null && minimum != null && maximum != null) {
+                    Text(
+                        "Mediana: ${String.format(java.util.Locale("pl", "PL"), "%.2f", median)} kg · zakres: ${String.format(java.util.Locale("pl", "PL"), "%.2f", minimum)}–${String.format(java.util.Locale("pl", "PL"), "%.2f", maximum)} kg",
+                        color = Pale, fontSize = 11.sp
+                    )
+                }
+                Text(
+                    "Pomiary w okresie: $measurementCount" +
+                        (averageInterval?.let { " · średnio co ${String.format(java.util.Locale("pl", "PL"), "%.1f", it)} dni" } ?: ""),
+                    color = Pale, fontSize = 11.sp
+                )
+            }
             average?.let {
                 Text("Średnia z ostatnich 7 dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
             } ?: Text("Dodaj pomiary, aby zobaczyć średnią z 7 dni.", color = Pale, fontSize = 11.sp)
