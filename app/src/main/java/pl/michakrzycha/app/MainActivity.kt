@@ -59,6 +59,10 @@ import pl.michakrzycha.app.data.DailyHistoryPoint
 import pl.michakrzycha.app.data.SavedFoodPortion
 import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.OpenFoodFactsClient
+import pl.michakrzycha.app.data.UserProfile
+import pl.michakrzycha.app.data.BiologicalSex
+import pl.michakrzycha.app.data.ActivityLevel
+import pl.michakrzycha.app.data.NutritionGoal
 import java.util.UUID
 import java.time.LocalDate
 
@@ -92,6 +96,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var goals by remember { mutableStateOf(database.getDailyGoals()) }
+    var userProfile by remember { mutableStateOf(database.getUserProfile() ?: UserProfile()) }
+    var hasSavedProfile by remember { mutableStateOf(database.getUserProfile() != null) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var showFoodCatalog by remember { mutableStateOf(false) }
@@ -166,6 +172,20 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Kopiuj posiłki z poprzedniego dnia") }
         }
+
+        UserProfileCard(
+            profile = userProfile,
+            initiallyExpanded = !hasSavedProfile,
+            onSave = { updated ->
+                if (database.saveUserProfile(updated)) {
+                    userProfile = updated
+                    hasSavedProfile = true
+                    val calculatedGoals = updated.recommendedDailyGoals()
+                    database.saveDailyGoals(calculatedGoals)
+                    goals = calculatedGoals
+                }
+            }
+        )
 
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -374,6 +394,75 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 }
 
 @Composable
+private fun UserProfileCard(
+    profile: UserProfile,
+    initiallyExpanded: Boolean,
+    onSave: (UserProfile) -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    var weight by remember(profile) { mutableStateOf(profile.weightKg.toString()) }
+    var age by remember(profile) { mutableStateOf(profile.ageYears.toString()) }
+    var height by remember(profile) { mutableStateOf(profile.heightCm.toString()) }
+    var sex by remember(profile) { mutableStateOf(profile.sex) }
+    var activity by remember(profile) { mutableStateOf(profile.activity) }
+    var goal by remember(profile) { mutableStateOf(profile.goal) }
+    val parsed = UserProfile(
+        weightKg = weight.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
+        ageYears = age.toIntOrNull() ?: -1,
+        heightCm = height.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
+        sex = sex,
+        activity = activity,
+        goal = goal
+    )
+    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Twój profil i cele", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Zwiń" else "Edytuj") }
+            }
+            if (parsed.isValid()) {
+                Text("BMI: ${String.format(java.util.Locale.US, "%.1f", parsed.bmi)} · ${parsed.bmiCategory}", color = Mint, fontWeight = FontWeight.Bold)
+                Text("Podstawowa przemiana materii: ${parsed.bmr.toInt()} kcal", color = Pale, fontSize = 12.sp)
+                Text("Szacowane utrzymanie: ${parsed.maintenanceCalories.toInt()} kcal · cel: ${parsed.recommendedCalories} kcal", color = Color.White, fontSize = 13.sp)
+            } else {
+                Text("Uzupełnij dane profilu, aby obliczyć BMI i orientacyjne zapotrzebowanie.", color = Pale, fontSize = 12.sp)
+            }
+            if (expanded) {
+                OutlinedTextField(weight, { weight = it }, label = { Text("Waga (kg)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(age, { age = it }, label = { Text("Wiek (lata)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(height, { height = it }, label = { Text("Wzrost (cm)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Text("Płeć używana we wzorze metabolicznym", color = Pale, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { sex = BiologicalSex.FEMALE }) { Text(if (sex == BiologicalSex.FEMALE) "✓ Kobieta" else "Kobieta") }
+                    OutlinedButton(onClick = { sex = BiologicalSex.MALE }) { Text(if (sex == BiologicalSex.MALE) "✓ Mężczyzna" else "Mężczyzna") }
+                }
+                Text("Aktywność", color = Pale, fontSize = 11.sp)
+                ActivityLevel.values().forEach { level ->
+                    OutlinedButton(onClick = { activity = level }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (activity == level) "✓ ${level.label}" else level.label)
+                    }
+                }
+                Text("Kierunek celu", color = Pale, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    NutritionGoal.values().forEach { option ->
+                        OutlinedButton(onClick = { goal = option }, modifier = Modifier.weight(1f)) {
+                            Text(if (goal == option) "✓ ${option.label}" else option.label, fontSize = 10.sp)
+                        }
+                    }
+                }
+                if (parsed.isValid()) {
+                    Text("Proponowane makro: B ${parsed.recommendedDailyGoals().proteinGrams.toInt()} g · T ${parsed.recommendedDailyGoals().fatGrams.toInt()} g · W ${parsed.recommendedDailyGoals().carbohydratesGrams.toInt()} g", color = Mint, fontSize = 12.sp)
+                }
+                Button(onClick = { if (parsed.isValid()) { onSave(parsed); expanded = false } }, enabled = parsed.isValid(), modifier = Modifier.fillMaxWidth()) {
+                    Text("Zapisz profil i ustaw cele dzienne")
+                }
+            }
+            Text("BMI to wskaźnik orientacyjny dla dorosłych, nie diagnoza medyczna. Kalorie i makro są szacunkiem; można je później zmienić ręcznie.", color = Pale, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
 private fun NutritionHistoryCard(
     database: FoodDatabaseHelper,
     days: Int,
@@ -568,16 +657,15 @@ private fun FoodCatalog(
                         Text("${remote.caloriesPer100.toInt()} kcal · B ${remote.proteinPer100} g · T ${remote.fatPer100} g · W ${remote.carbohydratesPer100} g / 100 g", color = Pale, fontSize = 10.sp)
                     }
                     Button(onClick = {
-                        val inserted = database.insertProduct(remote)
+                        database.insertProduct(remote)
                         onProductsChanged()
-                        selectedProduct = remote
-                        amount = "100"
-                        message = if (inserted) {
-                            "Produkt online zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
+                        val saved = onAddEntry(remote, 100.0)
+                        message = if (saved) {
+                            "Dodano ${remote.name} · 100 g do dziennika (${remote.caloriesPer100.toInt()} kcal)."
                         } else {
-                            "Produkt wybrany. Taki produkt może już istnieć w bazie; możesz od razu dodać porcję do dziennika."
+                            "Nie udało się dodać produktu do dziennika. Spróbuj ponownie."
                         }
-                    }) { Text("Wybierz") }
+                    }) { Text("Dodaj 100 g") }
                 }
             }
             if (onlineProducts.isNotEmpty()) {
