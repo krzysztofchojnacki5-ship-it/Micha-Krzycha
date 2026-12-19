@@ -13,7 +13,7 @@ object FoodProductSearchRanking {
         .trim().replace(Regex("\\s+"), " ")
 
     fun rank(products: List<FoodProduct>, rawQuery: String, maxResults: Int = 50): List<FoodProduct> {
-        val limit = maxResults.coerceIn(1, 100)
+        val limit = maxResults.coerceIn(1, 500)
         val query = normalize(rawQuery)
         val seenKeys = mutableSetOf<String>()
         val deduplicated = products.withIndex()
