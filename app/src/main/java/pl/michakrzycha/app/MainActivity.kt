@@ -1315,7 +1315,15 @@ private fun FoodCatalog(
     var benefitCategory by remember { mutableStateOf(FoodBenefitCategory.ALL) }
     var visibleProducts by remember { mutableStateOf(products) }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
-    val visibleOnlineProducts = onlineProducts.filter { FoodBenefitCategories.matches(it, benefitCategory) }
+    val visibleOnlineProducts = onlineProducts
+        .filter { FoodBenefitCategories.matches(it, benefitCategory) }
+        .filterNot { online ->
+            products.any { local ->
+                local.id == online.id ||
+                    (!local.barcode.isNullOrBlank() && local.barcode == online.barcode) ||
+                    FoodProductSearchRanking.normalize(local.name) == FoodProductSearchRanking.normalize(online.name)
+            }
+        }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
