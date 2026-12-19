@@ -104,7 +104,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var goals by remember { mutableStateOf(database.getDailyGoals()) }
     var userProfile by remember { mutableStateOf(database.getUserProfile() ?: UserProfile()) }
     var hasSavedProfile by remember { mutableStateOf(database.getUserProfile() != null) }
-    var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.now().minusDays(89).toString(), LocalDate.now().toString())) }
+    var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), LocalDate.now().toString())) }
     var pendingBodyWeightCsv by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showGoalEditor by remember { mutableStateOf(false) }
@@ -207,14 +207,14 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             onSave = { date, weight ->
                 val today = LocalDate.now()
                 if (database.saveBodyWeight(date.toString(), weight)) {
-                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(89).toString(), today.toString())
+                    bodyWeightEntries = database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), today.toString())
                     true
                 } else false
             },
             onDelete = { id ->
                 if (database.deleteBodyWeightEntry(id)) {
                     val today = LocalDate.now()
-                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(89).toString(), today.toString())
+                    bodyWeightEntries = database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), today.toString())
                 }
             },
             onExport = {
