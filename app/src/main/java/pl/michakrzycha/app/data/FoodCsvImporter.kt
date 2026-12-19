@@ -126,6 +126,9 @@ object FoodCsvImporter {
             )
             val nutrientFieldsValid = listOf("fiber", "sugars", "saturated_fat", "sodium", "potassium", "calcium", "iron", "magnesium", "vitamin_c", "vitamin_d", "vitamin_b12")
                 .all { key -> value(key).isNullOrBlank() || optionalNumber(key)?.let { it.isFinite() && it >= 0.0 } == true }
+            val metadataFieldsValid = listOfNotNull(brand, stores).all { metadata ->
+                metadata.none(Char::isISOControl)
+            }
             val valid = name.isNotBlank() && name.length <= 180 && basis != null && calories != null && protein != null && fat != null && carbs != null &&
                 calories.isFinite() && calories in 0.0..1000.0 &&
                 protein.isFinite() && protein in 0.0..100.0 &&
@@ -136,7 +139,7 @@ object FoodCsvImporter {
                 (rawBarcode == null || barcode != null) &&
                 !duplicateBarcode &&
                 (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
-                nutrientFieldsValid && nutrientProfile.isValid() &&
+                nutrientFieldsValid && nutrientProfile.isValid() && metadataFieldsValid &&
                 (basis != NutritionBasis.MILLILITERS || unitWeight == null || density != null)
             if (!valid) {
                 errors += "Wiersz ${index + 2}: brak nazwy lub nieprawidłowe wartości."
