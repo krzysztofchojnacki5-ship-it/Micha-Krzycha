@@ -75,6 +75,9 @@ import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.MealTemplateCsvTransfer
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.FoodSearchCache
+import pl.michakrzycha.app.data.MealPhotoInputProcessor
+import pl.michakrzycha.app.data.MealPhotoPreparationResult
+import pl.michakrzycha.app.data.PreparedMealPhoto
 import pl.michakrzycha.app.data.UserProfile
 import pl.michakrzycha.app.data.BodyWeightEntry
 import pl.michakrzycha.app.data.BodyWeightTrendCalculator
@@ -1305,6 +1308,30 @@ private fun FoodCatalog(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
+    var preparedMealPhoto by remember { mutableStateOf<PreparedMealPhoto?>(null) }
+    var mealPhotoMessage by remember { mutableStateOf<String?>(null) }
+    var preparingMealPhoto by remember { mutableStateOf(false) }
+    val mealPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            preparingMealPhoto = true
+            preparedMealPhoto = null
+            mealPhotoMessage = null
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    MealPhotoInputProcessor.prepare(context.contentResolver, uri)
+                }
+                when (result) {
+                    is MealPhotoPreparationResult.Ready -> {
+                        preparedMealPhoto = result.photo
+                        mealPhotoMessage = "Zdjęcie przygotowane lokalnie (${result.photo.width} × ${result.photo.height}, bez metadanych EXIF). Rozpoznawanie składników nie jest jeszcze podłączone."
+                    }
+                    is MealPhotoPreparationResult.Rejected -> mealPhotoMessage = result.reason
+                }
+            } finally {
+                preparingMealPhoto = false
+            }
+        }
+    }
     var importingCategory by remember { mutableStateOf<String?>(null) }
     var updateExistingProducts by remember { mutableStateOf(false) }
     var bulkImportMessage by remember { mutableStateOf<String?>(null) }
@@ -1441,6 +1468,25 @@ private fun FoodCatalog(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            OutlinedButton(
+                onClick = { mealPhotoPicker.launch("image/*") },
+                enabled = !preparingMealPhoto,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (preparingMealPhoto) "Przygotowuję zdjęcie…" else "📷 Wybierz zdjęcie posiłku")
+            }
+            preparedMealPhoto?.let { photo ->
+                Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Zdjęcie gotowe do analizy", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Plik po oczyszczeniu: ${photo.sizeBytes / 1024} KB · ${photo.width} × ${photo.height} px", color = Pale, fontSize = 11.sp)
+                        OutlinedButton(onClick = { preparedMealPhoto = null; mealPhotoMessage = null }) {
+                            Text("Usuń wybrane zdjęcie")
+                        }
+                    }
+                }
+            }
+            mealPhotoMessage?.let { Text(it, color = Pale, fontSize = 11.sp) }
             Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("DODAJ DO POSIŁKU", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
