@@ -1047,6 +1047,8 @@ private fun FoodCatalog(
     var unitWeight by remember { mutableStateOf("") }
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
+    var showCatalogTools by rememberSaveable { mutableStateOf(false) }
+    val suggestedProducts = remember(products) { database.getSuggestedProducts(6) }
     var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var savedPortions by remember { mutableStateOf<List<SavedFoodPortion>>(emptyList()) }
     var portionName by remember { mutableStateOf("") }
@@ -1191,6 +1193,42 @@ private fun FoodCatalog(
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = { Text("Szukaj produktu…") },
+                leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
+                trailingIcon = {
+                    if (search.isNotBlank()) {
+                        TextButton(onClick = { search = ""; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            if (search.isBlank() && suggestedProducts.isNotEmpty()) {
+                Text("OSTATNIO I NAJCZĘŚCIEJ WYBIERANE", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                suggestedProducts.forEach { suggestion ->
+                    OutlinedButton(
+                        onClick = {
+                            selectedProduct = suggestion
+                            amount = "100"
+                            amountMode = if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                            unitWeight = suggestion.unitWeightGrams?.toString() ?: ""
+                            message = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(suggestion.name, maxLines = 1)
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = { showCatalogTools = !showCatalogTools },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (showCatalogTools) "Ukryj narzędzia bazy" else "Zarządzaj bazą i importem") }
+            if (showCatalogTools) {
             Text("Nie musisz dodawać produktów pojedynczo. Zaimportuj cały katalog z CSV albo pobierz gotową kategorię online.", color = Pale, fontSize = 11.sp)
             OutlinedButton(
                 onClick = { csvTemplateLauncher.launch("szablon_produktow_micha_krzycha.csv") },
@@ -1245,6 +1283,7 @@ private fun FoodCatalog(
                 }
             }
             bulkImportMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
+            }
             OutlinedButton(
                 onClick = {
                     GmsBarcodeScanning.getClient(context).startScan()
@@ -1298,19 +1337,6 @@ private fun FoodCatalog(
                     enabled = !barcodeLoading && barcodeQuery.length in 8..32
                 ) { Text("Szukaj") }
             }
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                label = { Text("Nazwa produktu, np. skyr, banan, ryż") },
-                leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
-                trailingIcon = {
-                    if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
             OutlinedButton(
                 onClick = { autoOnlineSearch = !autoOnlineSearch },
                 modifier = Modifier.fillMaxWidth()
