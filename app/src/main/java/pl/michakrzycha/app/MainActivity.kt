@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FoodSearchCache.attach(applicationContext)
         foodDatabase = FoodDatabaseHelper(this)
         FoodCatalogSeeder.seedIfEmpty(foodDatabase)
         setContent {
