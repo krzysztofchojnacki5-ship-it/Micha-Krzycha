@@ -19,5 +19,5 @@ object FoodCatalogDataSource {
     const val IMPORT_REQUIREMENTS =
         "Wymagaj poprawnego EAN, nazwy i kompletnych wartości odżywczych na 100 g; braków nie uzupełniaj szacunkami."
     const val MAX_UNCOMPRESSED_BYTES = 64L * 1024L * 1024L
-    const val MIN_ACCEPTED_PRODUCTS = 1_000
+    const val MIN_ACCEPTED_PRODUCTS = 10_000
 }
