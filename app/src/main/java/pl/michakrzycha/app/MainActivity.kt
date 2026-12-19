@@ -81,6 +81,7 @@ import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.MealTemplateCsvTransfer
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.FoodSearchCache
+import pl.michakrzycha.app.data.FoodProductSearchRanking
 import pl.michakrzycha.app.data.MealPhotoInputProcessor
 import pl.michakrzycha.app.data.MealPhotoOnDeviceLabeler
 import pl.michakrzycha.app.data.MealPhotoVisualLabel
