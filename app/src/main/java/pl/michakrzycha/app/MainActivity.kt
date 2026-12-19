@@ -1650,8 +1650,8 @@ private fun FoodCatalog(
                                 scope.launch {
                                     importingCategory = tag
                                     bulkImportMessage = null
+                                    val categoryCacheKey = "category:$tag:page:1:limit:100"
                                     try {
-                                        val categoryCacheKey = "category:$tag:page:1:limit:100"
                                         val remote = FoodSearchCache.get(categoryCacheKey)
                                             ?: OpenFoodFactsClient.searchCategory(tag, 100).also {
                                                 FoodSearchCache.put(categoryCacheKey, it)
