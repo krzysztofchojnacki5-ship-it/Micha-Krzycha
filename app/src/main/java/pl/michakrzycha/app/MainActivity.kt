@@ -318,6 +318,21 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 MacroCard("WĘGLOWODANY", summary.carbohydrates, Modifier.weight(1f))
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("ROZKŁAD NA POSIŁKI", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                DailyNutritionCalculator.breakdownByMeal(entries).forEach { meal ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(meal.meal.label, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "${meal.totals.caloriesKcal.toInt()} kcal · B ${formatAmount(meal.totals.proteinGrams)} g",
+                            color = Mint, fontSize = 10.sp
+                        )
+                        Text("${meal.calorieSharePercent}% kcal", color = Pale, fontSize = 9.sp, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        }
                     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
                         val latestWeight = bodyWeightEntries.maxByOrNull { it.date }
                         val bmiProfile = userProfile.copy(weightKg = latestWeight?.weightKg ?: userProfile.weightKg)
