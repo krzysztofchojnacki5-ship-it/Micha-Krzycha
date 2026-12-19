@@ -33,6 +33,7 @@ data class UserProfile(
     }
 
     val bmiCategory: String get() = when {
+        ageYears < 18 -> "Dla osób poniżej 18 lat potrzebne są siatki centylowe"
         bmi < 18.5 -> "Niedowaga"
         bmi < 25.0 -> "Masa ciała w normie"
         bmi < 30.0 -> "Nadwaga"
@@ -40,6 +41,8 @@ data class UserProfile(
         bmi < 40.0 -> "Otyłość II stopnia"
         else -> "Otyłość III stopnia"
     }
+
+    val usesAdultBmiReference: Boolean get() = ageYears >= 18
 
     /** Approximate adult weight interval corresponding to BMI 18.5–24.9. */
     val healthyWeightRangeKg: ClosedFloatingPointRange<Double> get() {
