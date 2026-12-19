@@ -1,6 +1,7 @@
 package pl.michakrzycha.app.data
 
 import java.util.Locale
+import java.text.Normalizer
 
 /**
  * Portable, semicolon-delimited meal-template format.
@@ -72,8 +73,10 @@ object MealTemplateCsvTransfer {
                 }
                 val basis = NutritionBasis.valueOf(value("nutrition_basis").uppercase(Locale.ROOT))
                 val density = numeric("density_grams_per_ml", false)
+                val barcode = value("barcode").ifBlank { null }
+                require(barcode == null || FoodBarcodeValidator.normalize(barcode) != null) { "nieprawidłowy kod kreskowy" }
                 val product = FoodProduct(
-                    id = value("product_id").ifBlank { "import:${productName.lowercase(Locale.ROOT)}" },
+                    id = value("product_id").ifBlank { "import:${normalizeName(productName)}" },
                     name = productName,
                     caloriesPer100 = numeric("calories_per_100")!!,
                     proteinPer100 = numeric("protein_per_100")!!,
@@ -86,7 +89,7 @@ object MealTemplateCsvTransfer {
                 )
                 val amount = numeric("amount")!!
                 require(amount in 0.01..100000.0) { "ilość poza dozwolonym zakresem" }
-                val key = name.lowercase(Locale.ROOT)
+                val key = normalizeName(name)
                 val existingMeal = meals[key]
                 require(existingMeal == null || existingMeal == meal) { "jeden szablon zawiera różne typy posiłku" }
                 meals[key] = meal
@@ -96,10 +99,17 @@ object MealTemplateCsvTransfer {
             }
         }
         val templates = grouped.map { (key, items) ->
-            SavedMealTemplate("import:$key", rows.drop(1).firstOrNull { it.getOrNull(indexes["template_name"] ?: -1)?.trim()?.lowercase(Locale.ROOT) == key }?.getOrNull(indexes["template_name"] ?: -1)?.trim().orEmpty(), meals.getValue(key), items)
+            SavedMealTemplate("import:$key", rows.drop(1).firstOrNull { normalizeName(it.getOrNull(indexes["template_name"] ?: -1)?.trim().orEmpty()) == key }?.getOrNull(indexes["template_name"] ?: -1)?.trim().orEmpty(), meals.getValue(key), items)
         }.filter { it.items.isNotEmpty() && it.name.isNotBlank() }
         return MealTemplateCsvParseResult(templates, errors)
     }
+
+    private fun normalizeName(value: String): String =
+        Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
 
     private fun number(value: Double): String = String.format(Locale.US, "%.6f", value).trimEnd('0').trimEnd('.')
     private fun escape(value: String): String =
