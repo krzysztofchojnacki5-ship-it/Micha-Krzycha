@@ -393,11 +393,29 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                             }, modifier = Modifier.weight(0.7f)) { Text("+25") }
                                             OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
                                         }
+                                        Row(Modifier.fillMaxWidth()) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val duplicate = entry.copy(id = UUID.randomUUID().toString())
+                                                    if (database.insertEntry(duplicate, selectedDate.toString())) {
+                                                        entries.add(duplicate)
+                                                        historyRefresh++
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("⧉ Powiel ten produkt") }
+                                        }
                                     }
                                 }
                             }
                         } else {
-                            Text("Jeszcze nic tu nie ma. Dodaj produkt do tego posiłku.", color = Pale, fontSize = 11.sp)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Jeszcze nic tu nie ma. Dodaj produkt do tego posiłku.", color = Pale, fontSize = 11.sp)
+                                OutlinedButton(
+                                    onClick = { selectedMeal = meal; selectedTab = "PRODUKTY" },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("+ Dodaj do: ${meal.label}") }
+                            }
                         }
                     }
                 }
@@ -1220,10 +1238,10 @@ private fun FoodCatalog(
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Wyszukaj produkt lokalnie lub online", color = Pale, fontSize = 11.sp)
             OutlinedTextField(
                 value = search,
-                onValueChange = { search = it },
+                onValueChange = { search = it.take(100) },
                 label = { Text("Szukaj produktu…") },
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
