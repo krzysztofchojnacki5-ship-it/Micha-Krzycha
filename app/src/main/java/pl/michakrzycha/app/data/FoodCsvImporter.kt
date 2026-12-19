@@ -76,6 +76,7 @@ object FoodCsvImporter {
 
         val products = mutableListOf<FoodProduct>()
         val errors = mutableListOf<String>()
+        val seenBarcodes = mutableSetOf<String>()
         rows.drop(1).forEachIndexed { index, row ->
             if (row.all { it.isBlank() }) return@forEachIndexed
             if (row.size > header.size) {
@@ -92,6 +93,7 @@ object FoodCsvImporter {
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
             val rawBarcode = value("barcode")?.takeIf { it.isNotBlank() }
             val barcode = rawBarcode?.let(FoodBarcodeValidator::normalize)
+            val duplicateBarcode = barcode != null && !seenBarcodes.add(barcode)
             val basisText = value("basis")?.trim()?.lowercase(Locale.ROOT)
             val basis = when (basisText) {
                 null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g" -> NutritionBasis.GRAMS
@@ -124,6 +126,7 @@ object FoodCsvImporter {
                 (protein + fat + carbs) <= 105.0 &&
                 (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0)) &&
                 (rawBarcode == null || barcode != null) &&
+                !duplicateBarcode &&
                 (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
                 nutrientFieldsValid && nutrientProfile.isValid() &&
                 (basis != NutritionBasis.MILLILITERS || unitWeight == null || density != null)
