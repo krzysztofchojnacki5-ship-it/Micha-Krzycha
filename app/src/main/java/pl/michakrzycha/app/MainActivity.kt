@@ -1514,13 +1514,23 @@ private fun FoodCatalog(
                             }
                             Button(
                                 onClick = {
-                                    val inserted = database.insertProduct(remote)
-                                    onProductsChanged()
+                                    // Selecting an online result must never crash the catalogue screen.
+                                    // A failed local save still allows the user to add the selected snapshot.
+                                    val saveResult = runCatching { database.insertProduct(remote) }
+                                    runCatching { onProductsChanged() }
                                     selectedProduct = remote
-                                    amount = database.getLastUsedAmount(remote.id)?.let(::formatAmount) ?: "100"
+                                    amount = runCatching { database.getLastUsedAmount(remote.id) }
+                                        .getOrNull()?.let(::formatAmount) ?: "100"
                                     amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     unitWeight = remote.unitWeightGrams?.toString() ?: ""
-                                    message = if (inserted) "Produkt zapisany w lokalnej bazie. Ustaw porcję i dodaj ją do wybranego posiłku." else "Produkt wybrany. Ustaw porcję i dodaj ją do wybranego posiłku."
+                                    message = when {
+                                        saveResult.getOrDefault(false) ->
+                                            "Produkt zapisany w telefonie. Ustaw porcję i dodaj ją do posiłku."
+                                        saveResult.isFailure ->
+                                            "Nie udało się zapisać produktu lokalnie, ale możesz użyć znalezionych danych w tym posiłku."
+                                        else ->
+                                            "Produkt już istnieje w bazie. Możesz ustawić porcję i dodać go do posiłku."
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Wybierz i ustaw porcję") }
