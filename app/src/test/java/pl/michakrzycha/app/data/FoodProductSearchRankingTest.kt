@@ -45,6 +45,18 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun richerNutritionProfileWinsWhenRelevanceIsEqual() {
+        val sparse = product("sparse", "Jogurt naturalny")
+        val rich = FoodProduct(
+            id = "rich", name = "Jogurt naturalny", caloriesPer100 = 60.0,
+            proteinPer100 = 4.0, fatPer100 = 2.0, carbohydratesPer100 = 6.0,
+            barcode = "5901234123457",
+            nutrientProfile = FoodNutrientProfile(fiberGrams = 0.0, sugarsGrams = 5.0, calciumMg = 120.0)
+        )
+        assertEquals("rich", FoodProductSearchRanking.rank(listOf(sparse, rich), "jogurt").first().id)
+    }
+
+    @Test
     fun resultLimitIsAppliedAndClamped() {
         val products = (1..12).map { product("id-$it", "Produkt $it") }
         assertEquals(5, FoodProductSearchRanking.rank(products, "produkt", 5).size)
