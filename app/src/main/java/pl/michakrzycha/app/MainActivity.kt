@@ -1364,6 +1364,7 @@ private fun FoodCatalog(
     }
     var importingCategory by remember { mutableStateOf<String?>(null) }
     var categoryPage by rememberSaveable { mutableStateOf(1) }
+    var importAllCategoryPages by rememberSaveable { mutableStateOf(false) }
     var updateExistingProducts by remember { mutableStateOf(false) }
     var bulkImportMessage by remember { mutableStateOf<String?>(null) }
     val csvImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1769,6 +1770,23 @@ private fun FoodCatalog(
             ) { Text(if (importingCsv) "Importuję plik…" else "Importuj wiele produktów z CSV") }
             Text("Import online · do 100 produktów na stronę", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text("Strony pobierają kolejne porcje katalogu. Produkty są zapisywane lokalnie i dostępne offline.", color = Pale, fontSize = 10.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = { importAllCategoryPages = !importAllCategoryPages },
+                    enabled = importingCategory == null && !importingCsv
+                ) {
+                    Text(if (importAllCategoryPages) "✓ 5 stron (do 500)" else "Jedna strona", fontSize = 10.sp)
+                }
+                Text(
+                    if (importAllCategoryPages) "Pobierze strony 1–5 po kolei." else "Wybierz stronę do pobrania.",
+                    color = Pale,
+                    fontSize = 10.sp
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 (1..5).forEach { page ->
                     if (categoryPage == page) {
@@ -1810,24 +1828,44 @@ private fun FoodCatalog(
                                     importingCategory = tag
                                     bulkImportMessage = null
                                     val requestedPage = categoryPage
-                                    val categoryCacheKey = "category:$tag:page:$requestedPage:limit:100"
-                                    try {
-                                        val remote = FoodSearchCache.get(categoryCacheKey)
-                                            ?: OpenFoodFactsClient.searchCategory(tag, 100, requestedPage).also {
-                                                FoodSearchCache.put(categoryCacheKey, it)
+                                    val requestedPages = if (importAllCategoryPages) 1..5 else requestedPage..requestedPage
+                                    val combinedProducts = mutableListOf<FoodProduct>()
+                                    val stalePages = mutableListOf<Int>()
+                                    var failedPage: Int? = null
+                                    for (page in requestedPages) {
+                                        val categoryCacheKey = "category:$tag:page:$page:limit:100"
+                                        try {
+                                            val remote = FoodSearchCache.get(categoryCacheKey)
+                                                ?: OpenFoodFactsClient.searchCategory(tag, 100, page).also {
+                                                    FoodSearchCache.put(categoryCacheKey, it)
+                                                }
+                                            combinedProducts += remote
+                                        } catch (error: Exception) {
+                                            val stale = FoodSearchCache.getStale(categoryCacheKey)
+                                            if (!stale.isNullOrEmpty()) {
+                                                combinedProducts += stale
+                                                stalePages += page
+                                            } else {
+                                                failedPage = page
+                                                break
                                             }
-                                        val result = withContext(Dispatchers.IO) { database.importProducts(remote, updateExistingProducts) }
-                                        onProductsChanged()
-                                        bulkImportMessage = "$label · strona $requestedPage: znaleziono ${remote.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}."
-                                    } catch (error: Exception) {
-                                        val stale = FoodSearchCache.getStale(categoryCacheKey)
-                                        if (!stale.isNullOrEmpty()) {
-                                            val result = withContext(Dispatchers.IO) { database.importProducts(stale, updateExistingProducts) }
-                                            onProductsChanged()
-                                            bulkImportMessage = "$label · strona $requestedPage: serwer niedostępny. Wczytano zapisane wyniki (${stale.size}); dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}. Dane mogą być nieaktualne."
-                                        } else {
-                                            bulkImportMessage = error.message ?: "Nie udało się pobrać kategorii."
                                         }
+                                        if (importAllCategoryPages && page < requestedPages.last) delay(300)
+                                    }
+                                    if (combinedProducts.isEmpty()) {
+                                        bulkImportMessage = failedPage?.let {
+                                            "Nie udało się pobrać strony $it: sprawdź połączenie i spróbuj ponownie."
+                                        } ?: "Nie znaleziono produktów w tej kategorii."
+                                    } else {
+                                        val result = withContext(Dispatchers.IO) {
+                                            database.importProducts(combinedProducts.distinctBy { it.barcode?.takeIf(String::isNotBlank) ?: "${it.name.lowercase(Locale.ROOT)}|${it.brand.orEmpty()}|${it.stores.orEmpty()}" }, updateExistingProducts)
+                                        }
+                                        onProductsChanged()
+                                        val pageLabel = if (importAllCategoryPages) "strony 1–5" else "strona $requestedPage"
+                                        val staleLabel = if (stalePages.isEmpty()) "" else " Dane z pamięci podręcznej: strony ${stalePages.joinToString()}."
+                                        val failedLabel = failedPage?.let { " Przerwano na stronie $it." }.orEmpty()
+                                        bulkImportMessage = "$label · $pageLabel: pobrano ${combinedProducts.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}.$staleLabel$failedLabel"
+                                    }
                                     } finally {
                                         importingCategory = null
                                     }
