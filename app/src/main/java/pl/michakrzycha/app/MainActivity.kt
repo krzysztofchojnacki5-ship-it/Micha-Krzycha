@@ -895,6 +895,12 @@ private fun UserProfileCard(
         activity = activity,
         goal = goal
     )
+    val profileValidationMessage = when {
+        !parsed.weightKg.isFinite() || parsed.weightKg !in 25.0..350.0 -> "Masa ciała: wpisz wartość od 25 do 350 kg."
+        parsed.ageYears !in 15..100 -> "Wiek: wpisz wartość od 15 do 100 lat."
+        !parsed.heightCm.isFinite() || parsed.heightCm !in 100.0..230.0 -> "Wzrost: wpisz wartość od 100 do 230 cm."
+        else -> null
+    }
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -909,9 +915,9 @@ private fun UserProfileCard(
                 Text("Uzupełnij dane profilu, aby obliczyć BMI i orientacyjne zapotrzebowanie.", color = Pale, fontSize = 12.sp)
             }
             if (expanded) {
-                OutlinedTextField(weight, { weight = it }, label = { Text("Waga (kg)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(age, { age = it }, label = { Text("Wiek (lata)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(height, { height = it }, label = { Text("Wzrost (cm)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(weight, { weight = normalizeDecimalInput(it) }, label = { Text("Waga (kg)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(age, { age = it.filter(Char::isDigit).take(3) }, label = { Text("Wiek (lata)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(height, { height = normalizeDecimalInput(it) }, label = { Text("Wzrost (cm)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 Text("Płeć używana we wzorze metabolicznym", color = Pale, fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { sex = BiologicalSex.FEMALE }) { Text(if (sex == BiologicalSex.FEMALE) "✓ Kobieta" else "Kobieta") }
@@ -919,18 +925,23 @@ private fun UserProfileCard(
                 }
                 Text("Aktywność", color = Pale, fontSize = 11.sp)
                 ActivityLevel.values().forEach { level ->
-                    OutlinedButton(onClick = { activity = level }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (activity == level) "✓ ${level.label}" else level.label)
+                    if (activity == level) {
+                        Button(onClick = { activity = level }, modifier = Modifier.fillMaxWidth()) { Text("✓ ${level.label}") }
+                    } else {
+                        OutlinedButton(onClick = { activity = level }, modifier = Modifier.fillMaxWidth()) { Text(level.label) }
                     }
                 }
                 Text("Kierunek celu", color = Pale, fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     NutritionGoal.values().forEach { option ->
-                        OutlinedButton(onClick = { goal = option }, modifier = Modifier.weight(1f)) {
-                            Text(if (goal == option) "✓ ${option.label}" else option.label, fontSize = 10.sp)
+                        if (goal == option) {
+                            Button(onClick = { goal = option }, modifier = Modifier.weight(1f)) { Text("✓ ${option.label}", fontSize = 10.sp) }
+                        } else {
+                            OutlinedButton(onClick = { goal = option }, modifier = Modifier.weight(1f)) { Text(option.label, fontSize = 10.sp) }
                         }
                     }
                 }
+                profileValidationMessage?.let { Text(it, color = Color(0xFFFFB36B), fontSize = 11.sp) }
                 if (parsed.isValid()) {
                     Text("Proponowane makro: B ${parsed.recommendedDailyGoals().proteinGrams.toInt()} g · T ${parsed.recommendedDailyGoals().fatGrams.toInt()} g · W ${parsed.recommendedDailyGoals().carbohydratesGrams.toInt()} g", color = Mint, fontSize = 12.sp)
                 }
