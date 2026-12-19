@@ -120,6 +120,16 @@ class FoodCsvImporterTest {
     }
 
     @Test
+    fun rejectsIncompleteMixedGramAndMilliliterCoreNutritionColumns() {
+        val csv = """name,energy-kcal_100g,proteins_100ml,fat_100g,carbohydrates_100g
+Jogurt,62,4.3,2.0,5.1"""
+        val result = FoodCsvImporter.parse(csv)
+
+        assertTrue(result.products.isEmpty())
+        assertTrue(result.errors.single().contains("miesza"))
+    }
+
+    @Test
     fun rejectsPieceBasedMilliliterProductWithoutDensity() {
         val csv = """name;calories;protein;fat;carbohydrates;unit_weight_grams;nutrition_basis
 Syrop;250;0;0;60;20;MILLILITERS"""
