@@ -90,6 +90,10 @@ class FoodProductSearchRankingTest {
         val results = FoodProductSearchRanking.rank(listOf(wrong, match), "4006381333931")
         assertEquals(listOf(match), results)
         assertEquals("match", results.first().id)
+        assertEquals(
+            emptyList<FoodProduct>(),
+            FoodProductSearchRanking.rank(listOf(wrong), "4006381333931")
+        )
     }
 
     @Test
