@@ -14,7 +14,9 @@ enum class FoodBenefitCategory(
     BONES("Kości i zęby", "Wapń lub witamina D na poziomie przyjętego progu kategorii."),
     BLOOD("Krew i żelazo", "Żelazo lub witamina B12 na poziomie przyjętego progu kategorii."),
     IMMUNITY("Odporność", "Witamina C lub D na poziomie przyjętego progu kategorii."),
-    MUSCLES("Mięśnie i regeneracja", "Produkty z potasem, magnezem lub większą ilością białka.")
+    MUSCLES("Mięśnie i regeneracja", "Produkty z potasem, magnezem lub większą ilością białka."),
+    LOW_SUGAR("Mniej cukrów", "Filtr składu: maksymalnie 5 g/100 g lub 2,5 g/100 ml."),
+    LOW_SODIUM("Mniej sodu", "Filtr składu: maksymalnie 48 mg sodu/100 g lub 100 ml.")
 }
 
 /**
@@ -44,6 +46,10 @@ object FoodBenefitCategories {
                 reaches(profile.vitaminCMg, 12.0) || reaches(profile.vitaminDMicrograms, 0.75)
             FoodBenefitCategory.MUSCLES ->
                 potassium || reaches(profile.magnesiumMg, 56.25) || reaches(product.proteinPer100, 12.0)
+            FoodBenefitCategory.LOW_SUGAR -> profile.sugarsGrams?.let {
+                it <= if (liquid) 2.5 else 5.0
+            } == true
+            FoodBenefitCategory.LOW_SODIUM -> profile.sodiumMg?.let { it <= 48.0 } == true
         }
     }
 
@@ -55,6 +61,11 @@ object FoodBenefitCategories {
         val profile = product.nutrientProfile
         val scale = if (product.nutritionBasis == NutritionBasis.MILLILITERS) 0.5 else 1.0
         fun ratio(value: Double?, threshold: Double): Double = value?.div(threshold * scale) ?: 0.0
+        fun lowerIsBetter(value: Double?, threshold: Double): Double = when {
+            value == null -> 0.0
+            value <= 0.0 -> 2.0
+            else -> (threshold * scale / value).coerceAtMost(2.0)
+        }
         return when (category) {
             FoodBenefitCategory.ALL -> 0.0
             FoodBenefitCategory.DIGESTION -> ratio(profile.fiberGrams, 6.0)
@@ -63,6 +74,8 @@ object FoodBenefitCategories {
             FoodBenefitCategory.BLOOD -> maxOf(ratio(profile.ironMg, 2.1), ratio(profile.vitaminB12Micrograms, 0.375))
             FoodBenefitCategory.IMMUNITY -> maxOf(ratio(profile.vitaminCMg, 12.0), ratio(profile.vitaminDMicrograms, 0.75))
             FoodBenefitCategory.MUSCLES -> maxOf(ratio(profile.potassiumMg, 300.0), ratio(profile.magnesiumMg, 56.25), ratio(product.proteinPer100, 12.0))
+            FoodBenefitCategory.LOW_SUGAR -> lowerIsBetter(profile.sugarsGrams, if (product.nutritionBasis == NutritionBasis.MILLILITERS) 2.5 else 5.0)
+            FoodBenefitCategory.LOW_SODIUM -> lowerIsBetter(profile.sodiumMg, 48.0)
         }
     }
 
@@ -75,6 +88,10 @@ object FoodBenefitCategories {
         val basis = if (liquid) "100 ml" else "100 g"
         fun amount(label: String, value: Double?, threshold: Double, unit: String): String? =
             if (value != null && value >= threshold * scale)
+                "$label: ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} $unit / $basis"
+            else null
+        fun maximumAmount(label: String, value: Double?, threshold: Double, unit: String): String? =
+            if (value != null && value <= threshold * scale)
                 "$label: ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} $unit / $basis"
             else null
 
@@ -98,6 +115,12 @@ object FoodBenefitCategories {
                 amount("Potas", profile.potassiumMg, 300.0, "mg"),
                 amount("Magnez", profile.magnesiumMg, 56.25, "mg"),
                 amount("Białko", product.proteinPer100, 12.0, "g")
+            )
+            FoodBenefitCategory.LOW_SUGAR -> listOfNotNull(
+                maximumAmount("Cukry", profile.sugarsGrams, if (liquid) 2.5 else 5.0, "g")
+            )
+            FoodBenefitCategory.LOW_SODIUM -> listOfNotNull(
+                maximumAmount("Sód", profile.sodiumMg, 48.0, "mg")
             )
         }
     }
