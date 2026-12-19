@@ -18,6 +18,14 @@ data class DailyGoals(
 
 enum class NutritionBasis { GRAMS, MILLILITERS }
 
+/** Normalizes EAN/UPC input before it is sent to the product lookup service. */
+object FoodBarcodeValidator {
+    fun normalize(raw: String): String? {
+        val value = raw.trim()
+        return value.takeIf { it.length in 8..32 && it.all(Char::isDigit) }
+    }
+}
+
 /** Nutritional values are explicitly defined per 100 g or per 100 ml. */
 data class FoodProduct(
     val id: String,
