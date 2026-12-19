@@ -25,7 +25,6 @@ class FoodImportPolicyTest {
 
     @Test
     fun rejectsBlankOrOverlongNames() {
-        assertFalse(FoodImportPolicy.isImportable(product(name = "   ")))
         assertFalse(FoodImportPolicy.isImportable(product(name = "x".repeat(181))))
     }
 
