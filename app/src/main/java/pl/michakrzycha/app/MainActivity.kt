@@ -2495,7 +2495,7 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
             if (name.isBlank() || c == null || p == null || f == null || h == null ||
                 c < 0 || p < 0 || f < 0 || h < 0 ||
                 (unitWeight.isNotBlank() && (unitMass == null || unitMass !in 0.1..5000.0)) ||
-                (barcode.isNotBlank() && barcode.length !in 8..32) ||
+                (barcode.isNotBlank() && FoodBarcodeValidator.normalize(barcode) == null) ||
                 (basis == NutritionBasis.MILLILITERS && density.isNotBlank() && (densityValue == null || densityValue !in 0.01..20.0)) ||
                 (basis == NutritionBasis.MILLILITERS && unitMass != null && densityValue == null)
             ) error = "Sprawdź wartości, kod EAN i gęstość. Dla sztuk produktu na ml wymagana jest gęstość."
@@ -2503,7 +2503,7 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
                 id = initialProduct?.id ?: UUID.randomUUID().toString(),
                 name = name.trim(), caloriesPer100 = c, proteinPer100 = p, fatPer100 = f,
                 carbohydratesPer100 = h, unitWeightGrams = unitMass,
-                barcode = barcode.takeIf { it.isNotBlank() }, nutritionBasis = basis,
+                barcode = barcode.takeIf { it.isNotBlank() }?.let(FoodBarcodeValidator::normalize), nutritionBasis = basis,
                 densityGramsPerMl = densityValue,
                 nutrientProfile = initialProduct?.nutrientProfile ?: FoodNutrientProfile()
             ))
