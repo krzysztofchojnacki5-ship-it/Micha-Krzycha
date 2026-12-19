@@ -268,6 +268,39 @@ class FoodDatabaseHelper(context: Context) :
         )
     }
 
+    /**
+     * Exact barcode lookup backed by idx_products_barcode. Avoids loading and ranking the
+     * complete catalogue for the common scanner path.
+     */
+    fun findProductByBarcode(rawBarcode: String): FoodProduct? {
+        val barcode = FoodBarcodeValidator.normalize(rawBarcode) ?: return null
+        return readableDatabase.query(
+            TABLE_PRODUCTS,
+            arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates",
+                "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml",
+                "nutrient_profile_json", "brand", "stores"),
+            "barcode = ?", arrayOf(barcode), null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            FoodProduct(
+                id = cursor.getString(0),
+                name = cursor.getString(1),
+                caloriesPer100 = cursor.getDouble(2),
+                proteinPer100 = cursor.getDouble(3),
+                fatPer100 = cursor.getDouble(4),
+                carbohydratesPer100 = cursor.getDouble(5),
+                unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                barcode = cursor.getString(7),
+                nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }
+                    .getOrDefault(NutritionBasis.GRAMS),
+                densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9),
+                nutrientProfile = decodeNutrientProfile(cursor.getString(10)),
+                brand = cursor.getString(11),
+                stores = cursor.getString(12)
+            )
+        }
+    }
+
     fun getAllProducts(): List<FoodProduct> = readableDatabase.query(
         TABLE_PRODUCTS,
         arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "nutrient_profile_json", "brand", "stores"),
