@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,9 @@ import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
 import pl.michakrzycha.app.data.MealType
 import pl.michakrzycha.app.data.NutritionTotals
+import pl.michakrzycha.app.data.NutritionHistoryCalculator
+import pl.michakrzycha.app.data.NutritionHistorySummary
+import pl.michakrzycha.app.data.DailyHistoryPoint
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import java.util.UUID
 import java.time.LocalDate
@@ -83,6 +89,16 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var products by remember { mutableStateOf(database.getAllProducts()) }
     val entries = remember { mutableStateListOf<FoodEntry>() }
     var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
+    var historyDays by remember { mutableIntStateOf(7) }
+    var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
+
+    LaunchedEffect(historyDays, goals) {
+        val through = LocalDate.now()
+        val from = through.minusDays((historyDays - 1).toLong())
+        val grouped = database.getEntriesBetweenDates(from.toString(), through.toString())
+            .mapKeys { (date, _) -> LocalDate.parse(date) }
+        historySummary = NutritionHistoryCalculator.summarize(grouped, from, through, goals)
+    }
 
     LaunchedEffect(selectedDate) {
         entries.clear()
@@ -191,6 +207,80 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
             }
         }
+
+        NutritionHistoryCard(
+            days = historyDays,
+            onDaysChange = { historyDays = it },
+            summary = historySummary,
+            calorieTarget = goals.caloriesKcal.toDouble()
+        )
+    }
+}
+
+@Composable
+private fun NutritionHistoryCard(
+    days: Int,
+    onDaysChange: (Int) -> Unit,
+    summary: NutritionHistorySummary?,
+    calorieTarget: Double
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Historia i statystyki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Średnie dzienne spożycie · razem z dniami bez wpisów", color = Pale, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onDaysChange(7) }, enabled = days != 7) { Text("7 dni") }
+                OutlinedButton(onClick = { onDaysChange(30) }, enabled = days != 30) { Text("30 dni") }
+            }
+            if (summary == null) {
+                Text("Ładowanie historii…", color = Pale)
+            } else {
+                Text("Średnio: ${summary.average.caloriesKcal.toInt()} kcal / dzień", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    "B ${formatAmount(summary.average.proteinGrams)} g · T ${formatAmount(summary.average.fatGrams)} g · W ${formatAmount(summary.average.carbohydratesGrams)} g",
+                    color = Mint, fontSize = 12.sp
+                )
+                Text(
+                    "Dni z wpisami: ${summary.daysWithEntries}/$days · dni z osiągniętym celem kalorii: ${summary.daysAtOrAboveCalorieTarget}",
+                    color = Pale, fontSize = 11.sp
+                )
+                summary.bestCalorieDay?.let { best ->
+                    Text("Najwyższe spożycie: ${best.date} · ${best.totals.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 11.sp)
+                }
+                Text("Kalorie w kolejnych dniach · linia = Twój cel", color = Pale, fontSize = 11.sp)
+                CaloriesHistoryChart(summary.points, calorieTarget)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CaloriesHistoryChart(points: List<DailyHistoryPoint>, target: Double) {
+    val maxValue = maxOf(target, points.maxOfOrNull { it.totals.caloriesKcal } ?: 0.0, 1.0) * 1.12
+    Canvas(Modifier.fillMaxWidth().height(132.dp)) {
+        val horizontalPadding = 5.dp.toPx()
+        val topPadding = 8.dp.toPx()
+        val bottomPadding = 5.dp.toPx()
+        val chartHeight = size.height - topPadding - bottomPadding
+        val chartWidth = size.width - horizontalPadding * 2
+        val slot = chartWidth / points.size.coerceAtLeast(1)
+        val barWidth = (slot * if (points.size > 14) 0.55f else 0.62f).coerceAtLeast(2.dp.toPx())
+        val targetY = topPadding + chartHeight * (1f - (target / maxValue).toFloat())
+        drawLine(Color(0xFFFFC078), Offset(horizontalPadding, targetY), Offset(size.width - horizontalPadding, targetY), strokeWidth = 1.5.dp.toPx())
+        points.forEachIndexed { index, point ->
+            val value = point.totals.caloriesKcal
+            val barHeight = (value / maxValue).toFloat() * chartHeight
+            val left = horizontalPadding + slot * index + (slot - barWidth) / 2f
+            drawRect(
+                color = if (value >= target) Color(0xFFFFB36B) else Mint,
+                topLeft = Offset(left, topPadding + chartHeight - barHeight),
+                size = Size(barWidth, barHeight.coerceAtLeast(1.dp.toPx()))
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(points.firstOrNull()?.date?.toString()?.takeLast(5) ?: "", color = Pale, fontSize = 9.sp)
+        Text(points.lastOrNull()?.date?.toString()?.takeLast(5) ?: "", color = Pale, fontSize = 9.sp)
     }
 }
 
