@@ -1827,7 +1827,8 @@ private fun FoodCatalog(
                                 scope.launch {
                                     importingCategory = tag
                                     bulkImportMessage = null
-                                    val requestedPage = categoryPage
+                                    try {
+                                        val requestedPage = categoryPage
                                     val requestedPages = if (importAllCategoryPages) 1..5 else requestedPage..requestedPage
                                     val combinedProducts = mutableListOf<FoodProduct>()
                                     val stalePages = mutableListOf<Int>()
