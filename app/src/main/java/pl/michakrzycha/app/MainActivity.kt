@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DailyGoals
+import pl.michakrzycha.app.data.DailyNutritionCalculator
+import pl.michakrzycha.app.data.NutrientStatus
 import pl.michakrzycha.app.data.FoodCatalogSeeder
 import pl.michakrzycha.app.data.FoodDatabaseHelper
 import pl.michakrzycha.app.data.FoodEntry
@@ -76,7 +79,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var products by remember { mutableStateOf(database.getAllProducts()) }
     val entries = remember { mutableStateListOf<FoodEntry>() }
     var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
-    val totals = entries.fold(NutritionTotals()) { total, entry -> total + entry }
+    val summary = DailyNutritionCalculator.calculate(entries, goals)
+    val totals = summary.totals
 
     Column(
         modifier = Modifier.fillMaxSize().background(Forest)
@@ -92,18 +96,16 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Dzisiejsze kalorie", color = Pale, fontWeight = FontWeight.Medium)
                 Text("${totals.caloriesKcal.toInt()} / ${goals.caloriesKcal} kcal", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Pozostało ${(goals.caloriesKcal - totals.caloriesKcal).coerceAtLeast(0.0).toInt()} kcal · ${remainingPercent(totals.caloriesKcal, goals.caloriesKcal.toDouble())}% celu",
-                    color = Mint, fontSize = 13.sp
-                )
+                ProgressBar(summary.calories.consumedPercent / 100.0)
+                Text(summary.calories.statusText("kcal"), color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 13.sp)
             }
         }
 
         Text("Makroskładniki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacroCard("Białko", totals.proteinGrams, goals.proteinGrams, Modifier.weight(1f))
-            MacroCard("Tłuszcze", totals.fatGrams, goals.fatGrams, Modifier.weight(1f))
-            MacroCard("Węgle", totals.carbohydratesGrams, goals.carbohydratesGrams, Modifier.weight(1f))
+            MacroCard("Białko", summary.protein, Modifier.weight(1f))
+            MacroCard("Tłuszcze", summary.fat, Modifier.weight(1f))
+            MacroCard("Węgle", summary.carbohydrates, Modifier.weight(1f))
         }
 
         Button(onClick = { showFoodCatalog = !showFoodCatalog }, modifier = Modifier.fillMaxWidth()) {
@@ -131,13 +133,17 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Dzisiejsze posiłki", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 MealType.values().forEach { meal ->
-                    val mealCalories = entries.filter { it.meal == meal }.sumOf { it.caloriesKcal }
+                    val mealEntries = entries.filter { it.meal == meal }
+                    val mealTotals = DailyNutritionCalculator.sum(mealEntries)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(meal.label, color = Pale)
-                        Text("${mealCalories.toInt()} kcal", color = Color.White)
+                        Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Color.White)
                     }
-                    entries.filter { it.meal == meal }.forEach { entry ->
-                        Text("  • ${entry.product.name} · ${formatAmount(entry.amountGrams)} g", color = Pale, fontSize = 12.sp)
+                    if (mealEntries.isNotEmpty()) {
+                        Text("B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Mint, fontSize = 11.sp)
+                    }
+                    mealEntries.forEach { entry ->
+                        Text("  • ${entry.product.name} · ${formatAmount(entry.amountGrams)} g · ${entry.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 12.sp)
                     }
                 }
             }
@@ -146,13 +152,27 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 }
 
 @Composable
-private fun MacroCard(label: String, consumed: Double, target: Double, modifier: Modifier) {
+private fun MacroCard(label: String, status: NutrientStatus, modifier: Modifier) {
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(label, color = Pale, fontSize = 11.sp)
-            Text("${consumed.toInt()} / ${target.toInt()} g", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text("${remainingPercent(consumed, target)}% pozostało", color = Mint, fontSize = 10.sp)
+            Text("${status.consumed.toInt()} / ${status.target.toInt()} g", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            ProgressBar(status.consumedPercent / 100.0)
+            Text(status.statusText("g"), color = if (status.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 10.sp)
         }
+    }
+}
+
+@Composable
+private fun ProgressBar(progress: Double) {
+    Box(
+        Modifier.fillMaxWidth().height(7.dp)
+            .background(Color(0xFF40564A), RoundedCornerShape(8.dp))
+    ) {
+        Box(
+            Modifier.fillMaxWidth(progress.coerceIn(0.0, 1.0).toFloat())
+                .height(7.dp).background(Mint, RoundedCornerShape(8.dp))
+        )
     }
 }
 
