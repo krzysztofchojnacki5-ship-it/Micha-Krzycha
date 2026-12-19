@@ -35,6 +35,11 @@ class FoodImportPolicyTest {
     }
 
     @Test
+    fun rejectsControlCharactersInImportedNames() {
+        assertFalse(FoodImportPolicy.isImportable(product(name = "Jogurt\\u0000 naturalny")))
+    }
+
+    @Test
     fun equivalentPolishNamesShareOneBatchKey() {
         val accented = product(name = "Żółty ser", barcode = null)
         val plain = product(name = "Zolty   ser", barcode = null)
