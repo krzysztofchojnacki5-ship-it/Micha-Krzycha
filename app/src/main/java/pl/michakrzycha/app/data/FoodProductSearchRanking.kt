@@ -16,17 +16,24 @@ object FoodProductSearchRanking {
         val limit = maxResults.coerceIn(1, 100)
         val query = normalize(rawQuery)
         val seenKeys = mutableSetOf<String>()
-        val deduplicated = products.filter { product ->
-            val keys = buildList {
-                add("id:" + product.id)
-                product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { add("ean:$it") }
-                add("name:" + normalize(product.name))
+        val deduplicated = products.withIndex()
+            .sortedWith(
+                compareByDescending<IndexedValue<FoodProduct>> { it.value.nutrientProfile.availableNutrientCount }
+                    .thenByDescending { !it.value.barcode.isNullOrBlank() }
+                    .thenBy { it.index }
+            )
+            .map { it.value }
+            .filter { product ->
+                val keys = buildList {
+                    add("id:" + product.id)
+                    product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { add("ean:$it") }
+                    add("name:" + normalize(product.name))
+                }
+                if (keys.any(seenKeys::contains)) false else {
+                    seenKeys.addAll(keys)
+                    true
+                }
             }
-            if (keys.any(seenKeys::contains)) false else {
-                seenKeys.addAll(keys)
-                true
-            }
-        }
         if (query.isBlank()) return deduplicated.take(limit)
         val terms = query.split(' ').filter(String::isNotBlank)
         return deduplicated
