@@ -56,6 +56,14 @@ class FoodBenefitCategoriesTest {
 
         assertTrue(FoodBenefitCategories.matches(atLimit, FoodBenefitCategory.LOW_SODIUM))
         assertFalse(FoodBenefitCategories.matches(aboveLimit, FoodBenefitCategory.LOW_SODIUM))
+        val liquidAtLimit = product(
+            basis = NutritionBasis.MILLILITERS,
+            profile = FoodNutrientProfile(sodiumMg = 48.0)
+        )
+        assertEquals(
+            listOf("Sód: 48,00 mg / 100 ml"),
+            FoodBenefitCategories.evidenceFor(liquidAtLimit, FoodBenefitCategory.LOW_SODIUM)
+        )
     }
 
     @Test
@@ -70,6 +78,10 @@ class FoodBenefitCategoriesTest {
 
         assertTrue(FoodBenefitCategories.matches(solidAtLimit, FoodBenefitCategory.LOW_SATURATED_FAT))
         assertTrue(FoodBenefitCategories.matches(liquidAtLimit, FoodBenefitCategory.LOW_SATURATED_FAT))
+        assertEquals(
+            listOf("Tłuszcze nasycone: 0,75 g / 100 ml"),
+            FoodBenefitCategories.evidenceFor(liquidAtLimit, FoodBenefitCategory.LOW_SATURATED_FAT)
+        )
         assertTrue(FoodBenefitCategories.matches(proteinAtLimit, FoodBenefitCategory.PROTEIN_RICH))
         assertFalse(FoodBenefitCategories.matches(proteinBelowLimit, FoodBenefitCategory.PROTEIN_RICH))
     }
