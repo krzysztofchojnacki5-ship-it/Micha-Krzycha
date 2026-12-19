@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
@@ -1047,6 +1048,8 @@ private fun FoodCatalog(
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineSearchTerm by remember { mutableStateOf<String?>(null) }
     var onlineLoading by remember { mutableStateOf(false) }
+    var autoOnlineSearch by rememberSaveable { mutableStateOf(true) }
+    var onlineQueryCache by remember { mutableStateOf<Map<String, List<FoodProduct>>>(emptyMap()) }
     var barcodeQuery by remember { mutableStateOf("") }
     var barcodeLoading by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -1111,6 +1114,32 @@ private fun FoodCatalog(
         }
     }
 
+    LaunchedEffect(search, autoOnlineSearch) {
+        val query = search.trim()
+        if (!autoOnlineSearch || query.length < 3) return@LaunchedEffect
+        delay(900)
+        val cacheKey = query.lowercase(Locale("pl", "PL"))
+        val cached = onlineQueryCache[cacheKey]
+        onlineSearchTerm = query
+        if (cached != null) {
+            onlineProducts = cached
+            message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
+            return@LaunchedEffect
+        }
+        onlineLoading = true
+        onlineProducts = emptyList()
+        message = null
+        try {
+            val results = OpenFoodFactsClient.search(query)
+            onlineProducts = results
+            onlineQueryCache = onlineQueryCache + (cacheKey to results)
+            if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+        } catch (error: Exception) {
+            message = error.message ?: "Nie udało się połączyć z bazą produktów."
+        } finally {
+            onlineLoading = false
+        }
+    }
     LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory) {
         visibleProducts = withContext(Dispatchers.IO) {
             database.searchProducts(search, favoritesOnly, sortMode, basisFilter)
@@ -1241,7 +1270,11 @@ private fun FoodCatalog(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            Text("Wyszukiwanie lokalne działa od razu. Wyszukiwanie online uruchamiasz osobnym przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
+            OutlinedButton(
+                onClick = { autoOnlineSearch = !autoOnlineSearch },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (autoOnlineSearch) "✓ Automatyczne wyszukiwanie online · aktywne" else "Włącz automatyczne wyszukiwanie online") }
+            Text(if (autoOnlineSearch) "Po wpisaniu co najmniej 3 znaków aplikacja wyszuka produkty po krótkiej pauzie. Wyniki są buforowane, aby ograniczyć powtarzane zapytania." else "Wyszukiwanie online uruchamiasz ręcznie przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
             Button(
                 onClick = {
                     scope.launch {
