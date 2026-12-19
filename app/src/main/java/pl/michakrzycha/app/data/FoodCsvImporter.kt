@@ -43,8 +43,14 @@ object FoodCsvImporter {
     fun parse(csv: String): FoodCsvParseResult {
         val normalized = csv.removePrefix("\uFEFF").trim()
         if (normalized.isBlank()) return FoodCsvParseResult(emptyList(), 0, listOf("Plik jest pusty."))
+        if (normalized.length > MAX_CSV_CHARS) {
+            return FoodCsvParseResult(emptyList(), 0, listOf("Plik CSV jest za duży. Maksymalny rozmiar tekstu to 20 MB."))
+        }
         val delimiter = detectDelimiter(normalized)
         val rows = parseRecords(normalized, delimiter)
+        if (rows.size > MAX_CSV_ROWS) {
+            return FoodCsvParseResult(emptyList(), 0, listOf("Katalog zawiera ponad 100 000 wierszy. Podziel go na mniejsze pliki."))
+        }
         if (rows.isEmpty()) return FoodCsvParseResult(emptyList(), 0, listOf("Nie znaleziono wiersza nagłówka."))
         val header = rows.first().map { it.trim().lowercase(Locale.ROOT) }
         val indexes = aliases.mapValues { (_, names) -> header.indexOfFirst { it in names } }
@@ -164,9 +170,20 @@ object FoodCsvImporter {
     }
 
     private fun detectDelimiter(text: String): Char {
-        val firstLine = text.lineSequence().firstOrNull().orEmpty()
-        val semicolons = firstLine.count { it == ';' }
-        val commas = firstLine.count { it == ',' }
+        var semicolons = 0
+        var commas = 0
+        var quoted = false
+        var index = 0
+        while (index < text.length && text[index] != '\n' && text[index] != '\r') {
+            val char = text[index]
+            when {
+                char == '"' && quoted && index + 1 < text.length && text[index + 1] == '"' -> index++
+                char == '"' -> quoted = !quoted
+                !quoted && char == ';' -> semicolons++
+                !quoted && char == ',' -> commas++
+            }
+            index++
+        }
         return if (semicolons >= commas) ';' else ','
     }
 
@@ -201,6 +218,9 @@ object FoodCsvImporter {
         if (fields.any { it.isNotBlank() }) records += fields
         return records
     }
+
+    private const val MAX_CSV_CHARS = 20_000_000
+    private const val MAX_CSV_ROWS = 100_001
 
     private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubleOrNull()
 }
