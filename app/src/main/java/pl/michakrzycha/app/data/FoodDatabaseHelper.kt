@@ -20,6 +20,7 @@ class FoodDatabaseHelper(context: Context) :
         createPortionsTable(db)
         createMealTemplatesTables(db)
         createWaterTables(db)
+        createUserProfileTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -30,6 +31,57 @@ class FoodDatabaseHelper(context: Context) :
         if (oldVersion < 3) createPortionsTable(db)
         if (oldVersion < 4) createMealTemplatesTables(db)
         if (oldVersion < 5) createWaterTables(db)
+        if (oldVersion < 6) createUserProfileTable(db)
+    }
+
+    private fun createUserProfileTable(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_USER_PROFILE (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            weight_kg REAL NOT NULL,
+            age_years INTEGER NOT NULL,
+            height_cm REAL NOT NULL,
+            sex TEXT NOT NULL,
+            activity TEXT NOT NULL,
+            goal TEXT NOT NULL
+        )""".trimIndent())
+    }
+
+    fun getUserProfile(): UserProfile? =
+        readableDatabase.query(
+            TABLE_USER_PROFILE,
+            arrayOf("weight_kg", "age_years", "height_cm", "sex", "activity", "goal"),
+            "id = 1", null, null, null, null
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else runCatching {
+                UserProfile(
+                    weightKg = cursor.getDouble(0),
+                    ageYears = cursor.getInt(1),
+                    heightCm = cursor.getDouble(2),
+                    sex = BiologicalSex.valueOf(cursor.getString(3)),
+                    activity = ActivityLevel.valueOf(cursor.getString(4)),
+                    goal = NutritionGoal.valueOf(cursor.getString(5))
+                )
+            }.getOrNull()
+        }
+
+    fun saveUserProfile(profile: UserProfile): Boolean {
+        if (!profile.isValid()) return false
+        val values = ContentValues().apply {
+            put("id", 1)
+            put("weight_kg", profile.weightKg)
+            put("age_years", profile.ageYears)
+            put("height_cm", profile.heightCm)
+            put("sex", profile.sex.name)
+            put("activity", profile.activity.name)
+            put("goal", profile.goal.name)
+        }
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_USER_PROFILE, null, values, SQLiteDatabase.CONFLICT_REPLACE
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
     }
 
     private fun createProductsTable(db: SQLiteDatabase) {
@@ -508,7 +560,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
@@ -517,5 +569,6 @@ class FoodDatabaseHelper(context: Context) :
         private const val TABLE_MEAL_TEMPLATE_ITEMS = "meal_template_items"
         private const val TABLE_WATER_ENTRIES = "water_entries"
         private const val TABLE_WATER_GOAL = "water_goal"
+        private const val TABLE_USER_PROFILE = "user_profile"
     }
 }
