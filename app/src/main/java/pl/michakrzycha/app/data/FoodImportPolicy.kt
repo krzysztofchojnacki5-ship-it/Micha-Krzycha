@@ -9,6 +9,7 @@ internal object FoodImportPolicy {
         val name = product.name.trim()
         return name.isNotEmpty() &&
             name.length <= 180 &&
+            name.none { it.isISOControl() } &&
             product.hasPlausibleMacroTotal &&
             barcodeIsValid(product.barcode) &&
             product.caloriesPer100.isFinite() &&
