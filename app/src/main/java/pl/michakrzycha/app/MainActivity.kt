@@ -49,6 +49,7 @@ import pl.michakrzycha.app.data.NutritionTotals
 import pl.michakrzycha.app.data.NutritionHistoryCalculator
 import pl.michakrzycha.app.data.NutritionHistorySummary
 import pl.michakrzycha.app.data.DailyHistoryPoint
+import pl.michakrzycha.app.data.SavedFoodPortion
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import java.util.UUID
 import java.time.LocalDate
@@ -165,7 +166,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 onProductsChanged = { products = database.getAllProducts() },
                 onAddEntry = { product, amount ->
                     val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
-                    if (database.insertEntry(entry, selectedDate.toString())) entries.add(entry)
+                    val saved = database.insertEntry(entry, selectedDate.toString())
+                    if (saved) entries.add(entry)
+                    saved
                 }
             )
         }
@@ -326,13 +329,16 @@ private fun FoodCatalog(
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
     onProductsChanged: () -> Unit,
-    onAddEntry: (FoodProduct, Double) -> Unit
+    onAddEntry: (FoodProduct, Double) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("100") }
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
     var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
+    var savedPortions by remember { mutableStateOf<List<SavedFoodPortion>>(emptyList()) }
+    var portionName by remember { mutableStateOf("") }
+    var isAddingEntry by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineLoading by remember { mutableStateOf(false) }
@@ -404,9 +410,40 @@ private fun FoodCatalog(
                 }
             }
             selectedProduct?.let { product ->
+                LaunchedEffect(product.id) {
+                    savedPortions = database.getPortions(product.id)
+                    portionName = ""
+                }
                 Spacer(Modifier.height(4.dp))
                 Text("Wybrano: ${product.name}", color = Mint, fontWeight = FontWeight.Bold)
                 OutlinedTextField(amount, { amount = it }, label = { Text("Ilość w gramach / ml") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (savedPortions.isNotEmpty()) {
+                    Text("Zapisane porcje", color = Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        savedPortions.forEach { portion ->
+                            OutlinedButton(onClick = { amount = portion.amountGrams.toString() }) {
+                                Text("${portion.name} · ${portion.amountGrams.toInt()} g", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        portionName, { portionName = it },
+                        label = { Text("Nazwa własnej porcji") },
+                        modifier = Modifier.weight(1f), singleLine = true
+                    )
+                    OutlinedButton(onClick = {
+                        val portionAmount = amount.replace(',', '.').toDoubleOrNull()
+                        if (portionName.isNotBlank() && portionAmount != null && portionAmount > 0) {
+                            if (database.savePortion(product.id, portionName, portionAmount)) {
+                                savedPortions = database.getPortions(product.id)
+                                portionName = ""
+                                message = "Zapisano własną porcję."
+                            } else message = "Nie udało się zapisać porcji."
+                        } else message = "Podaj nazwę porcji i poprawną ilość."
+                    }) { Text("Zapisz") }
+                }
                 val grams = amount.replace(',', '.').toDoubleOrNull()
                 if (grams != null && grams > 0) {
                     Text(
@@ -416,14 +453,19 @@ private fun FoodCatalog(
                 }
                 Button(
                     onClick = {
-                        if (grams != null && grams > 0) {
-                            onAddEntry(product, grams)
-                            message = "Dodano do dzisiejszego posiłku."
-                            selectedProduct = null
-                        } else message = "Podaj ilość większą od zera."
+                        if (!isAddingEntry && grams != null && grams > 0) {
+                            isAddingEntry = true
+                            val saved = onAddEntry(product, grams)
+                            message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
+                            if (saved) selectedProduct = null
+                            isAddingEntry = false
+                        } else if (grams == null || grams <= 0) {
+                            message = "Podaj ilość większą od zera."
+                        }
                     },
+                    enabled = !isAddingEntry && grams != null && grams > 0,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Dodaj porcję do dziennika") }
+                ) { Text(if (isAddingEntry) "Dodawanie…" else "Dodaj porcję do dziennika") }
             }
             message?.let { Text(it, color = Mint, fontSize = 12.sp) }
             OutlinedButton(onClick = { showAddForm = !showAddForm }, modifier = Modifier.fillMaxWidth()) {
