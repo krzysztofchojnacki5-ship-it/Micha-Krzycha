@@ -35,6 +35,16 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun duplicateBarcodesAndEquivalentNamesAreCollapsed() {
+        val barcodeA = FoodProduct("a", "Jogurt", 60.0, 4.0, 2.0, 6.0, barcode = "5901234123457")
+        val barcodeB = FoodProduct("b", "Jogurt naturalny", 61.0, 4.1, 2.0, 6.1, barcode = "5901234123457")
+        val nameA = product("c", "Zółty ser")
+        val nameB = product("d", "Zolty   ser")
+        val result = FoodProductSearchRanking.rank(listOf(barcodeA, barcodeB, nameA, nameB), "jogurt")
+        assertEquals(2, result.size)
+    }
+
+    @Test
     fun unrelatedProductsKeepTheirInputOrder() {
         val first = product("1", "Mleko")
         val second = product("2", "Chleb")
