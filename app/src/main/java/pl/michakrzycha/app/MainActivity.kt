@@ -64,6 +64,7 @@ import pl.michakrzycha.app.data.NutrientStatus
 import pl.michakrzycha.app.data.FoodCatalogSeeder
 import pl.michakrzycha.app.data.FoodCatalogGroup
 import pl.michakrzycha.app.data.FoodCatalogGroups
+import pl.michakrzycha.app.data.FoodRetailer
 import pl.michakrzycha.app.data.FoodDatabaseHelper
 import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
@@ -1316,11 +1317,13 @@ private fun FoodCatalog(
     var basisFilter by remember { mutableStateOf("ALL") }
     var benefitCategory by remember { mutableStateOf(FoodBenefitCategory.ALL) }
     var catalogGroup by remember { mutableStateOf(FoodCatalogGroup.ALL) }
+    var selectedRetailer by rememberSaveable { mutableStateOf(FoodRetailer.ANY) }
     var visibleProducts by remember { mutableStateOf(products) }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
     val visibleOnlineProducts = onlineProducts
         .filter { FoodBenefitCategories.matches(it, benefitCategory) }
         .filter { FoodCatalogGroups.matches(it, catalogGroup) }
+        .filter { selectedRetailer.matches(it) }
         .filterNot { online ->
             products.any { local ->
                 local.id == online.id ||
@@ -1475,7 +1478,7 @@ private fun FoodCatalog(
             if (requestId == onlineRequestId) onlineLoading = false
         }
     }
-    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, showAllProducts) {
+    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
         visibleProducts = withContext(Dispatchers.IO) {
             val source = if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
@@ -1487,6 +1490,7 @@ private fun FoodCatalog(
             }
             val filtered = source.filter { FoodBenefitCategories.matches(it, benefitCategory) }
                 .filter { FoodCatalogGroups.matches(it, catalogGroup) }
+                .filter { selectedRetailer.matches(it) }
             if (sortMode == "BENEFIT_DESC" && benefitCategory != FoodBenefitCategory.ALL) {
                 filtered.sortedByDescending { FoodBenefitCategories.scoreFor(it, benefitCategory) }
             } else filtered
@@ -1981,6 +1985,21 @@ private fun FoodCatalog(
                         OutlinedButton(onClick = { basisFilter = value }, modifier = Modifier.weight(1f)) {
                             Text(label, fontSize = 10.sp, maxLines = 1)
                         }
+                    }
+                }
+            }
+            Text("SKLEP", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FoodRetailer.values().forEach { retailer ->
+                    val count = products.count { retailer.matches(it) }
+                    val label = retailer.title + " · " + count
+                    if (selectedRetailer == retailer) {
+                        Button(onClick = { selectedRetailer = retailer }) { Text(label, fontSize = 10.sp, maxLines = 1) }
+                    } else {
+                        OutlinedButton(onClick = { selectedRetailer = retailer }) { Text(label, fontSize = 10.sp, maxLines = 1) }
                     }
                 }
             }
