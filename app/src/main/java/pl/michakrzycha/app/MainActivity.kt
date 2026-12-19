@@ -68,6 +68,7 @@ import pl.michakrzycha.app.data.ActivityLevel
 import pl.michakrzycha.app.data.NutritionGoal
 import java.util.UUID
 import java.time.LocalDate
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning
 
 private val Forest = Color(0xFF17251F)
 private val ForestCard = Color(0xFF263B31)
@@ -629,6 +630,11 @@ private fun FoodCatalog(
     var message by remember { mutableStateOf<String?>(null) }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineLoading by remember { mutableStateOf(false) }
+    var barcodeQuery by remember { mutableStateOf("") }
+    var barcodeLoading by remember { mutableStateOf(false) }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf("NAME") }
+    var visibleProducts by remember { mutableStateOf(products) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
@@ -683,6 +689,10 @@ private fun FoodCatalog(
             }.onSuccess { bulkImportMessage = "Wyeksportowano ${products.size} produktów do CSV." }
                 .onFailure { bulkImportMessage = it.message ?: "Nie udało się wyeksportować katalogu." }
         }
+    }
+
+    LaunchedEffect(products, search, favoritesOnly, sortMode) {
+        visibleProducts = withContext(Dispatchers.IO) { database.searchProducts(search, favoritesOnly, sortMode) }
     }
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
