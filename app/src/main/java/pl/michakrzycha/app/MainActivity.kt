@@ -600,6 +600,7 @@ private fun BodyWeightCard(
     var selectedRange by remember { mutableIntStateOf(30) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingWeightDeleteId by remember { mutableStateOf<String?>(null) }
+    var pendingWeightOverwrite by remember { mutableStateOf<Pair<LocalDate, Double>?>(null) }
     val today = LocalDate.now()
     val from = today.minusDays((selectedRange - 1).toLong())
     val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
@@ -657,8 +658,11 @@ private fun BodyWeightCard(
                         message = "Podaj prawidłową datę nie późniejszą niż dziś."
                     } else if (parsed == null || !parsed.isFinite() || parsed !in 25.0..350.0) {
                         message = "Podaj prawidłową wagę od 25 do 350 kg."
+                    } else if (entries.any { it.date == date }) {
+                        pendingWeightOverwrite = date to parsed
                     } else if (onSave(date, parsed)) {
                         weightInput = ""
+                        dateInput = today.toString()
                         message = "Zapisano pomiar."
                     } else message = "Nie udało się zapisać pomiaru."
                 }) { Text("Zapisz") }
@@ -698,6 +702,29 @@ private fun BodyWeightCard(
             }
             message?.let { Text(it, color = Pale, fontSize = 11.sp) }
         }
+    }
+    pendingWeightOverwrite?.let { (date, value) ->
+        val previousValue = entries.firstOrNull { it.date == date }?.weightKg
+        AlertDialog(
+            onDismissRequest = { pendingWeightOverwrite = null },
+            title = { Text("Zastąpić pomiar z tej daty?") },
+            text = {
+                Text(
+                    "Dla $date masz już zapisane ${previousValue?.let { String.format(java.util.Locale("pl", "PL"), "%.2f", it) } ?: "—"} kg. Nowy pomiar to ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} kg. Potwierdź, jeśli chcesz zastąpić poprzednią wartość."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onSave(date, value)) {
+                        weightInput = ""
+                        dateInput = today.toString()
+                        message = "Zastąpiono pomiar z wybranej daty."
+                    } else message = "Nie udało się zapisać pomiaru."
+                    pendingWeightOverwrite = null
+                }) { Text("Zastąp pomiar") }
+            },
+            dismissButton = { TextButton(onClick = { pendingWeightOverwrite = null }) { Text("Anuluj") } }
+        )
     }
     pendingWeightDeleteId?.let { id ->
         val item = entries.firstOrNull { it.id == id }
