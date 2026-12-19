@@ -80,6 +80,8 @@ import pl.michakrzycha.app.data.MealTemplateCsvTransfer
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.FoodSearchCache
 import pl.michakrzycha.app.data.MealPhotoInputProcessor
+import pl.michakrzycha.app.data.MealPhotoOnDeviceLabeler
+import pl.michakrzycha.app.data.MealPhotoVisualLabel
 import pl.michakrzycha.app.data.MealPhotoPreparationResult
 import pl.michakrzycha.app.data.PreparedMealPhoto
 import pl.michakrzycha.app.data.UserProfile
@@ -1315,10 +1317,13 @@ private fun FoodCatalog(
     var preparedMealPhoto by remember { mutableStateOf<PreparedMealPhoto?>(null) }
     var mealPhotoMessage by remember { mutableStateOf<String?>(null) }
     var preparingMealPhoto by remember { mutableStateOf(false) }
+    var analyzingMealPhoto by remember { mutableStateOf(false) }
+    var mealPhotoLabels by remember { mutableStateOf<List<MealPhotoVisualLabel>>(emptyList()) }
     val mealPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             preparingMealPhoto = true
             preparedMealPhoto = null
+            mealPhotoLabels = emptyList()
             mealPhotoMessage = null
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -1327,7 +1332,7 @@ private fun FoodCatalog(
                 when (result) {
                     is MealPhotoPreparationResult.Ready -> {
                         preparedMealPhoto = result.photo
-                        mealPhotoMessage = "Zdjęcie przygotowane lokalnie (${result.photo.width} × ${result.photo.height}, bez metadanych EXIF). Rozpoznawanie składników nie jest jeszcze podłączone."
+                        mealPhotoMessage = "Zdjęcie przygotowane lokalnie. Analiza obrazu działa na urządzeniu; etykiety są tylko podpowiedziami wizualnymi."
                     }
                     is MealPhotoPreparationResult.Rejected -> mealPhotoMessage = result.reason
                 }
@@ -1498,7 +1503,47 @@ private fun FoodCatalog(
                             )
                         }
                         Text("Plik po oczyszczeniu: ${photo.sizeBytes / 1024} KB · ${photo.width} × ${photo.height} px", color = Pale, fontSize = 11.sp)
-                        OutlinedButton(onClick = { preparedMealPhoto = null; mealPhotoMessage = null }) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    analyzingMealPhoto = true
+                                    mealPhotoLabels = emptyList()
+                                    try {
+                                        mealPhotoLabels = MealPhotoOnDeviceLabeler.analyze(photo)
+                                        mealPhotoMessage = if (mealPhotoLabels.isEmpty()) {
+                                            "Model nie znalazł pewnych etykiet. Spróbuj wyraźniejszego zdjęcia."
+                                        } else {
+                                            "To podpowiedzi modelu obrazu, a nie potwierdzone składniki ani wartości odżywcze."
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        mealPhotoMessage = error.message ?: "Nie udało się przeanalizować zdjęcia."
+                                    } finally {
+                                        analyzingMealPhoto = false
+                                    }
+                                }
+                            },
+                            enabled = !analyzingMealPhoto,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (analyzingMealPhoto) "Analizuję na urządzeniu…" else "Rozpoznaj elementy zdjęcia")
+                        }
+                        if (mealPhotoLabels.isNotEmpty()) {
+                            Text("PODPOWIEDZI MODELU", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            mealPhotoLabels.forEach { label ->
+                                Text(
+                                    "• ${label.displayName} · ${(label.confidence * 100).toInt()}%",
+                                    color = Pale,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            preparedMealPhoto = null
+                            mealPhotoLabels = emptyList()
+                            mealPhotoMessage = null
+                        }) {
                             Text("Usuń wybrane zdjęcie")
                         }
                     }
