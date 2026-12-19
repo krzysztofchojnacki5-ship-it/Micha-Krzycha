@@ -2,6 +2,8 @@ package pl.michakrzycha.app.data
 
 import java.util.UUID
 
+data class ProductBulkImportResult(val inserted: Int, val duplicates: Int)
+
 data class FoodCsvParseResult(
     val products: List<FoodProduct>,
     val rejectedRows: Int,
