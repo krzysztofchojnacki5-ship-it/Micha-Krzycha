@@ -57,6 +57,14 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun polishLStrokeIsNormalizedForSearch() {
+        assertEquals(
+            FoodProductSearchRanking.normalize("Łosoś wędzony"),
+            FoodProductSearchRanking.normalize("Losos wedzony")
+        )
+    }
+
+    @Test
     fun resultLimitIsAppliedAndClamped() {
         val products = (1..12).map { product("id-$it", "Produkt $it") }
         assertEquals(5, FoodProductSearchRanking.rank(products, "produkt", 5).size)
