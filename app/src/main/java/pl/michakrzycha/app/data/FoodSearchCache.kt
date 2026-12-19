@@ -28,6 +28,7 @@ object FoodSearchCache {
     private var preferences: android.content.SharedPreferences? = null
     private const val PREFS_NAME = "food_search_cache_v1"
     private const val PREFS_KEY = "entries"
+    private const val MAX_PERSISTED_CHARS = 1_000_000
 
     /** Attaches app-scoped storage and restores valid, unexpired cache records after process restart. */
     @Synchronized
@@ -116,6 +117,10 @@ object FoodSearchCache {
                 put("key", key); put("expires", entry.expiresAtMillis)
                 put("staleUntil", entry.staleUntilMillis); put("products", products)
             })
+        }
+        // SharedPreferences is not a database: cap the serialized snapshot to avoid oversized XML.
+        while (array.length() > 1 && array.toString().length > MAX_PERSISTED_CHARS) {
+            array.remove(0) // Oldest persisted queries are sacrificed first.
         }
         target.edit().putString(PREFS_KEY, array.toString()).apply()
     }
