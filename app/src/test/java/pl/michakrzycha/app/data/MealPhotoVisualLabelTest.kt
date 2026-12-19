@@ -61,6 +61,10 @@ class MealPhotoVisualLabelTest {
     fun genericLabelsAreNotOfferedAsCatalogueSearchHints() {
         assertFalse(MealPhotoVisualLabel("Food", 0.9).isUsefulSearchHint)
         assertFalse(MealPhotoVisualLabel("Dish", 0.9).isUsefulSearchHint)
+        assertFalse(MealPhotoVisualLabel("Meal", 0.9).isUsefulSearchHint)
+        assertFalse(MealPhotoVisualLabel("Plate", 0.9).isUsefulSearchHint)
+        assertFalse(MealPhotoVisualLabel("Bowl", 0.9).isUsefulSearchHint)
+        assertFalse(MealPhotoVisualLabel("Tableware", 0.9).isUsefulSearchHint)
         assertFalse(MealPhotoVisualLabel("Ingredient", 0.9).isUsefulSearchHint)
         assertFalse(MealPhotoVisualLabel("Cuisine", 0.9).isUsefulSearchHint)
         assertFalse(MealPhotoVisualLabel("Recipe", 0.9).isUsefulSearchHint)
