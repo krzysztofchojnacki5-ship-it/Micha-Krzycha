@@ -2,6 +2,9 @@ package pl.michakrzycha.app.data
 
 import java.util.LinkedHashMap
 import java.util.Locale
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Small process-wide cache for explicit Open Food Facts searches.
@@ -22,6 +25,98 @@ object FoodSearchCache {
     private const val STALE_RETENTION_MILLIS = 24 * 60 * 60 * 1000L
 
     private val entries = LinkedHashMap<String, Entry>(MAX_ENTRIES, 0.75f, true)
+    private var preferences: android.content.SharedPreferences? = null
+    private const val PREFS_NAME = "food_search_cache_v1"
+    private const val PREFS_KEY = "entries"
+
+    /** Attaches app-scoped storage and restores valid, unexpired cache records after process restart. */
+    @Synchronized
+    fun attach(context: Context) {
+        if (preferences != null) return
+        preferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        restorePersistedEntries()
+    }
+
+    private fun restorePersistedEntries() {
+        val raw = preferences?.getString(PREFS_KEY, null) ?: return
+        val now = System.currentTimeMillis()
+        runCatching {
+            val array = JSONArray(raw)
+            for (index in 0 until minOf(array.length(), MAX_ENTRIES)) {
+                val item = array.optJSONObject(index) ?: continue
+                val key = normalizeQuery(item.optString("key")) ?: continue
+                val expires = item.optLong("expires", 0L)
+                val staleUntil = item.optLong("staleUntil", 0L)
+                if (staleUntil <= now) continue
+                val productsArray = item.optJSONArray("products") ?: continue
+                val products = buildList {
+                    for (productIndex in 0 until minOf(productsArray.length(), 100)) {
+                        val product = decodeProduct(productsArray.optJSONObject(productIndex) ?: continue) ?: continue
+                        add(product)
+                    }
+                }
+                if (products.isNotEmpty()) entries[key] = Entry(products, expires, staleUntil)
+            }
+        }
+        while (entries.size > MAX_ENTRIES) entries.remove(entries.entries.iterator().next().key)
+    }
+
+    private fun decodeProduct(json: JSONObject): FoodProduct? = runCatching {
+        val nutrients = json.optJSONObject("nutrients") ?: JSONObject()
+        fun optional(key: String): Double? = if (nutrients.has(key) && !nutrients.isNull(key))
+            nutrients.optDouble(key, Double.NaN).takeIf { it.isFinite() } else null
+        FoodProduct(
+            id = json.getString("id"), name = json.getString("name"),
+            caloriesPer100 = json.getDouble("calories"), proteinPer100 = json.getDouble("protein"),
+            fatPer100 = json.getDouble("fat"), carbohydratesPer100 = json.getDouble("carbs"),
+            unitWeightGrams = if (json.isNull("unitWeight")) null else json.optDouble("unitWeight"),
+            barcode = json.optString("barcode").takeIf { it.isNotBlank() },
+            nutritionBasis = runCatching { NutritionBasis.valueOf(json.optString("basis")) }.getOrDefault(NutritionBasis.GRAMS),
+            densityGramsPerMl = if (json.isNull("density")) null else json.optDouble("density"),
+            nutrientProfile = FoodNutrientProfile(
+                fiberGrams = optional("fiber"), sugarsGrams = optional("sugars"),
+                saturatedFatGrams = optional("satFat"), sodiumMg = optional("sodium"),
+                potassiumMg = optional("potassium"), calciumMg = optional("calcium"),
+                ironMg = optional("iron"), magnesiumMg = optional("magnesium"),
+                vitaminCMg = optional("vitC"), vitaminDMicrograms = optional("vitD"),
+                vitaminB12Micrograms = optional("vitB12")
+            )
+        )
+    }.getOrNull()
+
+    private fun persistEntries() {
+        val target = preferences ?: return
+        val array = JSONArray()
+        entries.forEach { (key, entry) ->
+            val products = JSONArray()
+            entry.products.forEach { product ->
+                val nutrients = JSONObject()
+                val profile = product.nutrientProfile
+                listOf(
+                    "fiber" to profile.fiberGrams, "sugars" to profile.sugarsGrams,
+                    "satFat" to profile.saturatedFatGrams, "sodium" to profile.sodiumMg,
+                    "potassium" to profile.potassiumMg, "calcium" to profile.calciumMg,
+                    "iron" to profile.ironMg, "magnesium" to profile.magnesiumMg,
+                    "vitC" to profile.vitaminCMg, "vitD" to profile.vitaminDMicrograms,
+                    "vitB12" to profile.vitaminB12Micrograms
+                ).forEach { (name, value) -> if (value != null) nutrients.put(name, value) }
+                products.put(JSONObject().apply {
+                    put("id", product.id); put("name", product.name)
+                    put("calories", product.caloriesPer100); put("protein", product.proteinPer100)
+                    put("fat", product.fatPer100); put("carbs", product.carbohydratesPer100)
+                    put("unitWeight", product.unitWeightGrams ?: JSONObject.NULL)
+                    put("barcode", product.barcode ?: ""); put("basis", product.nutritionBasis.name)
+                    put("density", product.densityGramsPerMl ?: JSONObject.NULL)
+                    put("nutrients", nutrients)
+                })
+            }
+            array.put(JSONObject().apply {
+                put("key", key); put("expires", entry.expiresAtMillis)
+                put("staleUntil", entry.staleUntilMillis); put("products", products)
+            })
+        }
+        target.edit().putString(PREFS_KEY, array.toString()).apply()
+    }
 
     /** Returns null on a miss or expired entry; an empty list is a valid cached response. */
     @Synchronized
@@ -64,12 +159,14 @@ object FoodSearchCache {
             val oldestKey = entries.entries.iterator().next().key
             entries.remove(oldestKey)
         }
+        persistEntries()
         return true
     }
 
     @Synchronized
     fun clear() {
         entries.clear()
+        preferences?.edit()?.remove(PREFS_KEY)?.apply()
     }
 
     /** Exposed for deterministic regression tests and diagnostics, not for UI display. */
