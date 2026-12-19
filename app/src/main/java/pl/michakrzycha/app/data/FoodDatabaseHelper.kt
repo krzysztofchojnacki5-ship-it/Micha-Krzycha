@@ -564,6 +564,59 @@ class FoodDatabaseHelper(context: Context) :
         return result
     }
 
+    /**
+     * Imports a batch in one SQLite transaction. Existing names are either preserved or replaced,
+     * and no partially imported batch is committed if a row fails validation or insertion.
+     */
+    fun importMealTemplates(templates: List<SavedMealTemplate>, replaceExisting: Boolean): Pair<Int, Int> {
+        if (templates.isEmpty()) return 0 to 0
+        val db = writableDatabase
+        var imported = 0
+        var skipped = 0
+        db.beginTransaction()
+        try {
+            templates.forEach { template ->
+                require(template.name.isNotBlank() && template.name.length <= 100)
+                require(template.items.isNotEmpty())
+                val existingId = db.query(
+                    TABLE_MEAL_TEMPLATES, arrayOf("id"), "name = ?",
+                    arrayOf(template.name.trim()), null, null, null
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                if (existingId != null && !replaceExisting) {
+                    skipped++
+                } else {
+                    if (existingId != null) {
+                        db.delete(TABLE_MEAL_TEMPLATE_ITEMS, "template_id = ?", arrayOf(existingId))
+                        db.delete(TABLE_MEAL_TEMPLATES, "id = ?", arrayOf(existingId))
+                    }
+                    val id = UUID.randomUUID().toString()
+                    val header = ContentValues().apply {
+                        put("id", id); put("name", template.name.trim()); put("meal", template.meal.name)
+                    }
+                    db.insertOrThrow(TABLE_MEAL_TEMPLATES, null, header)
+                    template.items.forEach { item ->
+                        val p = item.product
+                        require(item.amountGrams.isFinite() && item.amountGrams in 0.01..100000.0)
+                        val values = ContentValues().apply {
+                            put("id", UUID.randomUUID().toString()); put("template_id", id)
+                            put("product_id", p.id); put("product_name", p.name)
+                            put("calories_per_100", p.caloriesPer100); put("protein_per_100", p.proteinPer100)
+                            put("fat_per_100", p.fatPer100); put("carbohydrates_per_100", p.carbohydratesPer100)
+                            put("amount", item.amountGrams); put("nutrition_basis", p.nutritionBasis.name)
+                            if (p.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", p.densityGramsPerMl)
+                        }
+                        db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, values)
+                    }
+                    imported++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return imported to skipped
+    }
+
     fun deleteMealTemplate(templateId: String): Boolean {
         val db = writableDatabase
         db.beginTransaction()
