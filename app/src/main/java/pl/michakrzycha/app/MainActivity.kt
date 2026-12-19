@@ -610,7 +610,9 @@ private fun BodyWeightCard(
     val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
     val daysSinceLatest = latest?.let { java.time.temporal.ChronoUnit.DAYS.between(it.date, today).toInt() }
     val average = BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)
+    val rangeAverage = BodyWeightTrendCalculator.average(entries, from, today)
     val change = BodyWeightTrendCalculator.change(entries, from, today)
+    val weeklyRate = BodyWeightTrendCalculator.weeklyRate(entries, from, today)
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -662,7 +664,7 @@ private fun BodyWeightCard(
                 }) { Text("Zapisz") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(7, 30, 90).forEach { days ->
+                listOf(7, 30, 90, 365).forEach { days ->
                     if (selectedRange == days) Button(onClick = { selectedRange = days }) { Text("$days dni") }
                     else OutlinedButton(onClick = { selectedRange = days }) { Text("$days dni") }
                 }
@@ -672,7 +674,11 @@ private fun BodyWeightCard(
                 BodyWeightLineChart(entries = visible)
                 change?.let {
                     val sign = if (it > 0) "+" else ""
-                    Text("Zmiana w wybranym okresie: $sign${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+                    Text("Zmiana w wybranym okresie: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+                }
+                weeklyRate?.let {
+                    val sign = if (it > 0) "+" else ""
+                    Text("Średnie tempo: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień", color = Pale, fontSize = 11.sp)
                 }
             } else {
                 Text("Potrzebne są co najmniej dwa pomiary w wybranym okresie, aby narysować wykres.", color = Pale, fontSize = 11.sp)
