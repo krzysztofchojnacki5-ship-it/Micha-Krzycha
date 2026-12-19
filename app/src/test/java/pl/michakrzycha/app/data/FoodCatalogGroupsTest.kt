@@ -12,6 +12,8 @@ class FoodCatalogGroupsTest {
         assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Bułka kajzerka pszenna")))
         assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Pieczywo chrupkie żytnie")))
         assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Bułka tarta")))
+        assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Chałka drożdżowa")))
+        assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Obwarzanek krakowski")))
         assertEquals(FoodCatalogGroup.FRUIT, FoodCatalogGroups.classify(product("Truskawki mrożone bez dodatku cukru")))
         assertEquals(FoodCatalogGroup.FRUIT, FoodCatalogGroups.classify(product("Owoce leśne")))
         assertEquals(FoodCatalogGroup.FRUIT, FoodCatalogGroups.classify(product("Czarna porzeczka")))
