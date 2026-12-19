@@ -11,9 +11,9 @@ data class DailyGoals(
 ) {
     fun isValid(): Boolean =
         caloriesKcal > 0 &&
-            proteinGrams > 0.0 &&
-            fatGrams > 0.0 &&
-            carbohydratesGrams > 0.0
+            proteinGrams.isFinite() && proteinGrams > 0.0 &&
+            fatGrams.isFinite() && fatGrams > 0.0 &&
+            carbohydratesGrams.isFinite() && carbohydratesGrams > 0.0
 }
 
 /** Nutritional values are stored per 100 g (or 100 ml for liquids). */
@@ -27,10 +27,10 @@ data class FoodProduct(
 ) {
     init {
         require(name.isNotBlank())
-        require(caloriesPer100 >= 0.0)
-        require(proteinPer100 >= 0.0)
-        require(fatPer100 >= 0.0)
-        require(carbohydratesPer100 >= 0.0)
+        require(caloriesPer100.isFinite() && caloriesPer100 in 0.0..1000.0)
+        require(proteinPer100.isFinite() && proteinPer100 in 0.0..100.0)
+        require(fatPer100.isFinite() && fatPer100 in 0.0..100.0)
+        require(carbohydratesPer100.isFinite() && carbohydratesPer100 in 0.0..100.0)
     }
 }
 
@@ -42,7 +42,7 @@ data class FoodEntry(
     val meal: MealType
 ) {
     init {
-        require(amountGrams > 0.0)
+        require(amountGrams.isFinite() && amountGrams > 0.0)
     }
 
     private fun scale(valuePer100: Double): Double = valuePer100 * amountGrams / 100.0
