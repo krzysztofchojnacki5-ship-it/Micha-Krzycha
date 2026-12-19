@@ -1421,7 +1421,7 @@ private fun FoodCatalog(
         val cached = FoodSearchCache.get(query)
         onlineSearchTerm = query
         if (cached != null) {
-            onlineProducts = cached
+            onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = 12)
             if (cached.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
                     runCatching { database.importProducts(cached, updateExisting = false) }.getOrNull()
