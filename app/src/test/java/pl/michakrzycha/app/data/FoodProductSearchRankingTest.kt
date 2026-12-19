@@ -104,6 +104,12 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun rankingSupportsLargeOfflineCataloguesBeyondOneHundredResults() {
+        val products = (1..150).map { product("bulk-$it", "Banan produkt $it") }
+        assertEquals(150, FoodProductSearchRanking.rank(products, "banan", 500).size)
+    }
+
+    @Test
     fun unrelatedCandidatesAreNotPresentedAsMatches() {
         val candidates = listOf(product("1", "Mleko"), product("2", "Chleb"))
         assertEquals(emptyList<FoodProduct>(), FoodProductSearchRanking.rank(candidates, "awokado"))
