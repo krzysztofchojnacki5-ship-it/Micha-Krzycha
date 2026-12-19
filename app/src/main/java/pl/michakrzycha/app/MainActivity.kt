@@ -831,6 +831,9 @@ private fun FoodCatalog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
+                if (amountMode == "piece" && product.nutritionBasis == NutritionBasis.MILLILITERS && product.densityGramsPerMl == null) {
+                    Text("Brak gęstości produktu. Nie przeliczę sztuk na ml w ciemno — uzupełnij gęstość w edycji produktu.", color = Mint, fontSize = 10.sp)
+                }
                 if (amountMode == "piece") {
                     OutlinedTextField(
                         unitWeight, { unitWeight = it },
@@ -943,7 +946,11 @@ private fun FoodCatalog(
                         if (database.updateProduct(updated)) {
                             onProductsChanged()
                             editingProduct = null
-                            if (selectedProduct?.id == updated.id) selectedProduct = updated
+                            if (selectedProduct?.id == updated.id) {
+                                selectedProduct = updated
+                                amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                amount = "100"
+                            }
                             message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
                         } else message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
                     }
