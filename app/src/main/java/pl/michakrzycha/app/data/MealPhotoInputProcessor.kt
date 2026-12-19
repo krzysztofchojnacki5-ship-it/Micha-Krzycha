@@ -49,7 +49,7 @@ object MealPhotoInputProcessor {
 
     fun prepare(resolver: ContentResolver, uri: Uri): MealPhotoPreparationResult {
         val mime = resolver.getType(uri)?.lowercase()?.substringBefore(';')
-        if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
+        if (mime == null || mime !in setOf("image/jpeg", "image/png", "image/webp")) {
             return MealPhotoPreparationResult.Rejected("Wybierz zdjęcie JPG, PNG lub WebP.")
         }
 
@@ -133,7 +133,7 @@ object MealPhotoInputProcessor {
                     jpegBytes = output.toByteArray(),
                     width = resized!!.width,
                     height = resized!!.height,
-                    originalMimeType = mime!!,
+                    originalMimeType = mime,
                     originalByteCount = raw.size
                 )
             )
