@@ -6,7 +6,8 @@ import java.util.Locale
 /** Deterministic relevance ranking for catalogue search; it never changes nutrition values. */
 object FoodProductSearchRanking {
     fun normalize(value: String): String = Normalizer.normalize(
-        value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD
+        value.trim().lowercase(Locale.ROOT).replace('ł', 'l'),
+        Normalizer.Form.NFD
     ).replace(Regex("\\p{Mn}+"), "")
         .replace(Regex("[^a-z0-9]+"), " ")
         .trim().replace(Regex("\\s+"), " ")
@@ -14,9 +15,17 @@ object FoodProductSearchRanking {
     fun rank(products: List<FoodProduct>, rawQuery: String, maxResults: Int = 50): List<FoodProduct> {
         val limit = maxResults.coerceIn(1, 100)
         val query = normalize(rawQuery)
-        val deduplicated = products.distinctBy { product ->
-            product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { "ean:$it" }
-                ?: "name:" + normalize(product.name)
+        val seenKeys = mutableSetOf<String>()
+        val deduplicated = products.filter { product ->
+            val keys = buildList {
+                add("id:" + product.id)
+                product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { add("ean:$it") }
+                add("name:" + normalize(product.name))
+            }
+            if (keys.any(seenKeys::contains)) false else {
+                seenKeys.addAll(keys)
+                true
+            }
         }
         if (query.isBlank()) return deduplicated.take(limit)
         val terms = query.split(' ').filter(String::isNotBlank)
