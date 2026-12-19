@@ -855,7 +855,26 @@ private fun FoodCatalog(
                     }
                 }
             }
-            products.filter { it.name.contains(search, ignoreCase = true) }.forEach { product ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { favoritesOnly = !favoritesOnly }) {
+                    Text(if (favoritesOnly) "★ Tylko ulubione" else "Pokaż ulubione")
+                }
+                OutlinedButton(onClick = {
+                    sortMode = when (sortMode) {
+                        "NAME" -> "CALORIES_ASC"
+                        "CALORIES_ASC" -> "PROTEIN_DESC"
+                        else -> "NAME"
+                    }
+                }) {
+                    Text(when (sortMode) {
+                        "CALORIES_ASC" -> "Sort: kcal ↑"
+                        "PROTEIN_DESC" -> "Sort: białko ↓"
+                        else -> "Sort: nazwa"
+                    })
+                }
+            }
+            Text(visibleProducts.size.toString() + " produktów", color = Pale, fontSize = 10.sp)
+            visibleProducts.forEach { product ->
                 val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
