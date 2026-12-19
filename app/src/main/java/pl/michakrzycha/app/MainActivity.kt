@@ -1533,6 +1533,11 @@ private fun FoodCatalog(
                         }
                         if (mealPhotoLabels.isNotEmpty()) {
                             Text("PODPOWIEDZI MODELU", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text(
+                                "Wybierz podpowiedź, wyszukaj produkt i potwierdź go samodzielnie. Nic nie trafia do dziennika automatycznie.",
+                                color = Pale,
+                                fontSize = 10.sp
+                            )
                             mealPhotoLabels.forEach { label ->
                                 if (label.isUsefulSearchHint) {
                                     OutlinedButton(
