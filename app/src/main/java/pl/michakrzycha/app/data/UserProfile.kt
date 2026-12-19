@@ -1,0 +1,57 @@
+package pl.michakrzycha.app.data
+
+enum class BiologicalSex { MALE, FEMALE }
+enum class ActivityLevel(val label: String, val factor: Double) {
+    SEDENTARY("Mała · siedząca", 1.2),
+    LIGHT("Lekka · 1–3 treningi", 1.375),
+    MODERATE("Umiarkowana · 3–5 treningów", 1.55),
+    HIGH("Wysoka · 6–7 treningów", 1.725),
+    VERY_HIGH("Bardzo wysoka · ciężka praca", 1.9)
+}
+enum class NutritionGoal(val label: String, val calorieFactor: Double) {
+    LOSE("Redukcja", 0.85),
+    MAINTAIN("Utrzymanie", 1.0),
+    GAIN("Budowanie masy", 1.10)
+}
+
+data class UserProfile(
+    val weightKg: Double = 70.0,
+    val ageYears: Int = 30,
+    val heightCm: Double = 170.0,
+    val sex: BiologicalSex = BiologicalSex.MALE,
+    val activity: ActivityLevel = ActivityLevel.MODERATE,
+    val goal: NutritionGoal = NutritionGoal.MAINTAIN
+) {
+    fun isValid(): Boolean =
+        weightKg.isFinite() && weightKg in 25.0..350.0 &&
+            ageYears in 15..100 &&
+            heightCm.isFinite() && heightCm in 100.0..230.0
+
+    val bmi: Double get() {
+        val heightM = heightCm / 100.0
+        return weightKg / (heightM * heightM)
+    }
+
+    val bmiCategory: String get() = when {
+        bmi < 18.5 -> "Niedowaga"
+        bmi < 25.0 -> "Masa ciała w normie"
+        bmi < 30.0 -> "Nadwaga"
+        bmi < 35.0 -> "Otyłość I stopnia"
+        bmi < 40.0 -> "Otyłość II stopnia"
+        else -> "Otyłość III stopnia"
+    }
+
+    val bmr: Double get() = 10.0 * weightKg + 6.25 * heightCm - 5.0 * ageYears +
+        if (sex == BiologicalSex.MALE) 5.0 else -161.0
+
+    val maintenanceCalories: Double get() = bmr * activity.factor
+    val recommendedCalories: Int get() = (maintenanceCalories * goal.calorieFactor).toInt()
+
+    fun recommendedDailyGoals(): DailyGoals {
+        val calories = recommendedCalories.coerceAtLeast(1200)
+        val protein = weightKg * 1.8
+        val fat = weightKg * 0.8
+        val carbs = ((calories - protein * 4.0 - fat * 9.0) / 4.0).coerceAtLeast(0.0)
+        return DailyGoals(calories, protein, fat, carbs.coerceAtLeast(1.0))
+    }
+}
