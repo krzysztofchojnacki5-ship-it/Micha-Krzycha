@@ -305,6 +305,15 @@ class FoodDatabaseHelper(context: Context) :
         return if (ranked.isNotEmpty()) ranked else getAllProducts().take(safeLimit)
     }
 
+    /** Returns the most recently logged amount for a product, in its stored g/ml basis. */
+    fun getLastUsedAmount(productId: String): Double? =
+        readableDatabase.rawQuery(
+            "SELECT amount FROM $TABLE_ENTRIES WHERE product_id = ? ORDER BY entry_date DESC, rowid DESC LIMIT 1",
+            arrayOf(productId)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getDouble(0).takeIf { it.isFinite() && it > 0.0 } else null
+        }
+
     /** Searches normalized name tokens in any order, supports exact barcodes and optional unit filtering. */
     fun searchProducts(
         query: String,
