@@ -1042,6 +1042,7 @@ private fun FoodCatalog(
     var lastAddAttemptAt by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
+    var onlineSearchTerm by remember { mutableStateOf<String?>(null) }
     var onlineLoading by remember { mutableStateOf(false) }
     var barcodeQuery by remember { mutableStateOf("") }
     var barcodeLoading by remember { mutableStateOf(false) }
@@ -1182,6 +1183,7 @@ private fun FoodCatalog(
                                     barcodeLoading = true
                                     try {
                                         val product = OpenFoodFactsClient.lookupBarcode(scanned)
+                                        onlineSearchTerm = "kod: " + scanned
                                         onlineProducts = listOfNotNull(product)
                                         message = if (product == null) "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts." else "Znaleziono: " + product.name
                                     } catch (error: Exception) {
@@ -1210,6 +1212,7 @@ private fun FoodCatalog(
                             barcodeLoading = true
                             try {
                                 val product = OpenFoodFactsClient.lookupBarcode(barcodeQuery)
+                                onlineSearchTerm = "kod: " + barcodeQuery
                                 onlineProducts = listOfNotNull(product)
                                 message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else "Znaleziono: " + product.name
                             } catch (error: Exception) {
@@ -1229,7 +1232,7 @@ private fun FoodCatalog(
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
                     if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; onlineProducts = emptyList(); message = null }) { Text("Wyczyść") }
+                        TextButton(onClick = { search = ""; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -1241,6 +1244,7 @@ private fun FoodCatalog(
                     scope.launch {
                         onlineLoading = true
                         onlineProducts = emptyList()
+                        onlineSearchTerm = search.trim()
                         message = null
                         try {
                             onlineProducts = OpenFoodFactsClient.search(search.trim())
@@ -1265,7 +1269,7 @@ private fun FoodCatalog(
                 Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
             }
             if (visibleOnlineProducts.isNotEmpty()) {
-                Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}" + (onlineSearchTerm?.let { " · zapytanie: $it" } ?: ""), color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 visibleOnlineProducts.forEach { remote ->
                     Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
