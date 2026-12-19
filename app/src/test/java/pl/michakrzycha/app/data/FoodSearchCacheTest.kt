@@ -30,6 +30,14 @@ class FoodSearchCacheTest {
     }
 
     @Test
+    fun polishDiacriticsShareTheSameCacheEntry() {
+        FoodSearchCache.clear()
+        FoodSearchCache.put("Łosoś wędzony", listOf(product()), nowMillis = 1_000L)
+        assertEquals(listOf(product()), FoodSearchCache.get("losos wedzony", nowMillis = 2_000L))
+        assertEquals(1, FoodSearchCache.size())
+    }
+
+    @Test
     fun positiveResultsExpireAfterTenMinutesButRemainAvailableAsStale() {
         FoodSearchCache.clear()
         FoodSearchCache.put("jajko", listOf(product()), nowMillis = 10_000L)
