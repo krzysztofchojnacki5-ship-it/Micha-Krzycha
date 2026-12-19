@@ -1403,6 +1403,9 @@ private fun FoodCatalog(
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
         val query = search.trim()
+        onlineProducts = emptyList()
+        onlineSearchTerm = null
+        message = null
         if (query.length < 2) {
             onlineProducts = emptyList()
             onlineSearchTerm = null
