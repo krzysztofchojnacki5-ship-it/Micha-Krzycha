@@ -1,0 +1,41 @@
+package pl.michakrzycha.app.data
+
+import java.text.Normalizer
+import java.util.Locale
+
+/** Deterministic relevance ranking for catalogue search; it never changes nutrition values. */
+object FoodProductSearchRanking {
+    fun normalize(value: String): String = Normalizer.normalize(
+        value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD
+    ).replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("[^a-z0-9]+"), " ")
+        .trim().replace(Regex("\\s+"), " ")
+
+    fun rank(products: List<FoodProduct>, rawQuery: String): List<FoodProduct> {
+        val query = normalize(rawQuery)
+        if (query.isBlank()) return products.distinctBy { it.id }
+        val terms = query.split(' ').filter(String::isNotBlank)
+        return products.distinctBy { it.id }
+            .mapIndexed { index, product -> Triple(product, score(product, query, terms), index) }
+            .sortedWith(compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
+                .thenBy { it.third })
+            .map { it.first }
+    }
+
+    private fun score(product: FoodProduct, query: String, terms: List<String>): Int {
+        val name = normalize(product.name)
+        if (name.isBlank()) return Int.MIN_VALUE
+        val words = name.split(' ')
+        var score = when {
+            name == query -> 1000
+            name.startsWith(query) -> 800
+            name.contains(query) -> 650
+            else -> 0
+        }
+        val matched = terms.count { term -> words.any { it == term } }
+        score += matched * 100
+        if (terms.isNotEmpty() && matched == terms.size) score += 150
+        if (terms.any { term -> words.any { it.startsWith(term) } }) score += 40
+        return score
+    }
+}
