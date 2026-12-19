@@ -1823,21 +1823,28 @@ private fun FoodCatalog(
                                     barcodeLoading = true
                                     try {
                                         val cacheKey = "ean:" + scanned.trim()
-                                        val cached = FoodSearchCache.get(cacheKey)
-                                        val product = cached?.firstOrNull() ?: OpenFoodFactsClient.lookupBarcode(scanned)
-                                        if (cached.isNullOrEmpty()) FoodSearchCache.put(cacheKey, listOfNotNull(product))
+                                        val localProduct = withContext(Dispatchers.IO) {
+                                            database.searchProducts(scanned).firstOrNull { it.barcode == scanned.trim() }
+                                        }
+                                        val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
+                                        val product = localProduct ?: cached?.firstOrNull()
+                                            ?: OpenFoodFactsClient.lookupBarcode(scanned)
+                                        if (localProduct == null && cached.isNullOrEmpty()) {
+                                            FoodSearchCache.put(cacheKey, listOfNotNull(product))
+                                        }
                                         onlineSearchTerm = "kod: " + scanned
                                         onlineProducts = listOfNotNull(product)
-                                        if (product != null) {
+                                        if (product != null && localProduct == null) {
                                             val imported = withContext(Dispatchers.IO) {
                                                 runCatching { database.importProducts(listOf(product), updateExisting = false) }.getOrNull()
                                             }
                                             if ((imported?.inserted ?: 0) > 0) onProductsChanged()
                                         }
                                         message = when {
-                                            !cached.isNullOrEmpty() -> "Znaleziono lokalnie: " + product!!.name
+                                            localProduct != null -> "Znaleziono w bazie telefonu: " + product!!.name
+                                            !cached.isNullOrEmpty() -> "Znaleziono w pamięci podręcznej: " + product!!.name
                                             product == null -> "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts."
-                                            else -> "Znaleziono: " + product.name
+                                            else -> "Znaleziono online: " + product.name
                                         }
                                     } catch (error: Exception) {
                                         val cacheKey = "ean:" + scanned.trim()
@@ -1873,9 +1880,16 @@ private fun FoodCatalog(
                             barcodeLoading = true
                             val cacheKey = "ean:" + barcodeQuery.trim()
                             try {
-                                val cached = FoodSearchCache.get(cacheKey)
-                                val results = cached ?: listOfNotNull(OpenFoodFactsClient.lookupBarcode(barcodeQuery)).also {
-                                    FoodSearchCache.put(cacheKey, it)
+                                val localProduct = withContext(Dispatchers.IO) {
+                                    database.searchProducts(barcodeQuery).firstOrNull { it.barcode == barcodeQuery.trim() }
+                                }
+                                val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
+                                val results = when {
+                                    localProduct != null -> listOf(localProduct)
+                                    cached != null -> cached
+                                    else -> listOfNotNull(OpenFoodFactsClient.lookupBarcode(barcodeQuery)).also {
+                                        FoodSearchCache.put(cacheKey, it)
+                                    }
                                 }
                                 onlineSearchTerm = "kod: " + barcodeQuery
                                 onlineProducts = results
@@ -1886,7 +1900,7 @@ private fun FoodCatalog(
                                     if ((imported?.inserted ?: 0) > 0) onProductsChanged()
                                 }
                                 val product = results.firstOrNull()
-                                message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else "Znaleziono: " + product.name
+                                message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else if (localProduct != null) "Znaleziono w bazie telefonu: " + product.name else if (cached != null) "Znaleziono w pamięci podręcznej: " + product.name else "Znaleziono online: " + product.name
                             } catch (error: Exception) {
                                 val staleResults = FoodSearchCache.getStale(cacheKey)
                                 if (!staleResults.isNullOrEmpty()) {
