@@ -746,7 +746,12 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
-    fun applyMealTemplate(template: SavedMealTemplate, date: String, servings: Double = 1.0): Int {
+    fun applyMealTemplate(
+        template: SavedMealTemplate,
+        date: String,
+        servings: Double = 1.0,
+        targetMeal: MealType = template.meal
+    ): Int {
         if (template.items.isEmpty() || !servings.isFinite() || servings !in 0.1..100.0) return 0
         if (template.items.any { item ->
                 val scaledAmount = item.amountGrams * servings
@@ -758,7 +763,7 @@ class FoodDatabaseHelper(context: Context) :
         try {
             template.items.forEach { item ->
                 val values = ContentValues().apply {
-                    put("id", UUID.randomUUID().toString()); put("entry_date", date); put("meal", template.meal.name)
+                    put("id", UUID.randomUUID().toString()); put("entry_date", date); put("meal", targetMeal.name)
                     put("product_id", item.product.id); put("product_name", item.product.name)
                     put("calories_per_100", item.product.caloriesPer100); put("protein_per_100", item.product.proteinPer100)
                     put("fat_per_100", item.product.fatPer100); put("carbohydrates_per_100", item.product.carbohydratesPer100)
