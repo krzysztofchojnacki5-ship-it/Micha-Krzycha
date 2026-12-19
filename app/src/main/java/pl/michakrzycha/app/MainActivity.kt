@@ -1579,7 +1579,7 @@ private fun FoodCatalog(
                 }
             }
             if (onlineProducts.isNotEmpty()) {
-                Text("Dane pochodzą z Open Food Facts. Sprawdź etykietę produktu, bo wpisy społeczności mogą zawierać błędy.", color = Pale, fontSize = 10.sp)
+                Text("Źródło: Open Food Facts · dane na licencji ODbL 1.0. To baza społecznościowa — sprawdź etykietę producenta, ponieważ wpisy mogą być niepełne lub błędne.", color = Pale, fontSize = 10.sp)
             }
             Text("Dodawanie krok po kroku: wybierz produkt (lub zapisz własny), ustaw ilość i naciśnij „Dodaj porcję do dziennika”. Samo wyszukiwanie online nie dodaje jeszcze wpisu do dziennika.", color = Pale, fontSize = 11.sp)
             OutlinedButton(
