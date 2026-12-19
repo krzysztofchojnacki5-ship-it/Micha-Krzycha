@@ -44,6 +44,35 @@ object OpenFoodFactsClient {
         }
     }
 
+    /** Fetches one bounded page from a public food category; never downloads the whole database. */
+    suspend fun searchCategory(categoryTag: String, limit: Int = 100): List<FoodProduct> = withContext(Dispatchers.IO) {
+        require(categoryTag.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
+        val safeLimit = limit.coerceIn(1, 100)
+        val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
+        val tag = URLEncoder.encode(categoryTag, "UTF-8")
+        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=1&page_size=$safeLimit&fields=$fields")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 15000
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw IllegalStateException(
+                    if (status == 429) "Limit zapytań Open Food Facts. Spróbuj później."
+                    else "Baza produktów zwróciła błąd HTTP $status."
+                )
+            }
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            parseProducts(JSONObject(body))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun parseProducts(root: JSONObject): List<FoodProduct> {
         val products = root.optJSONArray("products") ?: return emptyList()
         return buildList {
