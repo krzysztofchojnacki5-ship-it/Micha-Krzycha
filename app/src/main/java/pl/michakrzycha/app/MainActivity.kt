@@ -562,8 +562,13 @@ private fun FoodCatalog(
                     Text("Zapisane porcje", color = Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         savedPortions.forEach { portion ->
-                            OutlinedButton(onClick = { amount = portion.amountGrams.toString() }) {
-                                Text("${portion.name} · ${portion.amountGrams.toInt()} g", fontSize = 10.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { amount = portion.amountGrams.toString() }) {
+                                    Text("${portion.name} · ${portion.amountGrams.toInt()} g", fontSize = 10.sp)
+                                }
+                                TextButton(onClick = {
+                                    if (database.deletePortion(portion.id)) savedPortions = database.getPortions(product.id)
+                                }) { Text("×") }
                             }
                         }
                     }
