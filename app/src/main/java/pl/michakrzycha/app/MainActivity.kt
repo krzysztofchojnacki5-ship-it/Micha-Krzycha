@@ -542,6 +542,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
                 mealTemplates.forEach { template ->
                     var servings by remember(template.id) { mutableStateOf(1.0) }
+                    var showIngredients by remember(template.id) { mutableStateOf(false) }
                     val totals = template.nutritionForServings(servings) ?: template.nutritionTotals
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -572,6 +573,25 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         OutlinedButton(onClick = {
                             if (database.deleteMealTemplate(template.id)) mealTemplates = database.getMealTemplates()
                         }) { Text("Usuń") }
+                    }
+                    TextButton(onClick = { showIngredients = !showIngredients }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (showIngredients) "Ukryj skład szablonu" else "Pokaż skład szablonu")
+                    }
+                    if (showIngredients) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                template.items.forEach { item ->
+                                    val amount = item.amountGrams * servings
+                                    val factor = amount / 100.0
+                                    val unit = if (item.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                    Text(item.product.name, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 11.sp)
+                                    Text(
+                                        "${formatAmount(amount)} $unit · ${(item.product.caloriesPer100 * factor).toInt()} kcal · B ${formatAmount(item.product.proteinPer100 * factor)} g · T ${formatAmount(item.product.fatPer100 * factor)} g · W ${formatAmount(item.product.carbohydratesPer100 * factor)} g",
+                                        color = Pale, fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 templatePendingRename?.let { template ->
