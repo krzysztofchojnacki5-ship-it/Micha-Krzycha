@@ -1827,9 +1827,12 @@ private fun FoodCatalog(
                                             database.searchProducts(scanned).firstOrNull { it.barcode == scanned.trim() }
                                         }
                                         val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
-                                        val product = localProduct ?: cached?.firstOrNull()
-                                            ?: OpenFoodFactsClient.lookupBarcode(scanned)
-                                        if (localProduct == null && cached.isNullOrEmpty()) {
+                                        val product = when {
+                                            localProduct != null -> localProduct
+                                            cached != null -> cached.firstOrNull()
+                                            else -> OpenFoodFactsClient.lookupBarcode(scanned)
+                                        }
+                                        if (localProduct == null && cached == null) {
                                             FoodSearchCache.put(cacheKey, listOfNotNull(product))
                                         }
                                         onlineSearchTerm = "kod: " + scanned
