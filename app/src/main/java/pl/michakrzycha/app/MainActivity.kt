@@ -1150,8 +1150,12 @@ private fun FoodCatalog(
     }
     LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory) {
         visibleProducts = withContext(Dispatchers.IO) {
-            database.searchProducts(search, favoritesOnly, sortMode, basisFilter)
+            val databaseSort = if (sortMode == "BENEFIT_DESC") "NAME" else sortMode
+            val filtered = database.searchProducts(search, favoritesOnly, databaseSort, basisFilter)
                 .filter { FoodBenefitCategories.matches(it, benefitCategory) }
+            if (sortMode == "BENEFIT_DESC" && benefitCategory != FoodBenefitCategory.ALL) {
+                filtered.sortedByDescending { FoodBenefitCategories.scoreFor(it, benefitCategory) }
+            } else filtered
         }
     }
 
@@ -1379,6 +1383,7 @@ private fun FoodCatalog(
                         sortMode = when (sortMode) {
                             "NAME" -> "CALORIES_ASC"
                             "CALORIES_ASC" -> "PROTEIN_DESC"
+                            "PROTEIN_DESC" -> if (benefitCategory == FoodBenefitCategory.ALL) "NAME" else "BENEFIT_DESC"
                             else -> "NAME"
                         }
                     },
@@ -1387,6 +1392,7 @@ private fun FoodCatalog(
                     Text(when (sortMode) {
                         "CALORIES_ASC" -> "Sort: kcal ↑"
                         "PROTEIN_DESC" -> "Sort: białko ↓"
+                        "BENEFIT_DESC" -> "Sort: składnik ↓"
                         else -> "Sort: A–Z"
                     })
                 }
