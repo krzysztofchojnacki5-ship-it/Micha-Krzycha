@@ -34,6 +34,14 @@ class FoodCatalogSeederTest {
         assertTrue(names.any { it.contains("suszon") })
         assertTrue(names.any { it.contains("truskawk") })
         assertTrue(names.any { it.contains("jabł") })
+        assertTrue(names.any { it.contains("tostowy") })
+        assertTrue(names.any { it.contains("chałk") })
+        assertTrue(names.any { it.contains("obwarzan") })
+        assertTrue(names.any { it.contains("porzeczk") })
+        assertTrue(names.any { it.contains("jeżyn") })
+        assertTrue(names.any { it.contains("żurawin") })
+        assertTrue(names.any { it.contains("papaj") })
+        assertTrue(names.any { it.contains("pomelo") })
     }
 
     @Test
