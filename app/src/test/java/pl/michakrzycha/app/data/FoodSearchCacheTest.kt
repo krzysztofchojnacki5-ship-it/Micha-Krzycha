@@ -16,8 +16,21 @@ class FoodSearchCacheTest {
         fatPer100 = 2.0,
         carbohydratesPer100 = 12.0,
         brand = "Pilos",
-        stores = "Lidl"
+        stores = "Lidl",
+        barcode = "5901234123457",
+        nutrientProfile = FoodNutrientProfile(fiberGrams = 2.5, sugarsGrams = 4.0, calciumMg = 120.0)
     )
+
+    @Test
+    fun persistedProductCodecRetainsBrandStoreBarcodeAndMicronutrients() {
+        val original = product()
+        val restored = FoodSearchCache.decodeProduct(FoodSearchCache.encodeProduct(original))
+
+        assertEquals(original, restored)
+        assertEquals("Pilos", restored?.brand)
+        assertEquals("Lidl", restored?.stores)
+        assertEquals(2.5, restored?.nutrientProfile?.fiberGrams ?: -1.0, 0.0)
+    }
 
     @Test
     fun normalizedQueriesShareOneFreshEntry() {
