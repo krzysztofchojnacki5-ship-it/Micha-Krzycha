@@ -683,6 +683,7 @@ private fun BodyWeightCard(
     val recent = sortedEntries.take(7)
     val latest = sortedEntries.firstOrNull()
     val previous = sortedEntries.getOrNull(1)
+    val adjustmentBase = weightInput.replace(',', '.').toDoubleOrNull() ?: latest?.weightKg
     val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
     val daysSinceLatest = latest?.let { java.time.temporal.ChronoUnit.DAYS.between(it.date, today).toInt() }
     val average = BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)
@@ -752,7 +753,24 @@ private fun BodyWeightCard(
                         dateInput = today.toString()
                         message = "Zapisano pomiar."
                     } else message = "Nie udało się zapisać pomiaru."
-                }) { Text("Zapisz") }
+                }, enabled = weightInput.isNotBlank()) { Text("Zapisz") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (latest != null) {
+                    OutlinedButton(onClick = { weightInput = String.format(java.util.Locale.US, "%.2f", latest.weightKg) }, modifier = Modifier.weight(1.3f)) {
+                        Text("Ostatnia waga", fontSize = 10.sp)
+                    }
+                }
+                OutlinedButton(
+                    onClick = { adjustmentBase?.let { weightInput = String.format(java.util.Locale.US, "%.2f", (it - 0.1).coerceAtLeast(25.0)) } },
+                    enabled = adjustmentBase != null && adjustmentBase > 25.0,
+                    modifier = Modifier.weight(1f)
+                ) { Text("−0,1 kg", fontSize = 10.sp) }
+                OutlinedButton(
+                    onClick = { adjustmentBase?.let { weightInput = String.format(java.util.Locale.US, "%.2f", (it + 0.1).coerceAtMost(350.0)) } },
+                    enabled = adjustmentBase != null && adjustmentBase < 350.0,
+                    modifier = Modifier.weight(1f)
+                ) { Text("+0,1 kg", fontSize = 10.sp) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(7, 30, 90, 365).forEach { days ->
