@@ -83,6 +83,17 @@ class FoodCsvImporterTest {
     }
 
     @Test
+    fun acceptsEan13HeaderAliasFromExternalCatalogueCsv() {
+        val csv = """ean_13,product_name,energy-kcal_100g,proteins_100g,fat_100g,carbohydrates_100g
+5901234123457,"Jogurt naturalny",62,4.3,2.0,5.1"""
+        val result = FoodCsvImporter.parse(csv)
+
+        assertEquals(1, result.products.size)
+        assertEquals("5901234123457", result.products.single().barcode)
+        assertEquals("Jogurt naturalny", result.products.single().name)
+    }
+
+    @Test
     fun rejectsPieceBasedMilliliterProductWithoutDensity() {
         val csv = """name;calories;protein;fat;carbohydrates;unit_weight_grams;nutrition_basis
 Syrop;250;0;0;60;20;MILLILITERS"""
