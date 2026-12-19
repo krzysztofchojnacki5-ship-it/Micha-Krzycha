@@ -559,12 +559,17 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             }
                         }
                         OutlinedButton(onClick = {
-                            val inserted = database.applyMealTemplate(template, selectedDate.toString(), servings)
+                            val inserted = database.applyMealTemplate(
+                                template,
+                                selectedDate.toString(),
+                                servings,
+                                selectedMeal
+                            )
                             if (inserted > 0) {
                                 entries.clear(); entries.addAll(database.getEntriesForDate(selectedDate.toString()))
                                 historyRefresh++
                             }
-                        }) { Text("Dodaj") }
+                        }) { Text("Dodaj do: ${selectedMeal.label}") }
                         TextButton(onClick = {
                             templateRenameInput = template.name
                             templateRenameMessage = null
