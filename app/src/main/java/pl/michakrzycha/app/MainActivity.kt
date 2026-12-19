@@ -339,6 +339,7 @@ private fun FoodCatalog(
     var savedPortions by remember { mutableStateOf<List<SavedFoodPortion>>(emptyList()) }
     var portionName by remember { mutableStateOf("") }
     var isAddingEntry by remember { mutableStateOf(false) }
+    var lastAddAttemptAt by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineLoading by remember { mutableStateOf(false) }
@@ -453,7 +454,10 @@ private fun FoodCatalog(
                 }
                 Button(
                     onClick = {
-                        if (!isAddingEntry && grams != null && grams > 0) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (isAddingEntry) return@Button
+                        if (grams != null && grams > 0 && now - lastAddAttemptAt >= 900L) {
+                            lastAddAttemptAt = now
                             isAddingEntry = true
                             val saved = onAddEntry(product, grams)
                             message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
@@ -461,6 +465,8 @@ private fun FoodCatalog(
                             isAddingEntry = false
                         } else if (grams == null || grams <= 0) {
                             message = "Podaj ilość większą od zera."
+                        } else {
+                            message = "Odczekaj chwilę przed kolejnym dodaniem tej porcji."
                         }
                     },
                     enabled = !isAddingEntry && grams != null && grams > 0,
