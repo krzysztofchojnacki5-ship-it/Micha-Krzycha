@@ -35,7 +35,7 @@ class FoodImportPolicyTest {
 
     @Test
     fun rejectsControlCharactersInImportedNames() {
-        assertFalse(FoodImportPolicy.isImportable(product(name = "Jogurt\\u0000 naturalny")))
+        assertFalse(FoodImportPolicy.isImportable(product(name = "Jogurt\u0000 naturalny")))
     }
 
     @Test
