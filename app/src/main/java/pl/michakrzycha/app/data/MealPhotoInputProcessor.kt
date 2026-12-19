@@ -3,6 +3,8 @@ package pl.michakrzycha.app.data
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 
@@ -62,6 +64,13 @@ object MealPhotoInputProcessor {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             return MealPhotoPreparationResult.Rejected("Plik nie zawiera poprawnego obrazu.")
         }
+        val orientation = try {
+            resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+            ) } ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
         var sample = 1
         while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_EDGE_PIXELS * 2) {
             sample *= 2
@@ -76,31 +85,51 @@ object MealPhotoInputProcessor {
             return MealPhotoPreparationResult.Rejected("Nie udało się przetworzyć obrazu.")
         }
 
+        var oriented: Bitmap? = null
+        var resized: Bitmap? = null
         return try {
-            val scale = minOf(1.0, MAX_EDGE_PIXELS.toDouble() / maxOf(bitmap.width, bitmap.height))
-            val resized = if (scale < 1.0) Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * scale).toInt().coerceAtLeast(1),
-                (bitmap.height * scale).toInt().coerceAtLeast(1),
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.preScale(-1f, 1f); matrix.postRotate(90f) }
+                ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.preScale(-1f, 1f); matrix.postRotate(270f) }
+            }
+            oriented = if (matrix.isIdentity) bitmap else Bitmap.createBitmap(
+                bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
+            )
+            val source = oriented ?: bitmap
+            val scale = minOf(1.0, MAX_EDGE_PIXELS.toDouble() / maxOf(source.width, source.height))
+            resized = if (scale < 1.0) Bitmap.createScaledBitmap(
+                source,
+                (source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1),
                 true
-            ) else bitmap
+            ) else source
             val output = ByteArrayOutputStream()
-            if (!resized.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
+            if (!resized!!.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
                 return MealPhotoPreparationResult.Rejected("Nie udało się przygotować zdjęcia.")
             }
             MealPhotoPreparationResult.Ready(
                 PreparedMealPhoto(
                     jpegBytes = output.toByteArray(),
-                    width = resized.width,
-                    height = resized.height,
+                    width = resized!!.width,
+                    height = resized!!.height,
                     originalMimeType = mime!!,
                     originalByteCount = raw.size
                 )
             )
+        } catch (_: OutOfMemoryError) {
+            MealPhotoPreparationResult.Rejected("Zdjęcie wymaga zbyt dużo pamięci.")
         } catch (_: Exception) {
             MealPhotoPreparationResult.Rejected("Nie udało się przygotować zdjęcia.")
         } finally {
-            if (bitmap !== null && !bitmap.isRecycled) bitmap.recycle()
+            if (resized != null && resized !== bitmap && !resized!!.isRecycled) resized!!.recycle()
+            if (oriented != null && oriented !== bitmap && oriented !== resized && !oriented!!.isRecycled) oriented!!.recycle()
+            if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 }
