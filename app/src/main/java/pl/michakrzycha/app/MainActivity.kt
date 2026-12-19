@@ -1054,8 +1054,21 @@ private fun NutritionHistoryCard(
                     color = Mint, fontSize = 12.sp
                 )
                 Text(
-                    "Dni z wpisami: ${summary.daysWithEntries}/$days · dni z osiągniętym celem kalorii: ${summary.daysAtOrAboveCalorieTarget}",
+                    "Dni z wpisami: ${summary.daysWithEntries}/$days · bez wpisów: ${summary.daysWithoutEntries}",
                     color = Pale, fontSize = 11.sp
+                )
+                Text(
+                    "Cel kalorii osiągnięty: ${summary.daysAtOrAboveCalorieTarget} dni" +
+                        (summary.calorieGoalHitPercentOfRecordedDays?.let { " · $it% zapisanych dni" } ?: ""),
+                    color = Pale, fontSize = 11.sp
+                )
+                Text(
+                    "W granicach ±10% celu: ${summary.daysNearCalorieTarget} dni",
+                    color = Pale, fontSize = 11.sp
+                )
+                Text(
+                    "Regularność wpisów: najdłuższa seria ${summary.longestLoggingStreak} dni · obecna seria ${summary.endingLoggingStreak} dni",
+                    color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
                 )
                 summary.bestCalorieDay?.let { best ->
                     Text("Najwyższe spożycie: ${best.date} · ${best.totals.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 11.sp)
