@@ -317,7 +317,8 @@ class FoodDatabaseHelper(context: Context) :
                         unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
                         barcode = cursor.getString(7),
                         nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }.getOrDefault(NutritionBasis.GRAMS),
-                        densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9)
+                        densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9),
+                        nutrientProfile = decodeNutrientProfile(cursor.getString(11))
                     )
                     val favorite = cursor.getInt(10) == 1
                     add(product to favorite)
