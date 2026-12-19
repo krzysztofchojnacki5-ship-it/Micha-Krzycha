@@ -1363,6 +1363,7 @@ private fun FoodCatalog(
         }
     }
     var importingCategory by remember { mutableStateOf<String?>(null) }
+    var categoryPage by rememberSaveable { mutableStateOf(1) }
     var updateExistingProducts by remember { mutableStateOf(false) }
     var bulkImportMessage by remember { mutableStateOf<String?>(null) }
     val csvImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1766,13 +1767,40 @@ private fun FoodCatalog(
                 enabled = !importingCsv,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (importingCsv) "Importuję plik…" else "Importuj wiele produktów z CSV") }
-            Text("Szybki import online · do 100 produktów z kategorii", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Import online · do 100 produktów na stronę", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Strony pobierają kolejne porcje katalogu. Produkty są zapisywane lokalnie i dostępne offline.", color = Pale, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                (1..5).forEach { page ->
+                    if (categoryPage == page) {
+                        Button(
+                            onClick = { categoryPage = page },
+                            enabled = importingCategory == null && !importingCsv,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("$page", fontSize = 11.sp) }
+                    } else {
+                        OutlinedButton(
+                            onClick = { categoryPage = page },
+                            enabled = importingCategory == null && !importingCsv,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("$page", fontSize = 11.sp) }
+                    }
+                }
+            }
             listOf(
                 "Nabiał" to "dairies",
                 "Owoce" to "fruits",
                 "Warzywa" to "vegetables",
+                "Pieczywo" to "breads",
                 "Płatki i musli" to "breakfast-cereals",
-                "Mięso" to "meats"
+                "Mięso" to "meats",
+                "Ryby" to "fish",
+                "Napoje" to "beverages",
+                "Makarony" to "pastas",
+                "Przekąski" to "snacks",
+                "Produkty roślinne" to "plant-based-foods",
+                "Mrożonki" to "frozen-foods",
+                "Jajka" to "eggs",
+                "Sosy" to "sauces"
             ).chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (label, tag) ->
@@ -1781,21 +1809,22 @@ private fun FoodCatalog(
                                 scope.launch {
                                     importingCategory = tag
                                     bulkImportMessage = null
-                                    val categoryCacheKey = "category:$tag:page:1:limit:100"
+                                    val requestedPage = categoryPage
+                                    val categoryCacheKey = "category:$tag:page:$requestedPage:limit:100"
                                     try {
                                         val remote = FoodSearchCache.get(categoryCacheKey)
-                                            ?: OpenFoodFactsClient.searchCategory(tag, 100).also {
+                                            ?: OpenFoodFactsClient.searchCategory(tag, 100, requestedPage).also {
                                                 FoodSearchCache.put(categoryCacheKey, it)
                                             }
                                         val result = withContext(Dispatchers.IO) { database.importProducts(remote, updateExistingProducts) }
                                         onProductsChanged()
-                                        bulkImportMessage = "$label: znaleziono ${remote.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}."
+                                        bulkImportMessage = "$label · strona $requestedPage: znaleziono ${remote.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}."
                                     } catch (error: Exception) {
                                         val stale = FoodSearchCache.getStale(categoryCacheKey)
                                         if (!stale.isNullOrEmpty()) {
                                             val result = withContext(Dispatchers.IO) { database.importProducts(stale, updateExistingProducts) }
                                             onProductsChanged()
-                                            bulkImportMessage = "$label: serwer niedostępny. Wczytano zapisane wyniki (${stale.size}); dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}. Dane mogą być nieaktualne."
+                                            bulkImportMessage = "$label · strona $requestedPage: serwer niedostępny. Wczytano zapisane wyniki (${stale.size}); dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}. Dane mogą być nieaktualne."
                                         } else {
                                             bulkImportMessage = error.message ?: "Nie udało się pobrać kategorii."
                                         }
