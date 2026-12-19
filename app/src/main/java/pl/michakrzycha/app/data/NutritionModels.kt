@@ -16,7 +16,9 @@ data class DailyGoals(
             carbohydratesGrams.isFinite() && carbohydratesGrams > 0.0
 }
 
-/** Nutritional values are stored per 100 g (or 100 ml for liquids). */
+enum class NutritionBasis { GRAMS, MILLILITERS }
+
+/** Nutritional values are explicitly defined per 100 g or per 100 ml. */
 data class FoodProduct(
     val id: String,
     val name: String,
@@ -25,7 +27,11 @@ data class FoodProduct(
     val fatPer100: Double,
     val carbohydratesPer100: Double,
     /** Optional edible mass of one unit, e.g. one egg or one banana. */
-    val unitWeightGrams: Double? = null
+    val unitWeightGrams: Double? = null,
+    val barcode: String? = null,
+    val nutritionBasis: NutritionBasis = NutritionBasis.GRAMS,
+    /** Required only when converting between mass and volume; grams per 1 ml. */
+    val densityGramsPerMl: Double? = null
 ) {
     init {
         require(name.isNotBlank())
@@ -34,10 +40,42 @@ data class FoodProduct(
         require(fatPer100.isFinite() && fatPer100 in 0.0..100.0)
         require(carbohydratesPer100.isFinite() && carbohydratesPer100 in 0.0..100.0)
         require(unitWeightGrams == null || (unitWeightGrams.isFinite() && unitWeightGrams in 0.1..5000.0))
+        require(barcode == null || barcode.length in 4..32)
+        require(densityGramsPerMl == null || (densityGramsPerMl.isFinite() && densityGramsPerMl in 0.01..20.0))
+        require(nutritionBasis != NutritionBasis.MILLILITERS || unitWeightGrams == null || densityGramsPerMl != null)
     }
 }
 
-/** A consumed amount of a product, measured in grams or millilitres. */
+/** Converts piece weights into the product's declared nutrition basis without assuming water density. */
+object FoodPortionCalculator {
+    fun gramsForPieces(pieces: Double, gramsPerPiece: Double): Double? {
+        if (!pieces.isFinite() || pieces <= 0.0 || !gramsPerPiece.isFinite() || gramsPerPiece <= 0.0) return null
+        val result = pieces * gramsPerPiece
+        return result.takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    fun nutritionAmountForPieces(
+        pieces: Double,
+        gramsPerPiece: Double,
+        basis: NutritionBasis,
+        densityGramsPerMl: Double?
+    ): Double? {
+        val grams = gramsForPieces(pieces, gramsPerPiece) ?: return null
+        if (basis == NutritionBasis.GRAMS) return grams
+        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
+        return (grams / density).takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    fun convertAmount(amount: Double, from: NutritionBasis, to: NutritionBasis, densityGramsPerMl: Double?): Double? {
+        if (!amount.isFinite() || amount <= 0.0) return null
+        if (from == to) return amount
+        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
+        val converted = if (from == NutritionBasis.GRAMS) amount / density else amount * density
+        return converted.takeIf { it.isFinite() && it > 0.0 }
+    }
+}
+
+/** A consumed amount measured in the product's declared nutrition basis (g or ml). */
 data class FoodEntry(
     val id: String,
     val product: FoodProduct,
