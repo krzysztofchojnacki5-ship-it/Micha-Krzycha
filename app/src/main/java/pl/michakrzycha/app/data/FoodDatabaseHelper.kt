@@ -375,7 +375,8 @@ class FoodDatabaseHelper(context: Context) :
                     product.barcode?.takeIf { it.isNotBlank() }?.let { put("barcode", it) }
                     put("nutrition_basis", product.nutritionBasis.name)
                     product.densityGramsPerMl?.let { put("density_grams_per_ml", it) }
-                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
+                    val nutrientJson = encodeNutrientProfile(product.nutrientProfile)
+                    if (nutrientJson == null) putNull("nutrient_profile_json") else put("nutrient_profile_json", nutrientJson)
                 }
                 if (matchedId != null) {
                     if (!updateExisting) {
@@ -458,6 +459,8 @@ class FoodDatabaseHelper(context: Context) :
             if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+            val nutrientJson = encodeNutrientProfile(product.nutrientProfile)
+            if (nutrientJson == null) putNull("nutrient_profile_json") else put("nutrient_profile_json", nutrientJson)
         }
         return try {
             writableDatabase.update(
