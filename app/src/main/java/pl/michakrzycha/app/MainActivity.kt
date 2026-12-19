@@ -123,7 +123,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var previousDayEntriesCount by remember { mutableIntStateOf(0) }
     var copyDayMessage by remember { mutableStateOf<String?>(null) }
     var showGoalEditor by remember { mutableStateOf(false) }
-    var showFoodCatalog by remember { mutableStateOf(false) }
     var products by remember { mutableStateOf(database.getAllProducts()) }
     val entries = remember { mutableStateListOf<FoodEntry>() }
     var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
@@ -225,6 +224,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
         val navigationTabs = listOf(
             "DZIENNIK" to "📒 Dziennik",
+            "PRODUKTY" to "🍎 Produkty",
             "WAGA" to "⚖️ Waga",
             "PROFIL" to "👤 Profil",
             "CELE" to "🎯 Cele",
@@ -239,6 +239,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
         val tabDescriptions = mapOf(
             "DZIENNIK" to "Bilans dnia, makroskładniki, BMI i Twoje posiłki.",
+            "PRODUKTY" to "Wyszukuj produkty i wybieraj je do dziennika.",
             "WAGA" to "Dodawaj pomiary i obserwuj zmianę masy ciała.",
             "PROFIL" to "Dane potrzebne do obliczeń i szacowania zapotrzebowania.",
             "CELE" to "Ustaw własne dzienne limity kalorii i makroskładników.",
@@ -331,23 +332,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             }
                         }
                     }
-        Button(onClick = { showFoodCatalog = !showFoodCatalog }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showFoodCatalog) "Zamknij bazę produktów" else "+ DODAJ JEDZENIE")
-        }
-        if (showFoodCatalog) {
-            FoodCatalog(
-                products = products,
-                database = database,
-                selectedMeal = selectedMeal,
-                onMealChange = { selectedMeal = it },
-                onProductsChanged = { products = database.getAllProducts() },
-                onAddEntry = { product, amount ->
-                    val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
-                    val saved = database.insertEntry(entry, selectedDate.toString())
-                    if (saved) entries.add(entry)
-                    saved
-                }
-            )
+        Button(onClick = { selectedTab = "PRODUKTY" }, modifier = Modifier.fillMaxWidth()) {
+            Text("+ DODAJ PRODUKT")
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -409,6 +395,26 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
             }
         }
+                }
+                "PRODUKTY" -> {
+                    FoodCatalog(
+                        products = products,
+                        database = database,
+                        selectedMeal = selectedMeal,
+                        onMealChange = { selectedMeal = it },
+                        onProductsChanged = { products = database.getAllProducts() },
+                        onAddEntry = { product, amount ->
+                            val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
+                            val saved = database.insertEntry(entry, selectedDate.toString())
+                            if (saved) {
+                                entries.add(entry)
+                                historyRefresh++
+                                products = database.getAllProducts()
+                                selectedTab = "DZIENNIK"
+                            }
+                            saved
+                        }
+                    )
                 }
                 "WAGA" -> {
         BodyWeightCard(
@@ -1060,6 +1066,7 @@ private fun FoodCatalog(
     var basisFilter by remember { mutableStateOf("ALL") }
     var benefitCategory by remember { mutableStateOf(FoodBenefitCategory.ALL) }
     var visibleProducts by remember { mutableStateOf(products) }
+    var showAllProducts by rememberSaveable { mutableStateOf(false) }
     val visibleOnlineProducts = onlineProducts.filter { FoodBenefitCategories.matches(it, benefitCategory) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1164,11 +1171,17 @@ private fun FoodCatalog(
             if (requestId == onlineRequestId) onlineLoading = false
         }
     }
-    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory) {
+    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, showAllProducts) {
         visibleProducts = withContext(Dispatchers.IO) {
-            val databaseSort = if (sortMode == "BENEFIT_DESC") "NAME" else sortMode
-            val filtered = database.searchProducts(search, favoritesOnly, databaseSort, basisFilter)
-                .filter { FoodBenefitCategories.matches(it, benefitCategory) }
+            val source = if (search.isBlank() && !showAllProducts) {
+                database.getSuggestedProducts(12).filter { product ->
+                    (!favoritesOnly || database.isFavorite(product.id)) &&
+                        (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
+                }
+            } else {
+                database.searchProducts(search, favoritesOnly, "NAME", basisFilter)
+            }
+            val filtered = source.filter { FoodBenefitCategories.matches(it, benefitCategory) }
             if (sortMode == "BENEFIT_DESC" && benefitCategory != FoodBenefitCategory.ALL) {
                 filtered.sortedByDescending { FoodBenefitCategories.scoreFor(it, benefitCategory) }
             } else filtered
@@ -1481,6 +1494,23 @@ private fun FoodCatalog(
             )
             if (visibleProducts.isEmpty() && search.isBlank() && !favoritesOnly) {
                 Text("Twoja baza jest gotowa na kolejne produkty. Dodaj własny produkt, zaimportuj CSV albo skorzystaj z wyszukiwania online.", color = Pale, fontSize = 11.sp)
+            }
+            if (search.isBlank()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        if (showAllProducts) "CAŁA BAZA PRODUKTÓW" else "NAJCZĘŚCIEJ WYBIERANE",
+                        color = Mint,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(onClick = { showAllProducts = !showAllProducts }) {
+                        Text(if (showAllProducts) "Pokaż propozycje" else "Cała baza")
+                    }
+                }
             }
             visibleProducts.forEach { product ->
                 val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
