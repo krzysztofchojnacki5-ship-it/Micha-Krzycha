@@ -2,6 +2,7 @@ package pl.michakrzycha.app.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -26,13 +27,14 @@ object OpenFoodFactsClient {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
-        val connection = openJsonConnection(url)
-        try {
-            requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
-            val body = readResponseBody(connection)
-            parseProducts(JSONObject(body))
-        } finally {
-            connection.disconnect()
+        retryTransient {
+            val connection = openJsonConnection(url)
+            try {
+                requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
+                parseProducts(JSONObject(readResponseBody(connection)))
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 
@@ -42,16 +44,21 @@ object OpenFoodFactsClient {
             ?: throw IllegalArgumentException("Kod musi mieć 8, 12, 13 lub 14 cyfr i poprawną sumę kontrolną.")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
-        val connection = openJsonConnection(url)
-        try {
-            requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
-            val root = JSONObject(readResponseBody(connection))
-            if (root.optInt("status", 0) != 1) return@withContext null
-            val product = root.optJSONObject("product") ?: return@withContext null
-            val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
-            parseProducts(wrapper).firstOrNull()
-        } finally {
-            connection.disconnect()
+        retryTransient {
+            val connection = openJsonConnection(url)
+            try {
+                requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
+                val root = JSONObject(readResponseBody(connection))
+                if (root.optInt("status", 0) != 1) null else {
+                    val product = root.optJSONObject("product")
+                    if (product == null) null else {
+                        val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
+                        parseProducts(wrapper).firstOrNull()
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 
@@ -68,13 +75,31 @@ object OpenFoodFactsClient {
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$page&page_size=$safeLimit&fields=$fields")
-        val connection = openJsonConnection(url, readTimeoutMillis = 15000)
-        try {
-            requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
-            val body = readResponseBody(connection)
-            parseProducts(JSONObject(body))
-        } finally {
-            connection.disconnect()
+        retryTransient {
+            val connection = openJsonConnection(url, readTimeoutMillis = 15000)
+            try {
+                requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
+                parseProducts(JSONObject(readResponseBody(connection)))
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private class TransientServiceException(val status: Int) :
+        IllegalStateException("Usługa produktów jest chwilowo niedostępna (HTTP $status).")
+
+    /** Retries only transient gateway/service failures; validation and 4xx errors are not retried. */
+    private suspend fun <T> retryTransient(block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return block()
+            } catch (error: TransientServiceException) {
+                if (attempt >= 2) throw error
+                delay(500L shl attempt)
+                attempt++
+            }
         }
     }
 
@@ -103,6 +128,9 @@ object OpenFoodFactsClient {
                     ?.trim()?.toLongOrNull()?.takeIf { it in 1..3600 }
                 val suffix = retryAfterSeconds?.let { " Spróbuj ponownie za około $it s." } ?: " Spróbuj ponownie później."
                 throw IllegalStateException(rateLimitMessage + suffix)
+            }
+            if (status in setOf(502, 503, 504)) {
+                throw TransientServiceException(status)
             }
             throw IllegalStateException("Baza produktów zwróciła błąd HTTP $status.")
         }
