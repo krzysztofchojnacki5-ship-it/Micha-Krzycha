@@ -73,6 +73,21 @@ class FoodSearchCacheTest {
     }
 
     @Test
+    fun persistedEmptyResultsAreRestoredAsNegativeCacheEntries() {
+        val record = org.json.JSONObject()
+            .put("key", "ean:5901234123457")
+            .put("expires", 91_000L)
+            .put("staleUntil", 91_000L)
+            .put("products", org.json.JSONArray())
+
+        val decoded = FoodSearchCache.decodePersistedEntry(record, nowMillis = 10_000L)
+
+        assertEquals("ean:5901234123457", decoded?.first)
+        assertTrue(decoded?.second?.products?.isEmpty() == true)
+        assertEquals(91_000L, decoded?.second?.expiresAtMillis)
+    }
+
+    @Test
     fun barcodeAndCategoryCacheKeysRemainIndependent() {
         FoodSearchCache.clear()
         val barcodeProduct = product("barcode-product")
