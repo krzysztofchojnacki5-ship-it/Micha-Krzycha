@@ -53,6 +53,7 @@ import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
 import pl.michakrzycha.app.data.FoodPortionCalculator
 import pl.michakrzycha.app.data.FoodCsvImporter
+import pl.michakrzycha.app.data.NutritionBasis
 import pl.michakrzycha.app.data.MealType
 import pl.michakrzycha.app.data.NutritionTotals
 import pl.michakrzycha.app.data.NutritionHistoryCalculator
@@ -632,6 +633,7 @@ private fun FoodCatalog(
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
     var importingCategory by remember { mutableStateOf<String?>(null) }
+    var updateExistingProducts by remember { mutableStateOf(false) }
     var bulkImportMessage by remember { mutableStateOf<String?>(null) }
     val csvImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -646,9 +648,9 @@ private fun FoodCatalog(
                 if (parsed.products.isEmpty()) {
                     bulkImportMessage = parsed.errors.firstOrNull() ?: "Nie znaleziono poprawnych produktów."
                 } else {
-                    val result = withContext(Dispatchers.IO) { database.importProducts(parsed.products) }
+                    val result = withContext(Dispatchers.IO) { database.importProducts(parsed.products, updateExistingProducts) }
                     onProductsChanged()
-                    bulkImportMessage = "Import CSV: dodano ${result.inserted}, pominięto duplikatów ${result.duplicates}, błędnych wierszy ${parsed.rejectedRows}."
+                    bulkImportMessage = "Import CSV: dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}, błędnych wierszy ${parsed.rejectedRows}."
                 }
             } catch (error: Exception) {
                 bulkImportMessage = error.message ?: "Nie udało się zaimportować pliku CSV."
@@ -670,6 +672,19 @@ private fun FoodCatalog(
         }
     }
 
+    val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(FoodCsvImporter.exportProductsCsv(products))
+                    } ?: error("Nie udało się utworzyć pliku katalogu.")
+                }
+            }.onSuccess { bulkImportMessage = "Wyeksportowano ${products.size} produktów do CSV." }
+                .onFailure { bulkImportMessage = it.message ?: "Nie udało się wyeksportować katalogu." }
+        }
+    }
+
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -678,6 +693,15 @@ private fun FoodCatalog(
                 onClick = { csvTemplateLauncher.launch("szablon_produktow_micha_krzycha.csv") },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Pobierz szablon CSV do uzupełnienia") }
+            OutlinedButton(
+                onClick = { csvExportLauncher.launch("micha_krzycha_katalog_produktow.csv") },
+                enabled = products.isNotEmpty() && !importingCsv && importingCategory == null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Eksportuj cały katalog produktów do CSV") }
+            OutlinedButton(
+                onClick = { updateExistingProducts = !updateExistingProducts },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (updateExistingProducts) "✓ Aktualizuj istniejące produkty przy imporcie" else "Importuj bez zmieniania istniejących danych") }
             OutlinedButton(
                 onClick = { csvImportLauncher.launch(arrayOf("text/*", "application/*")) },
                 enabled = !importingCsv,
@@ -700,9 +724,9 @@ private fun FoodCatalog(
                                     bulkImportMessage = null
                                     try {
                                         val remote = OpenFoodFactsClient.searchCategory(tag, 100)
-                                        val result = withContext(Dispatchers.IO) { database.importProducts(remote) }
+                                        val result = withContext(Dispatchers.IO) { database.importProducts(remote, updateExistingProducts) }
                                         onProductsChanged()
-                                        bulkImportMessage = "$label: znaleziono ${remote.size}, dodano ${result.inserted}, duplikaty ${result.duplicates}."
+                                        bulkImportMessage = "$label: znaleziono ${remote.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}."
                                     } catch (error: Exception) {
                                         bulkImportMessage = error.message ?: "Nie udało się pobrać kategorii."
                                     } finally {
@@ -781,7 +805,7 @@ private fun FoodCatalog(
                         favorite.value = !favorite.value
                     }) { Text(if (favorite.value) "★" else "☆") }
                     OutlinedButton(onClick = { editingProduct = product }) { Text("Edytuj") }
-                    Button(onClick = { selectedProduct = product; amount = "100"; amountMode = "g"; unitWeight = product.unitWeightGrams?.toString() ?: ""; message = null }) { Text("Wybierz") }
+                    Button(onClick = { selectedProduct = product; amount = "100"; amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; unitWeight = product.unitWeightGrams?.toString() ?: ""; message = null }) { Text("Wybierz") }
                 }
             }
             selectedProduct?.let { product ->
@@ -792,7 +816,7 @@ private fun FoodCatalog(
                 Spacer(Modifier.height(4.dp))
                 Text("Wybrano: ${product.name}", color = Mint, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { amountMode = "g"; amount = "100" }) { Text(if (amountMode == "g") "✓ g / ml" else "g / ml") }
+                    OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
                     OutlinedButton(onClick = {
                         amountMode = "piece"
                         amount = "1"
@@ -801,7 +825,7 @@ private fun FoodCatalog(
                 }
                 OutlinedTextField(
                     amount, { amount = it },
-                    label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość w gramach / ml") },
+                    label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość w ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
@@ -826,12 +850,14 @@ private fun FoodCatalog(
                     }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz masę sztuki dla tego produktu") }
                 }
                 val enteredAmount = amount.toDoubleOrNullFlexible()
-                val grams = if (amountMode == "piece") {
+                val nutritionAmount = if (amountMode == "piece") {
                     val mass = unitWeight.toDoubleOrNullFlexible()
-                    if (enteredAmount != null && mass != null) FoodPortionCalculator.gramsForPieces(enteredAmount, mass) else null
+                    if (enteredAmount != null && mass != null) FoodPortionCalculator.nutritionAmountForPieces(
+                        enteredAmount, mass, product.nutritionBasis, product.densityGramsPerMl
+                    ) else null
                 } else enteredAmount
-                if (amountMode == "piece" && grams != null) {
-                    Text("${formatAmount(enteredAmount!!)} szt. × ${formatAmount(unitWeight.toDoubleOrNullFlexible()!!)} g = ${formatAmount(grams)} g", color = Pale, fontSize = 11.sp)
+                if (amountMode == "piece" && nutritionAmount != null) {
+                    Text("${formatAmount(enteredAmount!!)} szt. × ${formatAmount(unitWeight.toDoubleOrNullFlexible()!!)} g = ${formatAmount(nutritionAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 11.sp)
                 }
                 if (savedPortions.isNotEmpty()) {
                     Text("Zapisane porcje", color = Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -865,9 +891,9 @@ private fun FoodCatalog(
                         } else message = "Podaj nazwę porcji i poprawną ilość."
                     }) { Text("Zapisz") }
                 }
-                if (grams != null && grams > 0) {
+                if (nutritionAmount != null && nutritionAmount > 0) {
                     Text(
-                        "Porcja: ${(product.caloriesPer100 * grams / 100).toInt()} kcal · B ${formatAmount(product.proteinPer100 * grams / 100)} g · T ${formatAmount(product.fatPer100 * grams / 100)} g · W ${formatAmount(product.carbohydratesPer100 * grams / 100)} g",
+                        "Porcja: ${(product.caloriesPer100 * nutritionAmount / 100).toInt()} kcal · B ${formatAmount(product.proteinPer100 * nutritionAmount / 100)} g · T ${formatAmount(product.fatPer100 * nutritionAmount / 100)} g · W ${formatAmount(product.carbohydratesPer100 * nutritionAmount / 100)} g",
                         color = Pale, fontSize = 12.sp
                     )
                 }
@@ -875,20 +901,20 @@ private fun FoodCatalog(
                     onClick = {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (isAddingEntry) return@Button
-                        if (grams != null && grams > 0 && now - lastAddAttemptAt >= 900L) {
+                        if (nutritionAmount != null && nutritionAmount > 0 && now - lastAddAttemptAt >= 900L) {
                             lastAddAttemptAt = now
                             isAddingEntry = true
-                            val saved = onAddEntry(product, grams)
+                            val saved = onAddEntry(product, nutritionAmount)
                             message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
                             if (saved) selectedProduct = null
                             isAddingEntry = false
-                        } else if (grams == null || grams <= 0) {
+                        } else if (nutritionAmount == null || nutritionAmount <= 0) {
                             message = "Podaj ilość większą od zera."
                         } else {
                             message = "Odczekaj chwilę przed kolejnym dodaniem tej porcji."
                         }
                     },
-                    enabled = !isAddingEntry && grams != null && grams > 0,
+                    enabled = !isAddingEntry && nutritionAmount != null && nutritionAmount > 0,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isAddingEntry) "Dodawanie…" else "Dodaj porcję do dziennika") }
             }
@@ -902,7 +928,7 @@ private fun FoodCatalog(
                         onProductsChanged()
                         selectedProduct = product
                         amount = "100"
-                        amountMode = "g"
+                        amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                         unitWeight = product.unitWeightGrams?.toString() ?: ""
                         showAddForm = false
                         message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
