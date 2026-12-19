@@ -50,6 +50,10 @@ object FoodCatalogSeeder {
         food("croissant", "Rogal maślany croissant", 406.0, 8.2, 21.0, 45.0),
         food("drozdzowka", "Drożdżówka bez nadzienia", 330.0, 8.0, 7.0, 58.0),
         food("paczki", "Pączek z marmoladą", 340.0, 6.0, 14.0, 49.0),
+        food("chleb-tostowy", "Chleb tostowy pszenny", 265.0, 9.0, 3.2, 49.0, 28.0),
+        food("chal-ka", "Chałka drożdżowa", 333.0, 9.0, 7.0, 56.0, 45.0),
+        food("obwarzanek", "Obwarzanek krakowski", 310.0, 10.0, 3.0, 59.0, 90.0),
+        food("bulka-zapiekankowa", "Bułka do zapiekanek", 275.0, 8.5, 2.5, 54.0, 100.0),
 
         // Owoce świeże, mrożone i suszone.
         food("gruszka", "Gruszka", 57.0, 0.4, 0.1, 15.2, 170.0),
@@ -74,6 +78,11 @@ object FoodCatalogSeeder {
         food("awokado", "Awokado", 160.0, 2.0, 14.7, 8.5),
         food("cytryna", "Cytryna", 29.0, 1.1, 0.3, 9.3),
         food("granat", "Granat", 83.0, 1.7, 1.2, 18.7),
+        food("porzeczki", "Porzeczki czarne", 63.0, 1.4, 0.4, 15.4),
+        food("jezyny", "Jeżyny", 43.0, 1.4, 0.5, 9.6),
+        food("zurawina", "Żurawina świeża", 46.0, 0.4, 0.1, 12.2),
+        food("papaja", "Papaja", 43.0, 0.5, 0.3, 10.8),
+        food("pomelo", "Pomelo", 38.0, 0.8, 0.0, 9.6),
         food("figi-suszone", "Figi suszone", 249.0, 3.3, 0.9, 63.9),
         food("daktyle", "Daktyle suszone", 282.0, 2.5, 0.4, 75.0),
         food("rodzynki", "Rodzynki", 299.0, 3.1, 0.5, 79.2),
