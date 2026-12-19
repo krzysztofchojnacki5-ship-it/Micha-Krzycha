@@ -104,7 +104,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var goals by remember { mutableStateOf(database.getDailyGoals()) }
     var userProfile by remember { mutableStateOf(database.getUserProfile() ?: UserProfile()) }
     var hasSavedProfile by remember { mutableStateOf(database.getUserProfile() != null) }
-    var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.now().minusDays(29).toString(), LocalDate.now().toString())) }
+    var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.now().minusDays(89).toString(), LocalDate.now().toString())) }
+    var pendingBodyWeightCsv by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var showFoodCatalog by remember { mutableStateOf(false) }
@@ -131,6 +132,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     writer.write(buildJournalCsvRows(pendingExportRows))
                 } ?: error("Nie udało się otworzyć pliku.")
             }
+        }
+    }
+
+    val bodyWeightExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(pendingBodyWeightCsv) }
+                ?: error("Nie udało się otworzyć pliku.")
         }
     }
 
@@ -196,18 +204,25 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 
         BodyWeightCard(
             entries = bodyWeightEntries,
-            onSave = { weight ->
+            onSave = { date, weight ->
                 val today = LocalDate.now()
-                if (database.saveBodyWeight(today.toString(), weight)) {
-                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(29).toString(), today.toString())
+                if (database.saveBodyWeight(date.toString(), weight)) {
+                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(89).toString(), today.toString())
                     true
                 } else false
             },
             onDelete = { id ->
                 if (database.deleteBodyWeightEntry(id)) {
                     val today = LocalDate.now()
-                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(29).toString(), today.toString())
+                    bodyWeightEntries = database.getBodyWeightEntries(today.minusDays(89).toString(), today.toString())
                 }
+            },
+            onExport = {
+                pendingBodyWeightCsv = buildString {
+                    append("\uFEFFdata;waga_kg\n")
+                    bodyWeightEntries.sortedBy { it.date }.forEach { append("${it.date};${String.format(java.util.Locale.US, "%.2f", it.weightKg)}\n") }
+                }
+                bodyWeightExportLauncher.launch("historia_masy_ciala.csv")
             }
         )
 
@@ -421,45 +436,76 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 @Composable
 private fun BodyWeightCard(
     entries: List<BodyWeightEntry>,
-    onSave: (Double) -> Boolean,
-    onDelete: (String) -> Unit
+    onSave: (LocalDate, Double) -> Boolean,
+    onDelete: (String) -> Unit,
+    onExport: () -> Unit
 ) {
     var weightInput by remember { mutableStateOf("") }
+    var dateInput by remember { mutableStateOf(LocalDate.now().toString()) }
+    var selectedRange by remember { mutableIntStateOf(30) }
     var message by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now()
+    val from = today.minusDays((selectedRange - 1).toLong())
+    val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
     val recent = entries.sortedByDescending { it.date }.take(7)
     val average = BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)
-    val change = BodyWeightTrendCalculator.change(entries, today.minusDays(29), today)
+    val change = BodyWeightTrendCalculator.change(entries, from, today)
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Historia masy ciała", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Zapisuj pomiar raz dziennie. Kolejny zapis tego samego dnia zastąpi poprzedni.", color = Pale, fontSize = 11.sp)
+            Text("Możesz dopisać także wcześniejszy pomiar. Ponowny zapis tej samej daty zastąpi poprzedni.", color = Pale, fontSize = 11.sp)
+            OutlinedTextField(
+                value = dateInput,
+                onValueChange = { dateInput = it },
+                label = { Text("Data pomiaru (RRRR-MM-DD)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = weightInput,
                     onValueChange = { weightInput = it },
-                    label = { Text("Waga dziś (kg)") },
+                    label = { Text("Waga (kg)") },
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
                 Button(onClick = {
+                    val date = runCatching { LocalDate.parse(dateInput) }.getOrNull()
                     val parsed = weightInput.replace(',', '.').toDoubleOrNull()
-                    if (parsed == null || !parsed.isFinite() || parsed !in 25.0..350.0) {
+                    if (date == null || date.isAfter(today)) {
+                        message = "Podaj prawidłową datę nie późniejszą niż dziś."
+                    } else if (parsed == null || !parsed.isFinite() || parsed !in 25.0..350.0) {
                         message = "Podaj prawidłową wagę od 25 do 350 kg."
-                    } else if (onSave(parsed)) {
+                    } else if (onSave(date, parsed)) {
                         weightInput = ""
                         message = "Zapisano pomiar."
                     } else message = "Nie udało się zapisać pomiaru."
                 }) { Text("Zapisz") }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(7, 30, 90).forEach { days ->
+                    if (selectedRange == days) Button(onClick = { selectedRange = days }) { Text("$days dni") }
+                    else OutlinedButton(onClick = { selectedRange = days }) { Text("$days dni") }
+                }
+            }
+            if (visible.size >= 2) {
+                Text("Wykres masy ciała · $selectedRange dni", color = Pale, fontSize = 12.sp)
+                BodyWeightLineChart(entries = visible)
+                change?.let {
+                    val sign = if (it > 0) "+" else ""
+                    Text("Zmiana w wybranym okresie: $sign${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Text("Potrzebne są co najmniej dwa pomiary w wybranym okresie, aby narysować wykres.", color = Pale, fontSize = 11.sp)
+            }
             average?.let {
                 Text("Średnia z ostatnich 7 dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
             } ?: Text("Dodaj pomiary, aby zobaczyć średnią z 7 dni.", color = Pale, fontSize = 11.sp)
-            change?.let {
-                val sign = if (it > 0) "+" else ""
-                Text("Zmiana między pierwszym a ostatnim pomiarem (30 dni): $sign${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Pale, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Ostatnie pomiary", color = Color.White, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onExport, enabled = entries.isNotEmpty()) { Text("Eksport CSV") }
             }
             recent.forEach { entry ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -469,6 +515,32 @@ private fun BodyWeightCard(
             }
             message?.let { Text(it, color = Pale, fontSize = 11.sp) }
         }
+    }
+}
+
+@Composable
+private fun BodyWeightLineChart(entries: List<BodyWeightEntry>) {
+    val minWeight = entries.minOf { it.weightKg }
+    val maxWeight = entries.maxOf { it.weightKg }
+    val spread = (maxWeight - minWeight).coerceAtLeast(0.5)
+    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        val horizontalPadding = 12.dp.toPx()
+        val verticalPadding = 14.dp.toPx()
+        val plotWidth = (size.width - horizontalPadding * 2).coerceAtLeast(1f)
+        val plotHeight = (size.height - verticalPadding * 2).coerceAtLeast(1f)
+        repeat(3) { index ->
+            val y = verticalPadding + plotHeight * index / 2f
+            drawLine(Pale.copy(alpha = 0.18f), Offset(horizontalPadding, y), Offset(size.width - horizontalPadding, y), strokeWidth = 1.dp.toPx())
+        }
+        val points = entries.mapIndexed { index, entry ->
+            val x = horizontalPadding + if (entries.size == 1) 0f else plotWidth * index / (entries.size - 1).toFloat()
+            val y = verticalPadding + plotHeight * (1f - ((entry.weightKg - minWeight) / spread).toFloat())
+            Offset(x, y)
+        }
+        points.zipWithNext().forEach { (start, end) ->
+            drawLine(Mint, start, end, strokeWidth = 3.dp.toPx())
+        }
+        points.forEach { point -> drawCircle(Color.White, radius = 4.dp.toPx(), center = point) }
     }
 }
 
