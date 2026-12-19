@@ -15,8 +15,23 @@ data class PreparedMealPhoto(
     val height: Int,
     val originalMimeType: String,
     val originalByteCount: Int
-) {
+ ) {
     val sizeBytes: Int get() = jpegBytes.size
+
+    fun isValid(): Boolean =
+        width in 1..MealPhotoInputProcessor.MAX_EDGE_PIXELS &&
+            height in 1..MealPhotoInputProcessor.MAX_EDGE_PIXELS &&
+            originalByteCount in 1..MealPhotoInputProcessor.MAX_INPUT_BYTES &&
+            originalMimeType in setOf("image/jpeg", "image/png", "image/webp") &&
+            jpegBytes.size in 4..8 * 1024 * 1024 &&
+            jpegBytes[0] == 0xFF.toByte() && jpegBytes[1] == 0xD8.toByte() &&
+            jpegBytes[2] == 0xFF.toByte()
+}
+
+object MealPhotoConsentGate {
+    /** External transfer is permitted only for a valid prepared photo and explicit consent. */
+    fun maySendOnline(photo: PreparedMealPhoto, consentGranted: Boolean): Boolean =
+        consentGranted && photo.isValid()
 }
 
 sealed class MealPhotoPreparationResult {
