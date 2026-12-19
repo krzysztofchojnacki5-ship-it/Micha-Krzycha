@@ -195,6 +195,34 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
+    /** Searches by product name or exact barcode and lets SQLite handle sorting/filtering. */
+    fun searchProducts(query: String, favoritesOnly: Boolean = false, sortMode: String = "NAME"): List<FoodProduct> {
+        val normalized = query.trim().take(120)
+        val whereSearch = if (normalized.isBlank()) "1 = 1" else "(name LIKE ? COLLATE NOCASE OR barcode = ?)"
+        val selection = if (favoritesOnly) "favorite = 1 AND $whereSearch" else whereSearch
+        val args = if (normalized.isBlank()) null else arrayOf("%$normalized%", normalized)
+        val order = when (sortMode) {
+            "CALORIES_ASC" -> "calories ASC, name COLLATE NOCASE ASC"
+            "PROTEIN_DESC" -> "protein DESC, name COLLATE NOCASE ASC"
+            else -> "favorite DESC, name COLLATE NOCASE ASC"
+        }
+        return readableDatabase.query(TABLE_PRODUCTS,
+            arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml"),
+            selection, args, null, null, order
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(FoodProduct(
+                    id = cursor.getString(0), name = cursor.getString(1),
+                    caloriesPer100 = cursor.getDouble(2), proteinPer100 = cursor.getDouble(3),
+                    fatPer100 = cursor.getDouble(4), carbohydratesPer100 = cursor.getDouble(5),
+                    unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                    barcode = cursor.getString(7),
+                    nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }.getOrDefault(NutritionBasis.GRAMS),
+                    densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9)
+                ))
+            }
+        }
+    }
     /**
      * Imports a catalogue batch atomically. Matches by barcode first, then normalized name.
      * With updateExisting=true, matching rows are refreshed while their local IDs and favorites remain.
