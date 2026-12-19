@@ -2,7 +2,7 @@ package pl.michakrzycha.app.data
 
 import java.util.UUID
 
-data class ProductBulkImportResult(val inserted: Int, val duplicates: Int)
+data class ProductBulkImportResult(val inserted: Int, val duplicates: Int, val updated: Int = 0)
 
 data class FoodCsvParseResult(
     val products: List<FoodProduct>,
@@ -22,7 +22,10 @@ object FoodCsvImporter {
         "protein" to setOf("protein", "protein_g_100", "bialko", "białko", "proteiny"),
         "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz"),
         "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle"),
-        "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g")
+        "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g"),
+        "barcode" to setOf("barcode", "ean", "gtin", "kod_kreskowy"),
+        "basis" to setOf("nutrition_basis", "basis", "unit", "jednostka", "baza"),
+        "density" to setOf("density_grams_per_ml", "density", "gestosc_g_ml", "g_na_ml")
     )
 
     fun parse(csv: String): FoodCsvParseResult {
@@ -51,12 +54,22 @@ object FoodCsvImporter {
             val carbs = value("carbs")?.toDoubleOrNullFlexible()
             val weightText = value("unit_weight")
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
+            val barcode = value("barcode")?.takeIf { it.isNotBlank() }
+            val basis = when (value("basis")?.uppercase()) {
+                "ML", "MILLILITERS", "MILLILITRE", "MILLILITRES", "MILLILITER", "MILLILITERS" -> NutritionBasis.MILLILITERS
+                else -> NutritionBasis.GRAMS
+            }
+            val densityText = value("density")
+            val density = densityText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
             val valid = name.isNotBlank() && calories != null && protein != null && fat != null && carbs != null &&
                 calories.isFinite() && calories in 0.0..1000.0 &&
                 protein.isFinite() && protein in 0.0..100.0 &&
                 fat.isFinite() && fat in 0.0..100.0 &&
                 carbs.isFinite() && carbs in 0.0..100.0 &&
-                (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0))
+                (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0)) &&
+                (barcode.isNullOrBlank() || barcode.length in 4..32) &&
+                (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
+                (basis != NutritionBasis.MILLILITERS || unitWeight == null || density != null)
             if (!valid) {
                 errors += "Wiersz ${index + 2}: brak nazwy lub nieprawidłowe wartości."
             } else {
@@ -67,7 +80,10 @@ object FoodCsvImporter {
                     proteinPer100 = protein!!,
                     fatPer100 = fat!!,
                     carbohydratesPer100 = carbs!!,
-                    unitWeightGrams = unitWeight
+                    unitWeightGrams = unitWeight,
+                    barcode = barcode,
+                    nutritionBasis = basis,
+                    densityGramsPerMl = density
                 )
             }
         }
