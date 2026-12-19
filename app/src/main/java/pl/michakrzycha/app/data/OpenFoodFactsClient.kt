@@ -86,8 +86,7 @@ object OpenFoodFactsClient {
         }
     }
 
-    private class TransientServiceException(val status: Int) :
-        IllegalStateException("Usługa produktów jest chwilowo niedostępna (HTTP $status).")
+    private class TransientServiceException(message: String) : IllegalStateException(message)
 
     /** Retries only transient gateway/service failures; validation and 4xx errors are not retried. */
     private suspend fun <T> retryTransient(block: suspend () -> T): T {
@@ -118,7 +117,7 @@ object OpenFoodFactsClient {
         val status = try {
             connection.responseCode
         } catch (_: SocketTimeoutException) {
-            throw IllegalStateException("Przekroczono czas oczekiwania na bazę produktów. Spróbuj ponownie.")
+            throw TransientServiceException("Przekroczono czas oczekiwania na bazę produktów. Ponawiam próbę.")
         } catch (_: UnknownHostException) {
             throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
         }
@@ -130,7 +129,7 @@ object OpenFoodFactsClient {
                 throw IllegalStateException(rateLimitMessage + suffix)
             }
             if (status in setOf(502, 503, 504)) {
-                throw TransientServiceException(status)
+                throw TransientServiceException("Usługa produktów jest chwilowo niedostępna (HTTP $status).")
             }
             throw IllegalStateException("Baza produktów zwróciła błąd HTTP $status.")
         }
@@ -145,7 +144,7 @@ object OpenFoodFactsClient {
         return try {
             connection.inputStream.use { readBoundedBody(it) }
         } catch (_: SocketTimeoutException) {
-            throw IllegalStateException("Pobieranie produktów trwało zbyt długo. Spróbuj ponownie.")
+            throw TransientServiceException("Pobieranie produktów trwało zbyt długo. Ponawiam próbę.")
         } catch (_: UnknownHostException) {
             throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
         }
