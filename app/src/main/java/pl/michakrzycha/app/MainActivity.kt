@@ -599,16 +599,38 @@ private fun BodyWeightCard(
     var dateInput by remember { mutableStateOf(LocalDate.now().toString()) }
     var selectedRange by remember { mutableIntStateOf(30) }
     var message by remember { mutableStateOf<String?>(null) }
+    var pendingWeightDeleteId by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now()
     val from = today.minusDays((selectedRange - 1).toLong())
     val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
-    val recent = entries.sortedByDescending { it.date }.take(7)
+    val sortedEntries = entries.sortedByDescending { it.date }
+    val recent = sortedEntries.take(7)
+    val latest = sortedEntries.firstOrNull()
+    val previous = sortedEntries.getOrNull(1)
+    val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
+    val daysSinceLatest = latest?.let { java.time.temporal.ChronoUnit.DAYS.between(it.date, today).toInt() }
     val average = BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)
     val change = BodyWeightTrendCalculator.change(entries, from, today)
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Historia masy ciała", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            latest?.let { last ->
+                Text("Ostatni pomiar: ${String.format(java.util.Locale("pl", "PL"), "%.2f", last.weightKg)} kg · ${last.date}", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(
+                    when {
+                        daysSinceLatest == 0 -> "Pomiar z dzisiaj"
+                        daysSinceLatest == 1 -> "Ostatni pomiar był wczoraj"
+                        else -> "Od ostatniego pomiaru minęło $daysSinceLatest dni"
+                    },
+                    color = Pale,
+                    fontSize = 10.sp
+                )
+                latestDelta?.let { delta ->
+                    val prefix = if (delta > 0) "+" else ""
+                    Text("Zmiana względem poprzedniego pomiaru: $prefix${String.format(java.util.Locale("pl", "PL"), "%.2f", delta)} kg", color = if (delta > 0) Color(0xFFFFB36B) else Mint, fontSize = 11.sp)
+                }
+            } ?: Text("Nie masz jeszcze zapisanych pomiarów.", color = Pale, fontSize = 11.sp)
             Text("Możesz dopisać także wcześniejszy pomiar. Ponowny zapis tej samej daty zastąpi poprzedni.", color = Pale, fontSize = 11.sp)
             OutlinedTextField(
                 value = dateInput,
@@ -665,11 +687,26 @@ private fun BodyWeightCard(
             recent.forEach { entry ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${entry.date} · ${String.format(java.util.Locale.US, "%.2f", entry.weightKg)} kg", color = Color.White, fontSize = 12.sp)
-                    TextButton(onClick = { onDelete(entry.id) }) { Text("Usuń") }
+                    TextButton(onClick = { pendingWeightDeleteId = entry.id }) { Text("Usuń") }
                 }
             }
             message?.let { Text(it, color = Pale, fontSize = 11.sp) }
         }
+    }
+    pendingWeightDeleteId?.let { id ->
+        val item = entries.firstOrNull { it.id == id }
+        AlertDialog(
+            onDismissRequest = { pendingWeightDeleteId = null },
+            title = { Text("Usunąć pomiar masy ciała?") },
+            text = { Text(item?.let { "${it.date} · ${String.format(java.util.Locale("pl", "PL"), "%.2f", it.weightKg)} kg" } ?: "Ten pomiar zostanie usunięty z historii.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(id)
+                    pendingWeightDeleteId = null
+                }) { Text("Usuń pomiar") }
+            },
+            dismissButton = { TextButton(onClick = { pendingWeightDeleteId = null }) { Text("Anuluj") } }
+        )
     }
 }
 
