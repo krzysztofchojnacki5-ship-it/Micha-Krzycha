@@ -23,7 +23,6 @@ class FoodDatabaseHelper(context: Context) :
         createGoalsTable(db)
         createPortionsTable(db)
         createMealTemplatesTables(db)
-        createWaterTables(db)
         createUserProfileTable(db)
         createBodyWeightTable(db)
     }
@@ -35,7 +34,6 @@ class FoodDatabaseHelper(context: Context) :
         }
         if (oldVersion < 3) createPortionsTable(db)
         if (oldVersion < 4) createMealTemplatesTables(db)
-        if (oldVersion < 5) createWaterTables(db)
         if (oldVersion < 6) createUserProfileTable(db)
         if (oldVersion < 7) {
             db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN unit_weight_grams REAL")
@@ -56,6 +54,10 @@ class FoodDatabaseHelper(context: Context) :
         }
         if (oldVersion < 9) db.execSQL("CREATE INDEX IF NOT EXISTS idx_products_name ON $TABLE_PRODUCTS(name COLLATE NOCASE)")
         if (oldVersion < 10) createBodyWeightTable(db)
+        if (oldVersion < 11) {
+            db.execSQL("DROP TABLE IF EXISTS $TABLE_WATER_ENTRIES")
+            db.execSQL("DROP TABLE IF EXISTS $TABLE_WATER_GOAL")
+        }
     }
 
     private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -597,62 +599,6 @@ class FoodDatabaseHelper(context: Context) :
         return inserted
     }
 
-    private fun createWaterTables(db: SQLiteDatabase) {
-        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_WATER_ENTRIES (
-            id TEXT PRIMARY KEY NOT NULL,
-            entry_date TEXT NOT NULL,
-            amount_ml INTEGER NOT NULL CHECK(amount_ml > 0)
-        )""".trimIndent())
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_water_entries_date ON $TABLE_WATER_ENTRIES(entry_date)")
-        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_WATER_GOAL (
-            id INTEGER PRIMARY KEY CHECK(id = 1),
-            amount_ml INTEGER NOT NULL CHECK(amount_ml > 0)
-        )""".trimIndent())
-        db.execSQL("INSERT OR IGNORE INTO $TABLE_WATER_GOAL(id, amount_ml) VALUES(1, 2000)")
-    }
-
-    fun addWaterEntry(date: String, amountMl: Int): String? {
-        if (amountMl <= 0 || amountMl > 5000) return null
-        val id = UUID.randomUUID().toString()
-        val values = ContentValues().apply {
-            put("id", id)
-            put("entry_date", date)
-            put("amount_ml", amountMl)
-        }
-        return if (writableDatabase.insert(TABLE_WATER_ENTRIES, null, values) == -1L) null else id
-    }
-
-    fun getWaterEntries(date: String): List<Pair<String, Int>> =
-        readableDatabase.query(
-            TABLE_WATER_ENTRIES, arrayOf("id", "amount_ml"),
-            "entry_date = ?", arrayOf(date), null, null, "rowid DESC"
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getInt(1))
-            }
-        }
-
-    fun getWaterTotal(date: String): Int =
-        readableDatabase.rawQuery(
-            "SELECT COALESCE(SUM(amount_ml), 0) FROM $TABLE_WATER_ENTRIES WHERE entry_date = ?",
-            arrayOf(date)
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
-
-    fun deleteWaterEntry(entryId: String): Boolean =
-        writableDatabase.delete(TABLE_WATER_ENTRIES, "id = ?", arrayOf(entryId)) == 1
-
-    fun getWaterGoal(): Int =
-        readableDatabase.query(TABLE_WATER_GOAL, arrayOf("amount_ml"), "id = 1", null, null, null, null)
-            .use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 2000 }
-
-    fun saveWaterGoal(amountMl: Int): Boolean {
-        if (amountMl !in 250..10000) return false
-        val values = ContentValues().apply { put("id", 1); put("amount_ml", amountMl) }
-        return writableDatabase.insertWithOnConflict(
-            TABLE_WATER_GOAL, null, values, SQLiteDatabase.CONFLICT_REPLACE
-        ) != -1L
-    }
-
     fun setFavorite(productId: String, favorite: Boolean) {
         val values = ContentValues().apply { put("favorite", if (favorite) 1 else 0) }
         writableDatabase.update(TABLE_PRODUCTS, values, "id = ?", arrayOf(productId))
@@ -794,15 +740,13 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 10
+        private const val DATABASE_VERSION = 11
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
         private const val TABLE_PORTIONS = "saved_portions"
         private const val TABLE_MEAL_TEMPLATES = "meal_templates"
         private const val TABLE_MEAL_TEMPLATE_ITEMS = "meal_template_items"
-        private const val TABLE_WATER_ENTRIES = "water_entries"
-        private const val TABLE_WATER_GOAL = "water_goal"
         private const val TABLE_USER_PROFILE = "user_profile"
         private const val TABLE_BODY_WEIGHT = "body_weight_entries"
     }
