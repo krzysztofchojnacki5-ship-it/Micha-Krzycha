@@ -235,10 +235,8 @@ class FoodDatabaseHelper(context: Context) :
                         try {
                             if (db.update(TABLE_PRODUCTS, values, "id = ?", arrayOf(matchedId)) == 1) {
                                 updated++
-                                existing.firstOrNull { it.first == matchedId }?.let { previous ->
-                                    byName.remove(normalizeProductName(previous.second))
-                                    previous.third?.let(byBarcode::remove)
-                                }
+                                byName.entries.removeAll { it.value == matchedId }
+                                byBarcode.entries.removeAll { it.value == matchedId }
                                 byName[normalizedName] = matchedId
                                 product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = matchedId }
                             } else duplicates++
