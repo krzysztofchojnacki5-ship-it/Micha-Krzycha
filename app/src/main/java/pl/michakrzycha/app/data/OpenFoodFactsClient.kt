@@ -5,6 +5,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URL
 import java.net.URLEncoder
 
@@ -24,21 +26,9 @@ object OpenFoodFactsClient {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10000
-            readTimeout = 12000
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/json")
-        }
+        val connection = openJsonConnection(url)
         try {
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                throw IllegalStateException(
-                    if (status == 429) "Limit zapytań do bazy. Spróbuj ponownie później."
-                    else "Baza produktów zwróciła błąd HTTP $status."
-                )
-            }
+            requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
             val body = readResponseBody(connection)
             parseProducts(JSONObject(body))
         } finally {
@@ -52,21 +42,9 @@ object OpenFoodFactsClient {
             ?: throw IllegalArgumentException("Kod musi mieć 8, 12, 13 lub 14 cyfr i poprawną sumę kontrolną.")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10000
-            readTimeout = 12000
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/json")
-        }
+        val connection = openJsonConnection(url)
         try {
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                throw IllegalStateException(
-                    if (status == 429) "Limit zapytań Open Food Facts. Spróbuj ponownie później."
-                    else "Baza produktów zwróciła błąd HTTP $status."
-                )
-            }
+            requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
             val root = JSONObject(readResponseBody(connection))
             if (root.optInt("status", 0) != 1) return@withContext null
             val product = root.optJSONObject("product") ?: return@withContext null
@@ -90,25 +68,43 @@ object OpenFoodFactsClient {
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$page&page_size=$safeLimit&fields=$fields")
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10000
-            readTimeout = 15000
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/json")
-        }
+        val connection = openJsonConnection(url, readTimeoutMillis = 15000)
         try {
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                throw IllegalStateException(
-                    if (status == 429) "Limit zapytań Open Food Facts. Spróbuj później."
-                    else "Baza produktów zwróciła błąd HTTP $status."
-                )
-            }
+            requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
             val body = readResponseBody(connection)
             parseProducts(JSONObject(body))
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /** Uses one consistent HTTP policy for search, barcode and category endpoints. */
+    private fun openJsonConnection(url: URL, readTimeoutMillis: Int = 12000): HttpURLConnection =
+        (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = readTimeoutMillis
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", "application/json")
+        }
+
+    /** Honors numeric Retry-After values so rate-limit feedback is actionable. */
+    private fun requireSuccessfulResponse(connection: HttpURLConnection, rateLimitMessage: String) {
+        val status = try {
+            connection.responseCode
+        } catch (_: SocketTimeoutException) {
+            throw IllegalStateException("Przekroczono czas oczekiwania na bazę produktów. Spróbuj ponownie.")
+        } catch (_: UnknownHostException) {
+            throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
+        }
+        if (status !in 200..299) {
+            if (status == 429) {
+                val retryAfterSeconds = connection.getHeaderField("Retry-After")
+                    ?.trim()?.toLongOrNull()?.takeIf { it in 1..3600 }
+                val suffix = retryAfterSeconds?.let { " Spróbuj ponownie za około $it s." } ?: " Spróbuj ponownie później."
+                throw IllegalStateException(rateLimitMessage + suffix)
+            }
+            throw IllegalStateException("Baza produktów zwróciła błąd HTTP $status.")
         }
     }
 
@@ -118,7 +114,13 @@ object OpenFoodFactsClient {
         require(declaredLength < 0L || declaredLength <= MAX_RESPONSE_BYTES) {
             "Odpowiedź bazy produktów jest zbyt duża. Zmniejsz zakres wyszukiwania."
         }
-        return connection.inputStream.use { readBoundedBody(it) }
+        return try {
+            connection.inputStream.use { readBoundedBody(it) }
+        } catch (_: SocketTimeoutException) {
+            throw IllegalStateException("Pobieranie produktów trwało zbyt długo. Spróbuj ponownie.")
+        } catch (_: UnknownHostException) {
+            throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
+        }
     }
 
     private fun readBoundedBody(input: java.io.InputStream): String {
