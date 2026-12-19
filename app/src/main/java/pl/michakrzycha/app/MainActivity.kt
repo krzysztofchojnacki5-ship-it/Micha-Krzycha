@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,9 +29,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DailyGoals
+import pl.michakrzycha.app.data.FoodCatalogSeeder
+import pl.michakrzycha.app.data.FoodDatabaseHelper
+import pl.michakrzycha.app.data.FoodEntry
+import pl.michakrzycha.app.data.FoodProduct
+import pl.michakrzycha.app.data.MealType
+import pl.michakrzycha.app.data.NutritionTotals
+import java.util.UUID
 
 private val Forest = Color(0xFF17251F)
 private val ForestCard = Color(0xFF263B31)
@@ -37,15 +47,98 @@ private val Mint = Color(0xFF65D69A)
 private val Pale = Color(0xFFD1E6D8)
 
 class MainActivity : ComponentActivity() {
+    private lateinit var foodDatabase: FoodDatabaseHelper
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        foodDatabase = FoodDatabaseHelper(this)
+        FoodCatalogSeeder.seedIfEmpty(foodDatabase)
         setContent {
             MaterialTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Forest
-                ) {
-                    MichaKrzychaHome()
+                Surface(Modifier.fillMaxSize(), color = Forest) {
+                    MichaKrzychaHome(foodDatabase)
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (::foodDatabase.isInitialized) foodDatabase.close()
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
+    var goals by remember { mutableStateOf(DailyGoals()) }
+    var showGoalEditor by remember { mutableStateOf(false) }
+    var showFoodCatalog by remember { mutableStateOf(false) }
+    var products by remember { mutableStateOf(database.getAllProducts()) }
+    val entries = remember { mutableStateListOf<FoodEntry>() }
+    var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
+    val totals = entries.fold(NutritionTotals()) { total, entry -> total + entry }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(Forest)
+            .verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("🥗 Micha Krzycha", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Twoje jedzenie. Twoje cele. Twoja kontrola.", color = Pale, fontSize = 13.sp)
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Dzisiejsze kalorie", color = Pale, fontWeight = FontWeight.Medium)
+                Text("${totals.caloriesKcal.toInt()} / ${goals.caloriesKcal} kcal", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Pozostało ${(goals.caloriesKcal - totals.caloriesKcal).coerceAtLeast(0.0).toInt()} kcal · ${remainingPercent(totals.caloriesKcal, goals.caloriesKcal.toDouble())}% celu",
+                    color = Mint, fontSize = 13.sp
+                )
+            }
+        }
+
+        Text("Makroskładniki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MacroCard("Białko", totals.proteinGrams, goals.proteinGrams, Modifier.weight(1f))
+            MacroCard("Tłuszcze", totals.fatGrams, goals.fatGrams, Modifier.weight(1f))
+            MacroCard("Węgle", totals.carbohydratesGrams, goals.carbohydratesGrams, Modifier.weight(1f))
+        }
+
+        Button(onClick = { showFoodCatalog = !showFoodCatalog }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (showFoodCatalog) "Zamknij bazę produktów" else "+ DODAJ JEDZENIE")
+        }
+        if (showFoodCatalog) {
+            FoodCatalog(
+                products = products,
+                database = database,
+                selectedMeal = selectedMeal,
+                onMealChange = { selectedMeal = it },
+                onProductsChanged = { products = database.getAllProducts() },
+                onAddEntry = { product, amount ->
+                    entries.add(FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal))
+                }
+            )
+        }
+
+        Button(onClick = { showGoalEditor = !showGoalEditor }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (showGoalEditor) "Zamknij ustawienia celów" else "Ustaw własne cele")
+        }
+        if (showGoalEditor) GoalEditor(goals) { goals = it; showGoalEditor = false }
+
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Dzisiejsze posiłki", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                MealType.values().forEach { meal ->
+                    val mealCalories = entries.filter { it.meal == meal }.sumOf { it.caloriesKcal }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(meal.label, color = Pale)
+                        Text("${mealCalories.toInt()} kcal", color = Color.White)
+                    }
+                    entries.filter { it.meal == meal }.forEach { entry ->
+                        Text("  • ${entry.product.name} · ${formatAmount(entry.amountGrams)} g", color = Pale, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -53,105 +146,123 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MichaKrzychaHome() {
-    var goals by remember { mutableStateOf(DailyGoals()) }
-    var showGoalEditor by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Forest)
-            .verticalScroll(rememberScrollState())
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = "🥗 Micha Krzycha",
-                color = Color.White,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Twoje jedzenie. Twoje cele. Twoja kontrola.",
-                color = Pale,
-                fontSize = 13.sp
-            )
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ForestCard),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Dzisiejsze kalorie", color = Pale, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                Text("0 / ${goals.caloriesKcal} kcal", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                Text("Pozostało ${goals.caloriesKcal} kcal · 100% celu", color = Mint, fontSize = 13.sp)
-            }
-        }
-
-        Text("Dzienne cele", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            GoalCard("Białko", "${goals.proteinGrams.toInt()} g", Modifier.weight(1f))
-            GoalCard("Tłuszcze", "${goals.fatGrams.toInt()} g", Modifier.weight(1f))
-            GoalCard("Węgle", "${goals.carbohydratesGrams.toInt()} g", Modifier.weight(1f))
-        }
-
-        Button(
-            onClick = { showGoalEditor = !showGoalEditor },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (showGoalEditor) "Zamknij ustawienia celów" else "Ustaw własne cele")
-        }
-
-        if (showGoalEditor) {
-            GoalEditor(goals = goals, onSave = { goals = it; showGoalEditor = false })
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ForestCard),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Dzisiejsze posiłki", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                MealLine("🍳", "Śniadanie")
-                MealLine("🍗", "Obiad")
-                MealLine("🥗", "Kolacja")
-                MealLine("🥛", "Przekąski")
-                Text(
-                    "Dodawanie produktów i wyliczanie spożycia – kolejne etapy rozwoju.",
-                    color = Pale,
-                    fontSize = 12.sp
-                )
-            }
+private fun MacroCard(label: String, consumed: Double, target: Double, modifier: Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = Pale, fontSize = 11.sp)
+            Text("${consumed.toInt()} / ${target.toInt()} g", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("${remainingPercent(consumed, target)}% pozostało", color = Mint, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
-private fun GoalCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = ForestCard),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(Modifier.padding(11.dp)) {
-            Text(title, color = Pale, fontSize = 11.sp)
-            Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+private fun FoodCatalog(
+    products: List<FoodProduct>,
+    database: FoodDatabaseHelper,
+    selectedMeal: MealType,
+    onMealChange: (MealType) -> Unit,
+    onProductsChanged: () -> Unit,
+    onAddEntry: (FoodProduct, Double) -> Unit
+) {
+    var search by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("100") }
+    var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
+    var showAddForm by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(search, { search = it }, label = { Text("Szukaj produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text("Dodaj do posiłku:", color = Pale, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                MealType.values().forEach { meal ->
+                    OutlinedButton(onClick = { onMealChange(meal) }) {
+                        Text(if (selectedMeal == meal) "✓ ${meal.label}" else meal.label, fontSize = 10.sp)
+                    }
+                }
+            }
+            products.filter { it.name.contains(search, ignoreCase = true) }.forEach { product ->
+                val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(product.name, color = Color.White, fontWeight = FontWeight.Medium)
+                        Text("${product.caloriesPer100.toInt()} kcal · B ${product.proteinPer100} g · T ${product.fatPer100} g · W ${product.carbohydratesPer100} g / 100 g", color = Pale, fontSize = 10.sp)
+                    }
+                    OutlinedButton(onClick = {
+                        database.setFavorite(product.id, !favorite.value)
+                        favorite.value = !favorite.value
+                    }) { Text(if (favorite.value) "★" else "☆") }
+                    Button(onClick = { selectedProduct = product; amount = "100"; message = null }) { Text("Wybierz") }
+                }
+            }
+            selectedProduct?.let { product ->
+                Spacer(Modifier.height(4.dp))
+                Text("Wybrano: ${product.name}", color = Mint, fontWeight = FontWeight.Bold)
+                OutlinedTextField(amount, { amount = it }, label = { Text("Ilość w gramach / ml") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                val grams = amount.replace(',', '.').toDoubleOrNull()
+                if (grams != null && grams > 0) {
+                    Text(
+                        "Porcja: ${(product.caloriesPer100 * grams / 100).toInt()} kcal · B ${formatAmount(product.proteinPer100 * grams / 100)} g · T ${formatAmount(product.fatPer100 * grams / 100)} g · W ${formatAmount(product.carbohydratesPer100 * grams / 100)} g",
+                        color = Pale, fontSize = 12.sp
+                    )
+                }
+                Button(
+                    onClick = {
+                        if (grams != null && grams > 0) {
+                            onAddEntry(product, grams)
+                            message = "Dodano do dzisiejszego posiłku."
+                            selectedProduct = null
+                        } else message = "Podaj ilość większą od zera."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Dodaj porcję do dziennika") }
+            }
+            message?.let { Text(it, color = Mint, fontSize = 12.sp) }
+            OutlinedButton(onClick = { showAddForm = !showAddForm }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showAddForm) "Anuluj dodawanie produktu" else "+ Dodaj własny produkt")
+            }
+            if (showAddForm) AddProductForm(
+                onSave = { product ->
+                    if (database.insertProduct(product)) {
+                        onProductsChanged()
+                        showAddForm = false
+                        message = "Produkt zapisany w Twojej bazie."
+                    } else message = "Produkt o tej nazwie już istnieje."
+                }
+            )
         }
     }
 }
 
 @Composable
-private fun MealLine(emoji: String, title: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("$emoji  $title", color = Pale)
-        Text("0 kcal", color = Color.White)
+private fun AddProductForm(onSave: (FoodProduct) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var calories by remember { mutableStateOf("") }
+    var protein by remember { mutableStateOf("") }
+    var fat by remember { mutableStateOf("") }
+    var carbs by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text("Wartości z etykiety na 100 g / 100 ml", color = Color.White, fontWeight = FontWeight.Bold)
+        OutlinedTextField(name, { name = it }, label = { Text("Nazwa produktu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        NumericField("Kalorie (kcal)", calories) { calories = it }
+        NumericField("Białko (g)", protein) { protein = it }
+        NumericField("Tłuszcze (g)", fat) { fat = it }
+        NumericField("Węglowodany (g)", carbs) { carbs = it }
+        error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+        Button(onClick = {
+            val c = calories.toDoubleOrNullFlexible()
+            val p = protein.toDoubleOrNullFlexible()
+            val f = fat.toDoubleOrNullFlexible()
+            val h = carbs.toDoubleOrNullFlexible()
+            if (name.isBlank() || c == null || p == null || f == null || h == null ||
+                c < 0 || p < 0 || f < 0 || h < 0
+            ) error = "Uzupełnij nazwę i poprawne wartości nieujemne."
+            else onSave(FoodProduct(UUID.randomUUID().toString(), name.trim(), c, p, f, h))
+        }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz produkt") }
     }
 }
 
@@ -162,47 +273,37 @@ private fun GoalEditor(goals: DailyGoals, onSave: (DailyGoals) -> Unit) {
     var fat by remember(goals) { mutableStateOf(goals.fatGrams.toString()) }
     var carbs by remember(goals) { mutableStateOf(goals.carbohydratesGrams.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = ForestCard),
-        shape = RoundedCornerShape(18.dp)
-    ) {
+    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Twoje dzienne limity", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            GoalInput("Kalorie (kcal)", calories) { calories = it }
-            GoalInput("Białko (g)", protein) { protein = it }
-            GoalInput("Tłuszcze (g)", fat) { fat = it }
-            GoalInput("Węglowodany (g)", carbs) { carbs = it }
+            NumericField("Kalorie (kcal)", calories) { calories = it }
+            NumericField("Białko (g)", protein) { protein = it }
+            NumericField("Tłuszcze (g)", fat) { fat = it }
+            NumericField("Węglowodany (g)", carbs) { carbs = it }
             error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
-            Button(
-                onClick = {
-                    val c = calories.toIntOrNull()
-                    val p = protein.replace(',', '.').toDoubleOrNull()
-                    val f = fat.replace(',', '.').toDoubleOrNull()
-                    val h = carbs.replace(',', '.').toDoubleOrNull()
-                    if (c == null || p == null || f == null || h == null ||
-                        c <= 0 || p <= 0 || f <= 0 || h <= 0
-                    ) {
-                        error = "Wpisz poprawne wartości większe od zera."
-                    } else {
-                        onSave(DailyGoals(c, p, f, h))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Zapisz cele")
-            }
+            Button(onClick = {
+                val c = calories.toIntOrNull()
+                val p = protein.toDoubleOrNullFlexible()
+                val f = fat.toDoubleOrNullFlexible()
+                val h = carbs.toDoubleOrNullFlexible()
+                if (c == null || p == null || f == null || h == null || c <= 0 || p <= 0 || f <= 0 || h <= 0)
+                    error = "Wpisz poprawne wartości większe od zera."
+                else onSave(DailyGoals(c, p, f, h))
+            }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz cele") }
         }
     }
 }
 
 @Composable
-private fun GoalInput(label: String, value: String, onValueChange: (String) -> Unit) {
+private fun NumericField(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true
+        value = value, onValueChange = onChange, label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     )
 }
+
+private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubleOrNull()
+private fun remainingPercent(consumed: Double, target: Double): Int =
+    if (target <= 0) 0 else (((target - consumed).coerceAtLeast(0.0) / target) * 100).toInt()
+private fun formatAmount(value: Double): String = String.format(java.util.Locale("pl", "PL"), "%.1f", value)
