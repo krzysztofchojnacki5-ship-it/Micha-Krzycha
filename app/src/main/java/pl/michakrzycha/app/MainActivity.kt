@@ -1486,7 +1486,16 @@ private fun FoodCatalog(
             Text("Wyszukaj produkt lokalnie lub online", color = Pale, fontSize = 11.sp)
             OutlinedTextField(
                 value = search,
-                onValueChange = { search = it.take(100) },
+                onValueChange = {
+                    search = it.take(100)
+                    // A product search should not silently inherit filters from category browsing.
+                    if (it.isNotBlank()) {
+                        favoritesOnly = false
+                        basisFilter = "ALL"
+                        benefitCategory = FoodBenefitCategory.ALL
+                        sortMode = "NAME"
+                    }
+                },
                 label = { Text("Szukaj produktu…") },
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
