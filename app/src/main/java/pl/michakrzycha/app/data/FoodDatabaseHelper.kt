@@ -428,8 +428,6 @@ class FoodDatabaseHelper(context: Context) :
                     put("nutrition_basis", product.nutritionBasis.name)
                     product.densityGramsPerMl?.let { put("density_grams_per_ml", it) }
                     encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
-            product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
-            product.stores?.takeIf { it.isNotBlank() }?.let { put("stores", it) }
                     product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
                     product.stores?.takeIf { it.isNotBlank() }?.let { put("stores", it) }
                 }
@@ -493,6 +491,8 @@ class FoodDatabaseHelper(context: Context) :
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
             encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
+            product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
+            product.stores?.takeIf { it.isNotBlank() }?.let { put("stores", it) }
         }
         return try {
             writableDatabase.insertWithOnConflict(
@@ -518,6 +518,8 @@ class FoodDatabaseHelper(context: Context) :
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
             val nutrientJson = encodeNutrientProfile(product.nutrientProfile)
             if (nutrientJson == null) putNull("nutrient_profile_json") else put("nutrient_profile_json", nutrientJson)
+            product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
+            product.stores?.takeIf { it.isNotBlank() }?.let { put("stores", it) }
         }
         return try {
             writableDatabase.update(
