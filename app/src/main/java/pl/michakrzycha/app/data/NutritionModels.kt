@@ -92,3 +92,17 @@ data class SavedFoodPortion(
     val name: String,
     val amountGrams: Double
 )
+
+
+/** Saved reusable meal composition with immutable nutrition snapshots. */
+data class SavedMealTemplate(
+    val id: String,
+    val name: String,
+    val meal: MealType,
+    val items: List<SavedMealTemplateItem>
+)
+
+data class SavedMealTemplateItem(
+    val product: FoodProduct,
+    val amountGrams: Double
+)
