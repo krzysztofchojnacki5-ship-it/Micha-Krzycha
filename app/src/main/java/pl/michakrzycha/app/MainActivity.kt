@@ -313,7 +313,63 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
             )
         }
-@@MEALS@@
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("TWOJE POSIŁKI", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                Text("${entries.size} produktów", color = Pale, fontSize = 11.sp)
+            }
+            MealType.values().forEach { meal ->
+                val mealEntries = entries.filter { it.meal == meal }
+                val mealTotals = DailyNutritionCalculator.sum(mealEntries)
+                var expandedMeal by remember(meal) { mutableStateOf(true) }
+                Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(meal.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("${mealEntries.size} produktów · B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Mint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                TextButton(onClick = { expandedMeal = !expandedMeal }) { Text(if (expandedMeal) "Zwiń⌃" else "Rozwiń⌄") }
+                            }
+                        }
+                        if (expandedMeal && mealEntries.isNotEmpty()) {
+                            Text("B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
+                            mealEntries.forEach { entry ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(entry.product.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text("${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${entry.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 11.sp)
+                                        Text("B ${formatAmount(entry.proteinGrams)} g · T ${formatAmount(entry.fatGrams)} g · W ${formatAmount(entry.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
+                                            OutlinedButton(onClick = {
+                                                val nextAmount = entry.amountGrams - 10.0
+                                                if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
+                                                    val index = entries.indexOfFirst { it.id == entry.id }
+                                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
+                                                }
+                                            }, enabled = entry.amountGrams > 10.0, modifier = Modifier.weight(0.7f)) { Text("−10") }
+                                            OutlinedButton(onClick = {
+                                                val nextAmount = entry.amountGrams + 10.0
+                                                if (database.updateEntryAmount(entry.id, nextAmount)) {
+                                                    val index = entries.indexOfFirst { it.id == entry.id }
+                                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
+                                                }
+                                            }, modifier = Modifier.weight(0.7f)) { Text("+10") }
+                                            OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("Jeszcze nic tu nie ma. Dodaj produkt do tego posiłku.", color = Pale, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
                 }
                 "WAGA" -> {
         BodyWeightCard(
