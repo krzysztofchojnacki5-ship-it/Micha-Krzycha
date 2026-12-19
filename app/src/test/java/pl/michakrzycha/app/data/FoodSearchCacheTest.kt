@@ -1,0 +1,67 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FoodSearchCacheTest {
+
+    private fun product(id: String = "cached-food") = FoodProduct(
+        id = id,
+        name = "Produkt z pamięci",
+        caloriesPer100 = 100.0,
+        proteinPer100 = 10.0,
+        fatPer100 = 2.0,
+        carbohydratesPer100 = 12.0
+    )
+
+    @Test
+    fun normalizedQueriesShareOneFreshEntry() {
+        FoodSearchCache.clear()
+        FoodSearchCache.put("  Jogurt   naturalny ", listOf(product()), nowMillis = 1_000L)
+
+        assertEquals(
+            listOf(product()),
+            FoodSearchCache.get("jogurt naturalny", nowMillis = 2_000L)
+        )
+        assertEquals(1, FoodSearchCache.size())
+    }
+
+    @Test
+    fun positiveResultsExpireAfterTenMinutesButRemainAvailableAsStale() {
+        FoodSearchCache.clear()
+        FoodSearchCache.put("jajko", listOf(product()), nowMillis = 10_000L)
+
+        assertNull(FoodSearchCache.get("jajko", nowMillis = 610_000L))
+        assertEquals(listOf(product()), FoodSearchCache.getStale("jajko", nowMillis = 610_000L))
+        assertNull(FoodSearchCache.getStale("jajko", nowMillis = 87_010_000L))
+    }
+
+    @Test
+    fun emptyResultsHaveShortTtlAndAreNeverReturnedAsStale() {
+        FoodSearchCache.clear()
+        FoodSearchCache.put("nieistniejacy produkt", emptyList(), nowMillis = 5_000L)
+
+        assertTrue(FoodSearchCache.get("nieistniejacy produkt", nowMillis = 94_999L)!!.isEmpty())
+        assertNull(FoodSearchCache.get("nieistniejacy produkt", nowMillis = 95_000L))
+        assertNull(FoodSearchCache.getStale("nieistniejacy produkt", nowMillis = 95_000L))
+    }
+
+    @Test
+    fun cacheRejectsOversizedEntriesAndEvictsLeastRecentlyUsedQuery() {
+        FoodSearchCache.clear()
+        repeat(40) { index ->
+            FoodSearchCache.put("produkt $index", listOf(product("id-$index")), nowMillis = 1_000L)
+        }
+        // Touch the first key so the second one becomes the least recently used entry.
+        assertFalse(FoodSearchCache.get("produkt 0", nowMillis = 2_000L).isNullOrEmpty())
+        FoodSearchCache.put("nowy produkt", listOf(product("new")), nowMillis = 3_000L)
+
+        assertEquals(40, FoodSearchCache.size())
+        assertNull(FoodSearchCache.get("produkt 1", nowMillis = 4_000L))
+        assertFalse(FoodSearchCache.get("produkt 0", nowMillis = 4_000L).isNullOrEmpty())
+        assertFalse(FoodSearchCache.put("za dużo", List(101) { product("too-$it") }, nowMillis = 5_000L))
+    }
+}
