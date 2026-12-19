@@ -219,7 +219,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     Text("🥗 MICHA KRZYCHA", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Jedz świadomie. Trzymaj swój kurs.", color = Pale, fontSize = 11.sp)
                 }
-                Text("0.2.1", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("v${BuildConfig.VERSION_NAME}", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
         val navigationTabs = listOf(
