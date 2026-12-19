@@ -1481,6 +1481,47 @@ private fun FoodCatalog(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
+                Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
+            }
+            if (visibleOnlineProducts.isNotEmpty()) {
+                Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}" + (onlineSearchTerm?.let { " · zapytanie: $it" } ?: ""), color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                visibleOnlineProducts.forEach { remote ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(remote.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("${remote.caloriesPer100.toInt()} kcal · B ${formatAmount(remote.proteinPer100)} g · T ${formatAmount(remote.fatPer100)} g · W ${formatAmount(remote.carbohydratesPer100)} g / 100 ${if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                            Text(
+                                "Mikroskładniki: ${remote.nutrientProfile.availableNutrientCount}/11 (${remote.nutrientProfile.nutrientCoveragePercent}%)" +
+                                    (remote.nutrientProfile.availableNutrientLabels.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " · $it" } ?: " · brak danych"),
+                                color = Pale, fontSize = 9.sp
+                            )
+                            FoodBenefitCategories.categoriesFor(remote).takeIf { it.isNotEmpty() }?.let { categories ->
+                                Text("Kategorie składu: " + categories.joinToString(" · ") { it.title }, color = Mint, fontSize = 10.sp)
+                            }
+                            FoodBenefitCategories.evidenceFor(remote, benefitCategory).takeIf { it.isNotEmpty() }?.let { evidence ->
+                                Text("Dopasowanie: " + evidence.joinToString(" · "), color = Pale, fontSize = 10.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    val inserted = database.insertProduct(remote)
+                                    onProductsChanged()
+                                    selectedProduct = remote
+                                    amount = database.getLastUsedAmount(remote.id)?.let(::formatAmount) ?: "100"
+                                    amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                    unitWeight = remote.unitWeightGrams?.toString() ?: ""
+                                    message = if (inserted) "Produkt zapisany w lokalnej bazie. Ustaw porcję i dodaj ją do wybranego posiłku." else "Produkt wybrany. Ustaw porcję i dodaj ją do wybranego posiłku."
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Wybierz i ustaw porcję") }
+                        }
+                    }
+                }
+            }
+            if (onlineProducts.isNotEmpty()) {
+                Text("Dane pochodzą z Open Food Facts. Sprawdź etykietę produktu, bo wpisy społeczności mogą zawierać błędy.", color = Pale, fontSize = 10.sp)
+            }
+            Text("Dodawanie krok po kroku: wybierz produkt (lub zapisz własny), ustaw ilość i naciśnij „Dodaj porcję do dziennika”. Samo wyszukiwanie online nie dodaje jeszcze wpisu do dziennika.", color = Pale, fontSize = 11.sp)
             OutlinedButton(
                 onClick = { mealPhotoPicker.launch("image/*") },
                 enabled = !preparingMealPhoto && !analyzingMealPhoto,
@@ -1813,47 +1854,6 @@ private fun FoodCatalog(
                     Text("  Przeszukuję Open Food Facts…", color = Pale, fontSize = 11.sp)
                 }
             }
-            if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
-                Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
-            }
-            if (visibleOnlineProducts.isNotEmpty()) {
-                Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}" + (onlineSearchTerm?.let { " · zapytanie: $it" } ?: ""), color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                visibleOnlineProducts.forEach { remote ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(remote.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("${remote.caloriesPer100.toInt()} kcal · B ${formatAmount(remote.proteinPer100)} g · T ${formatAmount(remote.fatPer100)} g · W ${formatAmount(remote.carbohydratesPer100)} g / 100 ${if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
-                            Text(
-                                "Mikroskładniki: ${remote.nutrientProfile.availableNutrientCount}/11 (${remote.nutrientProfile.nutrientCoveragePercent}%)" +
-                                    (remote.nutrientProfile.availableNutrientLabels.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " · $it" } ?: " · brak danych"),
-                                color = Pale, fontSize = 9.sp
-                            )
-                            FoodBenefitCategories.categoriesFor(remote).takeIf { it.isNotEmpty() }?.let { categories ->
-                                Text("Kategorie składu: " + categories.joinToString(" · ") { it.title }, color = Mint, fontSize = 10.sp)
-                            }
-                            FoodBenefitCategories.evidenceFor(remote, benefitCategory).takeIf { it.isNotEmpty() }?.let { evidence ->
-                                Text("Dopasowanie: " + evidence.joinToString(" · "), color = Pale, fontSize = 10.sp)
-                            }
-                            Button(
-                                onClick = {
-                                    val inserted = database.insertProduct(remote)
-                                    onProductsChanged()
-                                    selectedProduct = remote
-                                    amount = database.getLastUsedAmount(remote.id)?.let(::formatAmount) ?: "100"
-                                    amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                    unitWeight = remote.unitWeightGrams?.toString() ?: ""
-                                    message = if (inserted) "Produkt zapisany w lokalnej bazie. Ustaw porcję i dodaj ją do wybranego posiłku." else "Produkt wybrany. Ustaw porcję i dodaj ją do wybranego posiłku."
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Wybierz i ustaw porcję") }
-                        }
-                    }
-                }
-            }
-            if (onlineProducts.isNotEmpty()) {
-                Text("Dane pochodzą z Open Food Facts. Sprawdź etykietę produktu, bo wpisy społeczności mogą zawierać błędy.", color = Pale, fontSize = 10.sp)
-            }
-            Text("Dodawanie krok po kroku: wybierz produkt (lub zapisz własny), ustaw ilość i naciśnij „Dodaj porcję do dziennika”. Samo wyszukiwanie online nie dodaje jeszcze wpisu do dziennika.", color = Pale, fontSize = 11.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (favoritesOnly) {
                     Button(onClick = { favoritesOnly = false }, modifier = Modifier.weight(1f)) { Text("★ Ulubione · aktywne") }
