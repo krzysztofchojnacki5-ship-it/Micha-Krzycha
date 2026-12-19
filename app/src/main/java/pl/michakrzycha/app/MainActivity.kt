@@ -119,10 +119,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
     var editAmount by remember { mutableStateOf("") }
-    var waterGoal by remember { mutableIntStateOf(database.getWaterGoal()) }
-    var waterTotal by remember { mutableIntStateOf(database.getWaterTotal(selectedDate.toString())) }
-    var waterEntries by remember { mutableStateOf(database.getWaterEntries(selectedDate.toString())) }
-    var waterGoalInput by remember { mutableStateOf(waterGoal.toString()) }
     var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -135,12 +131,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
     }
 
-    val bodyWeightExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(pendingBodyWeightCsv) }
-                ?: error("Nie udało się otworzyć pliku.")
-        }
-    }
+
 
     LaunchedEffect(historyDays, goals, historyRefresh) {
         val through = LocalDate.now()
@@ -153,8 +144,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     LaunchedEffect(selectedDate) {
         entries.clear()
         entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-        waterEntries = database.getWaterEntries(selectedDate.toString())
-        waterTotal = database.getWaterTotal(selectedDate.toString())
     }
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
@@ -241,41 +230,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             MacroCard("Tłuszcze", summary.fat, Modifier.weight(1f))
             MacroCard("Węgle", summary.carbohydrates, Modifier.weight(1f))
         }
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Nawodnienie", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(waterTotal.toString() + " ml / " + waterGoal + " ml", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                ProgressBar(waterTotal.toDouble() / waterGoal.coerceAtLeast(1))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(waterGoalInput, { waterGoalInput = it }, label = { Text("Cel w ml") }, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedButton(onClick = {
-                        val goal = waterGoalInput.toIntOrNull()
-                        if (goal != null && database.saveWaterGoal(goal)) waterGoal = goal
-                    }) { Text("Zapisz cel") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(150, 250, 500).forEach { amount ->
-                        OutlinedButton(onClick = {
-                            if (database.addWaterEntry(selectedDate.toString(), amount) != null) {
-                                waterEntries = database.getWaterEntries(selectedDate.toString())
-                                waterTotal = database.getWaterTotal(selectedDate.toString())
-                            }
-                        }) { Text("+" + amount + " ml") }
-                    }
-                }
-                waterEntries.take(5).forEach { (id, amount) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(amount.toString() + " ml", color = Pale, fontSize = 12.sp)
-                        TextButton(onClick = {
-                            if (database.deleteWaterEntry(id)) {
-                                waterEntries = database.getWaterEntries(selectedDate.toString())
-                                waterTotal = database.getWaterTotal(selectedDate.toString())
-                            }
-                        }) { Text("Usuń") }
-                    }
-                }
-            }
-        }
+
 
         Button(onClick = { showFoodCatalog = !showFoodCatalog }, modifier = Modifier.fillMaxWidth()) {
             Text(if (showFoodCatalog) "Zamknij bazę produktów" else "+ DODAJ JEDZENIE")
