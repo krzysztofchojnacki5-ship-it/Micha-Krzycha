@@ -107,12 +107,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var waterTotal by remember { mutableIntStateOf(database.getWaterTotal(selectedDate.toString())) }
     var waterEntries by remember { mutableStateOf(database.getWaterEntries(selectedDate.toString())) }
     var waterGoalInput by remember { mutableStateOf(waterGoal.toString()) }
+    var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
-                    writer.write(buildJournalCsv(selectedDate.toString(), entries.toList()))
+                    writer.write(buildJournalCsvRows(pendingExportRows))
                 } ?: error("Nie udało się otworzyć pliku.")
             }
         }
@@ -266,8 +267,25 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             }
         }
 
-        OutlinedButton(onClick = { exportLauncher.launch("micha_krzycha_${selectedDate}.csv") }, modifier = Modifier.fillMaxWidth()) {
-            Text("Eksportuj dziennik dnia do CSV")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = {
+                pendingExportRows = entries.map { selectedDate.toString() to it }
+                exportLauncher.launch("micha_krzycha_${selectedDate}.csv")
+            }, modifier = Modifier.fillMaxWidth()) { Text("Eksportuj wybrany dzień do CSV") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val from = selectedDate.minusDays(6)
+                    pendingExportRows = database.getEntriesBetweenDates(from.toString(), selectedDate.toString())
+                        .flatMap { (date, rows) -> rows.map { date to it } }
+                    exportLauncher.launch("micha_krzycha_7_dni_do_${selectedDate}.csv")
+                }, modifier = Modifier.weight(1f)) { Text("Eksport 7 dni") }
+                OutlinedButton(onClick = {
+                    val from = selectedDate.minusDays(29)
+                    pendingExportRows = database.getEntriesBetweenDates(from.toString(), selectedDate.toString())
+                        .flatMap { (date, rows) -> rows.map { date to it } }
+                    exportLauncher.launch("micha_krzycha_30_dni_do_${selectedDate}.csv")
+                }, modifier = Modifier.weight(1f)) { Text("Eksport 30 dni") }
+            }
         }
 
         Button(onClick = { showGoalEditor = !showGoalEditor }, modifier = Modifier.fillMaxWidth()) {
@@ -699,13 +717,13 @@ private fun remainingPercent(consumed: Double, target: Double): Int =
 private fun formatAmount(value: Double): String = String.format(java.util.Locale("pl", "PL"), "%.1f", value)
 
 
-private fun buildJournalCsv(date: String, entries: List<FoodEntry>): String {
+private fun buildJournalCsvRows(entries: List<Pair<String, FoodEntry>>): String {
     fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
     val header = listOf("Data", "Posiłek", "Produkt", "Ilość_g_ml", "Kalorie_kcal", "Białko_g", "Tłuszcze_g", "Węglowodany_g")
-    val rows = entries.map { entry ->
+    val rows = entries.map { (date, entry) ->
         listOf(date, entry.meal.label, entry.product.name, entry.amountGrams.toString(),
             entry.caloriesKcal.toString(), entry.proteinGrams.toString(),
             entry.fatGrams.toString(), entry.carbohydratesGrams.toString())
     }
-    return (listOf(header) + rows).joinToString("\r\n") { row -> row.joinToString(";") { cell(it) } }
+    return "\uFEFF" + (listOf(header) + rows).joinToString("\r\n") { row -> row.joinToString(";") { cell(it) } }
 }
