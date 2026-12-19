@@ -49,4 +49,40 @@ object FoodBenefitCategories {
 
     fun categoriesFor(product: FoodProduct): List<FoodBenefitCategory> =
         FoodBenefitCategory.values().filter { it != FoodBenefitCategory.ALL && matches(product, it) }
+
+    /** Returns the measured nutrient values that caused a product to match the selected filter. */
+    fun evidenceFor(product: FoodProduct, category: FoodBenefitCategory): List<String> {
+        if (category == FoodBenefitCategory.ALL || !matches(product, category)) return emptyList()
+        val profile = product.nutrientProfile
+        val liquid = product.nutritionBasis == NutritionBasis.MILLILITERS
+        val scale = if (liquid) 0.5 else 1.0
+        val basis = if (liquid) "100 ml" else "100 g"
+        fun amount(label: String, value: Double?, threshold: Double, unit: String): String? =
+            if (value != null && value >= threshold * scale)
+                "$label: ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} $unit / $basis"
+            else null
+
+        return when (category) {
+            FoodBenefitCategory.ALL -> emptyList()
+            FoodBenefitCategory.DIGESTION -> listOfNotNull(amount("Błonnik", profile.fiberGrams, 6.0, "g"))
+            FoodBenefitCategory.HEART -> listOfNotNull(amount("Potas", profile.potassiumMg, 300.0, "mg"))
+            FoodBenefitCategory.BONES -> listOfNotNull(
+                amount("Wapń", profile.calciumMg, 120.0, "mg"),
+                amount("Witamina D", profile.vitaminDMicrograms, 0.75, "µg")
+            )
+            FoodBenefitCategory.BLOOD -> listOfNotNull(
+                amount("Żelazo", profile.ironMg, 2.1, "mg"),
+                amount("Witamina B12", profile.vitaminB12Micrograms, 0.375, "µg")
+            )
+            FoodBenefitCategory.IMMUNITY -> listOfNotNull(
+                amount("Witamina C", profile.vitaminCMg, 12.0, "mg"),
+                amount("Witamina D", profile.vitaminDMicrograms, 0.75, "µg")
+            )
+            FoodBenefitCategory.MUSCLES -> listOfNotNull(
+                amount("Potas", profile.potassiumMg, 300.0, "mg"),
+                amount("Magnez", profile.magnesiumMg, 56.25, "mg"),
+                amount("Białko", product.proteinPer100, 12.0, "g")
+            )
+        }
+    }
 }
