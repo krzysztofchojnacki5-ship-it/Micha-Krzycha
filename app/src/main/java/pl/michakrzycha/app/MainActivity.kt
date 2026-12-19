@@ -558,20 +558,19 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
             }
         }
-    }
-
-    recentlyDeletedEntry?.let { (deletedEntry, deletedDate) ->
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Usunięto: ${deletedEntry.product.name}", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = {
-                    val restored = database.insertEntry(deletedEntry, deletedDate.toString())
-                    if (restored) {
-                        if (selectedDate == deletedDate) entries.add(deletedEntry)
-                        historyRefresh++
-                    }
-                    recentlyDeletedEntry = null
-                }) { Text("Cofnij") }
+        recentlyDeletedEntry?.let { (deletedEntry, deletedDate) ->
+            Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Usunięto: ${deletedEntry.product.name}", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        val restored = database.insertEntry(deletedEntry, deletedDate.toString())
+                        if (restored) {
+                            if (selectedDate == deletedDate) entries.add(deletedEntry)
+                            historyRefresh++
+                        }
+                        recentlyDeletedEntry = null
+                    }) { Text("Cofnij") }
+                }
             }
         }
     }
