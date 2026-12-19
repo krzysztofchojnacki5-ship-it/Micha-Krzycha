@@ -15,7 +15,11 @@ object FoodProductSearchRanking {
         val query = normalize(rawQuery)
         if (query.isBlank()) return products.distinctBy { it.id }
         val terms = query.split(' ').filter(String::isNotBlank)
-        return products.distinctBy { it.id }
+        val deduplicated = products.distinctBy { product ->
+            product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { "ean:$it" }
+                ?: "name:" + normalize(product.name)
+        }
+        return deduplicated
             .mapIndexed { index, product -> Triple(product, score(product, query, terms), index) }
             .sortedWith(compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
                 .thenBy { it.third })
