@@ -1,0 +1,41 @@
+package pl.michakrzycha.app.data
+
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class BodyWeightTrendCalculatorTest {
+    private val today = LocalDate.of(2026, 12, 19)
+
+    @Test
+    fun averageUsesOnlyRecordedMeasurementsInsideRange() {
+        val entries = listOf(
+            BodyWeightEntry("old", today.minusDays(8), 90.0),
+            BodyWeightEntry("a", today.minusDays(3), 89.5),
+            BodyWeightEntry("b", today.minusDays(1), 89.0),
+            BodyWeightEntry("future", today.plusDays(1), 88.0)
+        )
+
+        assertEquals(89.25, BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)!!, 0.0001)
+    }
+
+    @Test
+    fun changeUsesChronologicalFirstAndLastMeasurements() {
+        val entries = listOf(
+            BodyWeightEntry("later", today.minusDays(1), 88.8),
+            BodyWeightEntry("earlier", today.minusDays(5), 90.0)
+        )
+
+        assertEquals(-1.2, BodyWeightTrendCalculator.change(entries, today.minusDays(6), today)!!, 0.0001)
+    }
+
+    @Test
+    fun averageAndChangeAreNullWithoutEnoughMeasurements() {
+        val entries = listOf(BodyWeightEntry("one", today, 85.0))
+
+        assertEquals(85.0, BodyWeightTrendCalculator.average(entries, today, today)!!, 0.0001)
+        assertNull(BodyWeightTrendCalculator.change(entries, today, today))
+        assertNull(BodyWeightTrendCalculator.average(emptyList(), today.minusDays(6), today))
+    }
+}
