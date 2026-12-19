@@ -318,21 +318,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 MacroCard("WĘGLOWODANY", summary.carbohydrates, Modifier.weight(1f))
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("ROZKŁAD NA POSIŁKI", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                DailyNutritionCalculator.breakdownByMeal(entries).forEach { meal ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(meal.meal.label, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "${meal.totals.caloriesKcal.toInt()} kcal · B ${formatAmount(meal.totals.proteinGrams)} g",
-                            color = Mint, fontSize = 10.sp
-                        )
-                        Text("${meal.calorieSharePercent}% kcal", color = Pale, fontSize = 9.sp, modifier = Modifier.padding(start = 6.dp))
-                    }
-                }
-            }
-        }
                     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
                         val latestWeight = bodyWeightEntries.maxByOrNull { it.date }
                         val bmiProfile = userProfile.copy(weightKg = latestWeight?.weightKg ?: userProfile.weightKg)
@@ -1018,7 +1003,14 @@ private fun NutritionHistoryCard(
     var productSearchMessage by remember { mutableStateOf<String?>(null) }
     var searchingProducts by remember { mutableStateOf(false) }
     var productSearchRequestId by remember { mutableIntStateOf(0) }
+    var selectedDayMealBreakdown by remember { mutableStateOf<List<MealNutritionBreakdown>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(referenceDate) {
+        val dayEntries = withContext(Dispatchers.IO) {
+            database.getEntriesForDate(referenceDate.toString())
+        }
+        selectedDayMealBreakdown = DailyNutritionCalculator.breakdownByMeal(dayEntries)
+    }
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Historia i statystyki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -1124,6 +1116,16 @@ private fun NutritionHistoryCard(
                 }
                 Text("Kalorie w kolejnych dniach · linia = Twój cel", color = Pale, fontSize = 11.sp)
                 CaloriesHistoryChart(summary.points, calorieTarget)
+                Text("Rozkład kalorii i białka · ${referenceDate}", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                selectedDayMealBreakdown.forEach { meal ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(meal.meal.label, color = Color.White, fontSize = 10.sp)
+                        Text(
+                            "${meal.totals.caloriesKcal.toInt()} kcal · B ${formatAmount(meal.totals.proteinGrams)} g · ${meal.calorieSharePercent}% kcal",
+                            color = Mint, fontSize = 10.sp
+                        )
+                    }
+                }
             }
         }
     }
