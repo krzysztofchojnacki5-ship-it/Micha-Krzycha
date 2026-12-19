@@ -72,7 +72,7 @@ class MealPhotoVisualLabelTest {
                 MealPhotoVisualLabel("Invalid", Double.NaN)
             )
         )
-        assertEquals(listOf("Vegetable", "Food"), selected.map { it.rawLabel })
+        assertEquals(listOf("Vegetable", "food"), selected.map { it.rawLabel })
     }
 
     @Test
