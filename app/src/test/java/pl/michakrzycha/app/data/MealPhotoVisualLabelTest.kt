@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class MealPhotoVisualLabelTest {
 
@@ -35,6 +36,17 @@ class MealPhotoVisualLabelTest {
     @Test
     fun unknownLabelsKeepOriginalModelText() {
         assertEquals("Bowl", MealPhotoVisualLabel("Bowl", 0.75).displayName)
+    }
+
+    @Test
+    fun labelNormalizationIsIndependentOfDeviceLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertEquals("Ryby", MealPhotoVisualLabel("FISH", 0.8).displayName)
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test
