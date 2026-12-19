@@ -2478,7 +2478,7 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
             OutlinedButton(onClick = { basis = NutritionBasis.MILLILITERS }) { Text(if (basis == NutritionBasis.MILLILITERS) "✓ na 100 ml" else "na 100 ml") }
         }
         NumericField("Masa 1 sztuki (g) · opcjonalnie", unitWeight) { unitWeight = it }
-        OutlinedTextField(barcode, { barcode = it.filter(Char::isDigit).take(32) }, label = { Text("Kod kreskowy EAN · opcjonalnie") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(barcode, { barcode = it.filter(Char::isDigit).take(14) }, label = { Text("Kod kreskowy EAN/UPC · opcjonalnie") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         if (basis == NutritionBasis.MILLILITERS) {
             NumericField("Gęstość (g/ml) · potrzebna do przeliczania sztuk", density) { density = it }
             Text("Nie zakładamy, że każdy płyn waży tyle samo co woda. Wpisz gęstość z wiarygodnego źródła, jeśli chcesz liczyć sztuki lub przeliczać g↔ml.", color = Pale, fontSize = 10.sp)
