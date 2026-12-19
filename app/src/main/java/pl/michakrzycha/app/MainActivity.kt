@@ -723,19 +723,19 @@ private fun BodyWeightCard(
             message?.let { Text(it, color = Pale, fontSize = 11.sp) }
         }
     }
-    pendingWeightOverwrite?.let { (date, value) ->
-        val previousValue = entries.firstOrNull { it.date == date }?.weightKg
+    val overwriteRequest = pendingWeightOverwrite
+    if (overwriteRequest != null) {
+        val overwriteDate = overwriteRequest.first
+        val overwriteValue = overwriteRequest.second
+        val previousValue = entries.firstOrNull { it.date == overwriteDate }?.weightKg
+        val previousValueText = if (previousValue == null) "—" else String.format(java.util.Locale("pl", "PL"), "%.2f", previousValue)
         AlertDialog(
             onDismissRequest = { pendingWeightOverwrite = null },
             title = { Text("Zastąpić pomiar z tej daty?") },
-            text = {
-                Text(
-                    "Dla $date masz już zapisane ${previousValue?.let { String.format(java.util.Locale("pl", "PL"), "%.2f", it) } ?: "—"} kg. Nowy pomiar to ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} kg. Potwierdź, jeśli chcesz zastąpić poprzednią wartość."
-                )
-            },
+            text = { Text("Dla $overwriteDate masz już zapisane $previousValueText kg. Nowy pomiar to ${String.format(java.util.Locale("pl", "PL"), "%.2f", overwriteValue)} kg. Potwierdź, jeśli chcesz zastąpić poprzednią wartość.") },
             confirmButton = {
                 TextButton(onClick = {
-                    if (onSave(date, value)) {
+                    if (onSave(overwriteDate, overwriteValue)) {
                         weightInput = ""
                         dateInput = today.toString()
                         message = "Zastąpiono pomiar z wybranej daty."
