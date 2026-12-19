@@ -106,6 +106,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var waterGoal by remember { mutableIntStateOf(database.getWaterGoal()) }
     var waterTotal by remember { mutableIntStateOf(database.getWaterTotal(selectedDate.toString())) }
     var waterEntries by remember { mutableStateOf(database.getWaterEntries(selectedDate.toString())) }
+    var waterGoalInput by remember { mutableStateOf(waterGoal.toString()) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
@@ -183,6 +184,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Text("Nawodnienie", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(waterTotal.toString() + " ml / " + waterGoal + " ml", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 ProgressBar(waterTotal.toDouble() / waterGoal.coerceAtLeast(1))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(waterGoalInput, { waterGoalInput = it }, label = { Text("Cel w ml") }, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedButton(onClick = {
+                        val goal = waterGoalInput.toIntOrNull()
+                        if (goal != null && database.saveWaterGoal(goal)) waterGoal = goal
+                    }) { Text("Zapisz cel") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(150, 250, 500).forEach { amount ->
                         OutlinedButton(onClick = {
