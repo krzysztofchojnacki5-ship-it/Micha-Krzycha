@@ -54,7 +54,7 @@ object FoodSearchCache {
         nowMillis: Long = System.currentTimeMillis()
     ): Boolean {
         val key = normalizeQuery(query) ?: return false
-        if (products.size > 50) return false
+        if (products.size > 100) return false
         val snapshot = products.toList()
         val ttl = if (snapshot.isEmpty()) EMPTY_TTL_MILLIS else RESULT_TTL_MILLIS
         val expiresAt = nowMillis + ttl
