@@ -429,6 +429,7 @@ class FoodDatabaseHelper(context: Context) :
             .replace(Regex("\\s+"), " ")
 
     fun insertProduct(product: FoodProduct): Boolean {
+        if (!product.hasPlausibleMacroTotal) return false
         val values = ContentValues().apply {
             put("id", product.id.ifBlank { UUID.randomUUID().toString() })
             put("name", product.name.trim())
@@ -453,6 +454,7 @@ class FoodDatabaseHelper(context: Context) :
 
     /** Updates catalogue values only; journal snapshots remain unchanged. */
     fun updateProduct(product: FoodProduct): Boolean {
+        if (!product.hasPlausibleMacroTotal) return false
         val values = ContentValues().apply {
             put("name", product.name.trim())
             put("calories", product.caloriesPer100)
