@@ -1,0 +1,86 @@
+package pl.michakrzycha.app.data
+
+/**
+ * Daily targets are user-defined. Values are intentionally not tied to one person's profile.
+ */
+data class DailyGoals(
+    val caloriesKcal: Int = 2000,
+    val proteinGrams: Double = 120.0,
+    val fatGrams: Double = 70.0,
+    val carbohydratesGrams: Double = 250.0
+) {
+    fun isValid(): Boolean =
+        caloriesKcal > 0 &&
+            proteinGrams > 0.0 &&
+            fatGrams > 0.0 &&
+            carbohydratesGrams > 0.0
+}
+
+/** Nutritional values are stored per 100 g (or 100 ml for liquids). */
+data class FoodProduct(
+    val id: String,
+    val name: String,
+    val caloriesPer100: Double,
+    val proteinPer100: Double,
+    val fatPer100: Double,
+    val carbohydratesPer100: Double
+) {
+    init {
+        require(name.isNotBlank())
+        require(caloriesPer100 >= 0.0)
+        require(proteinPer100 >= 0.0)
+        require(fatPer100 >= 0.0)
+        require(carbohydratesPer100 >= 0.0)
+    }
+}
+
+/** A consumed amount of a product, measured in grams or millilitres. */
+data class FoodEntry(
+    val id: String,
+    val product: FoodProduct,
+    val amountGrams: Double,
+    val meal: MealType
+) {
+    init {
+        require(amountGrams > 0.0)
+    }
+
+    private fun scale(valuePer100: Double): Double = valuePer100 * amountGrams / 100.0
+
+    val caloriesKcal: Double get() = scale(product.caloriesPer100)
+    val proteinGrams: Double get() = scale(product.proteinPer100)
+    val fatGrams: Double get() = scale(product.fatPer100)
+    val carbohydratesGrams: Double get() = scale(product.carbohydratesPer100)
+}
+
+enum class MealType(val label: String) {
+    BREAKFAST("Śniadanie"),
+    LUNCH("Obiad"),
+    DINNER("Kolacja"),
+    SNACK("Przekąska")
+}
+
+data class NutritionTotals(
+    val caloriesKcal: Double = 0.0,
+    val proteinGrams: Double = 0.0,
+    val fatGrams: Double = 0.0,
+    val carbohydratesGrams: Double = 0.0
+) {
+    operator fun plus(entry: FoodEntry) = NutritionTotals(
+        caloriesKcal + entry.caloriesKcal,
+        proteinGrams + entry.proteinGrams,
+        fatGrams + entry.fatGrams,
+        carbohydratesGrams + entry.carbohydratesGrams
+    )
+}
+
+data class NutrientProgress(
+    val consumed: Double,
+    val target: Double
+) {
+    val remaining: Double get() = (target - consumed).coerceAtLeast(0.0)
+    val consumedPercent: Int
+        get() = if (target <= 0.0) 0 else ((consumed / target) * 100).toInt().coerceIn(0, 100)
+    val remainingPercent: Int
+        get() = if (target <= 0.0) 0 else ((remaining / target) * 100).toInt().coerceIn(0, 100)
+}
