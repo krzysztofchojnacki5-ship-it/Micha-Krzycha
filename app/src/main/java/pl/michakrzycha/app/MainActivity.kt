@@ -635,7 +635,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf(50, 100, 150, 200).forEach { preset ->
                             OutlinedButton(onClick = { editAmount = preset.toString(); editAmountError = null }, modifier = Modifier.weight(1f)) {
-                                Text("${preset}", fontSize = 10.sp)
+                                Text("$preset ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 9.sp)
                             }
                         }
                     }
@@ -1267,6 +1267,24 @@ private fun FoodCatalog(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("DODAJ DO POSIŁKU", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        MealType.values().forEach { meal ->
+                            if (selectedMeal == meal) {
+                                Button(onClick = { onMealChange(meal) }, modifier = Modifier.weight(1f)) {
+                                    Text("✓\n${meal.label}", fontSize = 9.sp, maxLines = 2)
+                                }
+                            } else {
+                                OutlinedButton(onClick = { onMealChange(meal) }, modifier = Modifier.weight(1f)) {
+                                    Text(meal.label, fontSize = 9.sp, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (search.isBlank() && suggestedProducts.isNotEmpty()) {
                 Text("OSTATNIO I NAJCZĘŚCIEJ WYBIERANE", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 suggestedProducts.forEach { suggestion ->
@@ -1485,24 +1503,6 @@ private fun FoodCatalog(
                 Text("Dane pochodzą z Open Food Facts. Sprawdź etykietę produktu, bo wpisy społeczności mogą zawierać błędy.", color = Pale, fontSize = 10.sp)
             }
             Text("Dodawanie krok po kroku: wybierz produkt (lub zapisz własny), ustaw ilość i naciśnij „Dodaj porcję do dziennika”. Samo wyszukiwanie online nie dodaje jeszcze wpisu do dziennika.", color = Pale, fontSize = 11.sp)
-            Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("DODAJ DO POSIŁKU", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        MealType.values().forEach { meal ->
-                            if (selectedMeal == meal) {
-                                Button(onClick = { onMealChange(meal) }, modifier = Modifier.weight(1f)) {
-                                    Text("✓\n${meal.label}", fontSize = 9.sp, maxLines = 2)
-                                }
-                            } else {
-                                OutlinedButton(onClick = { onMealChange(meal) }, modifier = Modifier.weight(1f)) {
-                                    Text(meal.label, fontSize = 9.sp, maxLines = 2)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (favoritesOnly) {
                     Button(onClick = { favoritesOnly = false }, modifier = Modifier.weight(1f)) { Text("★ Ulubione · aktywne") }
@@ -1647,7 +1647,7 @@ private fun FoodCatalog(
                                     message = null
                                 },
                                 modifier = Modifier.weight(1.3f)
-                            ) { Text("Wybierz produkt") }
+                            ) { Text("Wybierz do: ${selectedMeal.label}") }
                         }
                     }
                 }
@@ -1668,6 +1668,7 @@ private fun FoodCatalog(
                     ) {
                         Text("WYBRANY PRODUKT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(product.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        Text("Dodajesz do: ${selectedMeal.label}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text("Wartości na 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}: ${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 10.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
