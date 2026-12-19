@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
 import java.text.Normalizer
 import java.time.LocalDate
+import org.json.JSONObject
 
 /**
  * Local SQLite storage for the food catalogue, meal journal and daily targets.
@@ -58,6 +59,7 @@ class FoodDatabaseHelper(context: Context) :
             db.execSQL("DROP TABLE IF EXISTS $TABLE_WATER_ENTRIES")
             db.execSQL("DROP TABLE IF EXISTS $TABLE_WATER_GOAL")
         }
+        if (oldVersion < 12) ensureColumn(db, TABLE_PRODUCTS, "nutrient_profile_json", "TEXT")
     }
 
     private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -174,6 +176,40 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
+    private fun encodeNutrientProfile(profile: FoodNutrientProfile): String? {
+        if (!profile.isValid()) return null
+        val values = linkedMapOf(
+            "fiber_g" to profile.fiberGrams, "sugars_g" to profile.sugarsGrams,
+            "saturated_fat_g" to profile.saturatedFatGrams, "sodium_mg" to profile.sodiumMg,
+            "potassium_mg" to profile.potassiumMg, "calcium_mg" to profile.calciumMg,
+            "iron_mg" to profile.ironMg, "magnesium_mg" to profile.magnesiumMg,
+            "vitamin_c_mg" to profile.vitaminCMg, "vitamin_d_ug" to profile.vitaminDMicrograms,
+            "vitamin_b12_ug" to profile.vitaminB12Micrograms
+        )
+        val json = JSONObject()
+        values.forEach { (key, value) -> if (value != null) json.put(key, value) }
+        return if (values.values.any { it != null }) json.toString() else null
+    }
+
+    private fun decodeNutrientProfile(raw: String?): FoodNutrientProfile {
+        if (raw.isNullOrBlank()) return FoodNutrientProfile()
+        return runCatching {
+            val json = JSONObject(raw)
+            fun number(key: String): Double? {
+                if (!json.has(key) || json.isNull(key)) return null
+                return json.optDouble(key, Double.NaN).takeIf { it.isFinite() && it >= 0.0 }
+            }
+            FoodNutrientProfile(
+                fiberGrams = number("fiber_g"), sugarsGrams = number("sugars_g"),
+                saturatedFatGrams = number("saturated_fat_g"), sodiumMg = number("sodium_mg"),
+                potassiumMg = number("potassium_mg"), calciumMg = number("calcium_mg"),
+                ironMg = number("iron_mg"), magnesiumMg = number("magnesium_mg"),
+                vitaminCMg = number("vitamin_c_mg"), vitaminDMicrograms = number("vitamin_d_ug"),
+                vitaminB12Micrograms = number("vitamin_b12_ug")
+            ).takeIf { it.isValid() } ?: FoodNutrientProfile()
+        }.getOrDefault(FoodNutrientProfile())
+    }
+
     private fun createProductsTable(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE IF NOT EXISTS $TABLE_PRODUCTS (
@@ -187,7 +223,8 @@ class FoodDatabaseHelper(context: Context) :
                 unit_weight_grams REAL,
                 barcode TEXT,
                 nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS',
-                density_grams_per_ml REAL
+                density_grams_per_ml REAL,
+                nutrient_profile_json TEXT
             )""".trimIndent()
         )
     }
@@ -226,7 +263,7 @@ class FoodDatabaseHelper(context: Context) :
 
     fun getAllProducts(): List<FoodProduct> = readableDatabase.query(
         TABLE_PRODUCTS,
-        arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml"),
+        arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "nutrient_profile_json"),
         null, null, null, null, "favorite DESC, name COLLATE NOCASE ASC"
     ).use { cursor ->
         buildList {
@@ -242,7 +279,8 @@ class FoodDatabaseHelper(context: Context) :
                         unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
                         barcode = cursor.getString(7),
                         nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }.getOrDefault(NutritionBasis.GRAMS),
-                        densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9)
+                        densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9),
+                        nutrientProfile = decodeNutrientProfile(cursor.getString(10))
                     )
                 )
             }
@@ -267,7 +305,7 @@ class FoodDatabaseHelper(context: Context) :
         val selection = selectionParts.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
         val products = readableDatabase.query(
             TABLE_PRODUCTS,
-            arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "favorite"),
+            arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "favorite", "nutrient_profile_json"),
             selection, args.toTypedArray().takeIf { args.isNotEmpty() }, null, null, null
         ).use { cursor ->
             buildList {
@@ -336,6 +374,7 @@ class FoodDatabaseHelper(context: Context) :
                     product.barcode?.takeIf { it.isNotBlank() }?.let { put("barcode", it) }
                     put("nutrition_basis", product.nutritionBasis.name)
                     product.densityGramsPerMl?.let { put("density_grams_per_ml", it) }
+                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 if (matchedId != null) {
                     if (!updateExisting) {
@@ -395,6 +434,7 @@ class FoodDatabaseHelper(context: Context) :
             if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+            encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
         }
         return try {
             writableDatabase.insertWithOnConflict(
@@ -818,7 +858,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 11
+        private const val DATABASE_VERSION = 12
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
