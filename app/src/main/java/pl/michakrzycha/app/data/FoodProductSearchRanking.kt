@@ -24,6 +24,7 @@ object FoodProductSearchRanking {
             .mapIndexed { index, product ->
                 Triple(product, score(product, query, terms), index)
             }
+            .filter { it.second > 0 }
             .sortedWith(
                 compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
                     .thenByDescending { it.first.nutrientProfile.availableNutrientCount }
