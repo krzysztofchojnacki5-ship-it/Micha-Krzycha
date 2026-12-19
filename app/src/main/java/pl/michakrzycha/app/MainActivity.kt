@@ -277,17 +277,18 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                 }
                                 OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }, enabled = selectedDate.isBefore(LocalDate.now())) { Text("Dalej ›") }
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
-                                    entries.clear()
-                                    entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                                    historyRefresh++
-                                    copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
-                                },
-                                enabled = previousDayEntriesCount > 0,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (previousDayEntriesCount > 0) "⧉ Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)" else "Brak posiłków do skopiowania") }
+                            if (previousDayEntriesCount > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
+                                        entries.clear()
+                                        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                                        historyRefresh++
+                                        copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("⧉ Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)") }
+                            }
                             copyDayMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
                         }
                     }
@@ -353,7 +354,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 val mealEntries = entries.filter { it.meal == meal }
                 val mealTotals = DailyNutritionCalculator.sum(mealEntries)
                 val mealGoalPercent = if (goals.caloriesKcal > 0) (mealTotals.caloriesKcal / goals.caloriesKcal * 100.0).toInt() else 0
-                var expandedMeal by remember(meal) { mutableStateOf(true) }
+                var expandedMeal by remember(meal, selectedMeal) { mutableStateOf(meal == selectedMeal) }
                 Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -409,7 +410,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                     }
                                 }
                             }
-                        } else {
+                        } else if (expandedMeal) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("Jeszcze nic tu nie ma. Dodaj produkt do tego posiłku.", color = Pale, fontSize = 11.sp)
                                 OutlinedButton(
