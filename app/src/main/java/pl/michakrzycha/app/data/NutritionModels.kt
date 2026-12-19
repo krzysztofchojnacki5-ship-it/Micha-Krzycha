@@ -23,7 +23,9 @@ data class FoodProduct(
     val caloriesPer100: Double,
     val proteinPer100: Double,
     val fatPer100: Double,
-    val carbohydratesPer100: Double
+    val carbohydratesPer100: Double,
+    /** Optional edible mass of one unit, e.g. one egg or one banana. */
+    val unitWeightGrams: Double? = null
 ) {
     init {
         require(name.isNotBlank())
@@ -31,6 +33,7 @@ data class FoodProduct(
         require(proteinPer100.isFinite() && proteinPer100 in 0.0..100.0)
         require(fatPer100.isFinite() && fatPer100 in 0.0..100.0)
         require(carbohydratesPer100.isFinite() && carbohydratesPer100 in 0.0..100.0)
+        require(unitWeightGrams == null || (unitWeightGrams.isFinite() && unitWeightGrams in 0.1..5000.0))
     }
 }
 
@@ -106,3 +109,14 @@ data class SavedMealTemplateItem(
     val product: FoodProduct,
     val amountGrams: Double
 )
+
+
+/** Converts a count of pieces into the gram amount used by the nutrition engine. */
+object FoodPortionCalculator {
+    fun gramsForPieces(pieces: Double, gramsPerPiece: Double): Double? {
+        if (!pieces.isFinite() || pieces <= 0.0 || pieces > 1000.0) return null
+        if (!gramsPerPiece.isFinite() || gramsPerPiece !in 0.1..5000.0) return null
+        val grams = pieces * gramsPerPiece
+        return grams.takeIf { it.isFinite() && it > 0.0 && it <= 100000.0 }
+    }
+}
