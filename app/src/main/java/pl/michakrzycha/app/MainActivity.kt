@@ -68,7 +68,7 @@ import pl.michakrzycha.app.data.ActivityLevel
 import pl.michakrzycha.app.data.NutritionGoal
 import java.util.UUID
 import java.time.LocalDate
-import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 private val Forest = Color(0xFF17251F)
 private val ForestCard = Color(0xFF263B31)
