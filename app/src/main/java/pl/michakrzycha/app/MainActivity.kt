@@ -207,6 +207,27 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
 
+    var selectedTab by remember { mutableStateOf("DZIENNIK") }
+
+    Column(Modifier.fillMaxSize().background(Forest).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(22.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("🥗 MICHA KRZYCHA", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Jedz świadomie. Trzymaj swój kurs.", color = Pale, fontSize = 11.sp)
+                }
+                Text("0.2.1", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("DZIENNIK", "WAGA", "PROFIL", "CELE", "HISTORIA", "NARZĘDZIA").forEach { tab ->
+                if (selectedTab == tab) Button(onClick = { selectedTab = tab }) { Text(tab, fontSize = 11.sp) }
+                else OutlinedButton(onClick = { selectedTab = tab }) { Text(tab, fontSize = 11.sp) }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            when (selectedTab) {
+                "DZIENNIK" -> {
     Column(
         modifier = Modifier.fillMaxSize().background(Forest)
             .verticalScroll(rememberScrollState()).padding(18.dp),
@@ -259,21 +280,67 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 copyDayMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
             }
         }
-
-        UserProfileCard(
-            profile = userProfile,
-            initiallyExpanded = !hasSavedProfile,
-            onSave = { updated ->
-                if (database.saveUserProfile(updated)) {
-                    userProfile = updated
-                    hasSavedProfile = true
-                    val calculatedGoals = updated.recommendedDailyGoals()
-                    database.saveDailyGoals(calculatedGoals)
-                    goals = calculatedGoals
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("BILANS KALORII", color = Pale, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("${summary.calories.consumedPercent}% celu", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Text("${totals.caloriesKcal.toInt()}", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
+                Text("z ${goals.caloriesKcal} kcal", color = Pale, fontSize = 13.sp)
+                ProgressBar(summary.calories.consumedPercent / 100.0)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text(if (summary.calories.isOverTarget) "Nadwyżka" else "Pozostało", color = Pale, fontSize = 11.sp)
+                        Text("${kotlin.math.abs(summary.calories.remaining).toInt()} kcal", color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(if (summary.calories.isOverTarget) "CEL PRZEKROCZONY" else "DOBRY KIERUNEK", color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 }
             }
-        )
-
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("MAKROSKŁADNIKI", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MacroCard("BIAŁKO", summary.protein, Modifier.weight(1f))
+                MacroCard("TŁUSZCZE", summary.fat, Modifier.weight(1f))
+                MacroCard("WĘGLOWODANY", summary.carbohydrates, Modifier.weight(1f))
+            }
+        }
+                    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+                        val latestWeight = bodyWeightEntries.maxByOrNull { it.date }
+                        val bmiProfile = userProfile.copy(weightKg = latestWeight?.weightKg ?: userProfile.weightKg)
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("TWOJE BMI", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (bmiProfile.isValid()) {
+                                Text(String.format(java.util.Locale.US, "%.1f", bmiProfile.bmi), color = Mint, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(bmiProfile.bmiCategory, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Obliczenie wykorzystuje wzrost z profilu i " + if (latestWeight != null) "ostatni pomiar masy ciała." else "masę ciała z profilu.", color = Pale, fontSize = 10.sp)
+                            } else {
+                                Text("Uzupełnij wzrost i masę ciała w zakładce Profil, aby obliczyć BMI.", color = Pale, fontSize = 11.sp)
+                            }
+                        }
+                    }
+        Button(onClick = { showFoodCatalog = !showFoodCatalog }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (showFoodCatalog) "Zamknij bazę produktów" else "+ DODAJ JEDZENIE")
+        }
+        if (showFoodCatalog) {
+            FoodCatalog(
+                products = products,
+                database = database,
+                selectedMeal = selectedMeal,
+                onMealChange = { selectedMeal = it },
+                onProductsChanged = { products = database.getAllProducts() },
+                onAddEntry = { product, amount ->
+                    val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
+                    val saved = database.insertEntry(entry, selectedDate.toString())
+                    if (saved) entries.add(entry)
+                    saved
+                }
+            )
+        }
+@@MEALS@@
+                }
+                "WAGA" -> {
         BodyWeightCard(
             entries = bodyWeightEntries,
             onSave = { date, weight ->
@@ -297,55 +364,43 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 bodyWeightExportLauncher.launch("historia_masy_ciala.csv")
             }
         )
-
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("BILANS KALORII", color = Pale, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("${summary.calories.consumedPercent}% celu", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                Text("${totals.caloriesKcal.toInt()}", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
-                Text("z ${goals.caloriesKcal} kcal", color = Pale, fontSize = 13.sp)
-                ProgressBar(summary.calories.consumedPercent / 100.0)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(if (summary.calories.isOverTarget) "Nadwyżka" else "Pozostało", color = Pale, fontSize = 11.sp)
-                        Text("${kotlin.math.abs(summary.calories.remaining).toInt()} kcal", color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text(if (summary.calories.isOverTarget) "CEL PRZEKROCZONY" else "DOBRY KIERUNEK", color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                "PROFIL" -> {
+        UserProfileCard(
+            profile = userProfile,
+            initiallyExpanded = !hasSavedProfile,
+            onSave = { updated ->
+                if (database.saveUserProfile(updated)) {
+                    userProfile = updated
+                    hasSavedProfile = true
+                    val calculatedGoals = updated.recommendedDailyGoals()
+                    database.saveDailyGoals(calculatedGoals)
+                    goals = calculatedGoals
                 }
             }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("MAKROSKŁADNIKI", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MacroCard("BIAŁKO", summary.protein, Modifier.weight(1f))
-                MacroCard("TŁUSZCZE", summary.fat, Modifier.weight(1f))
-                MacroCard("WĘGLOWODANY", summary.carbohydrates, Modifier.weight(1f))
-            }
-        }
-
-
-        Button(onClick = { showFoodCatalog = !showFoodCatalog }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showFoodCatalog) "Zamknij bazę produktów" else "+ DODAJ JEDZENIE")
-        }
-        if (showFoodCatalog) {
-            FoodCatalog(
-                products = products,
-                database = database,
-                selectedMeal = selectedMeal,
-                onMealChange = { selectedMeal = it },
-                onProductsChanged = { products = database.getAllProducts() },
-                onAddEntry = { product, amount ->
-                    val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
-                    val saved = database.insertEntry(entry, selectedDate.toString())
-                    if (saved) entries.add(entry)
-                    saved
+        )
                 }
-            )
+                "CELE" -> {
+        Button(onClick = { showGoalEditor = !showGoalEditor }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (showGoalEditor) "Zamknij ustawienia celów" else "Ustaw własne cele")
         }
-
+        if (showGoalEditor) GoalEditor(goals) {
+            database.saveDailyGoals(it)
+            goals = it
+            showGoalEditor = false
+        }
+                }
+                "HISTORIA" -> {
+        NutritionHistoryCard(
+            database = database,
+            referenceDate = selectedDate,
+            days = historyDays,
+            onDaysChange = { historyDays = it },
+            summary = historySummary,
+            calorieTarget = goals.caloriesKcal.toDouble()
+        )
+                }
+                "NARZĘDZIA" -> {
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Szablony posiłków", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -396,7 +451,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 if (mealTemplates.isEmpty()) Text("Nie masz jeszcze zapisanych szablonów.", color = Pale, fontSize = 11.sp)
             }
         }
-
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
                 pendingExportRows = entries.map { selectedDate.toString() to it }
@@ -417,82 +471,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }, modifier = Modifier.weight(1f)) { Text("Eksport 30 dni") }
             }
         }
-
-        Button(onClick = { showGoalEditor = !showGoalEditor }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showGoalEditor) "Zamknij ustawienia celów" else "Ustaw własne cele")
-        }
-        if (showGoalEditor) GoalEditor(goals) {
-            database.saveDailyGoals(it)
-            goals = it
-            showGoalEditor = false
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("TWOJE POSIŁKI", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                Text("${entries.size} produktów", color = Pale, fontSize = 11.sp)
-            }
-            MealType.values().forEach { meal ->
-                val mealEntries = entries.filter { it.meal == meal }
-                val mealTotals = DailyNutritionCalculator.sum(mealEntries)
-                var expandedMeal by remember(meal) { mutableStateOf(true) }
-                Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(meal.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("${mealEntries.size} produktów · B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Mint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                TextButton(onClick = { expandedMeal = !expandedMeal }) { Text(if (expandedMeal) "Zwiń⌃" else "Rozwiń⌄") }
-                            }
-                        }
-                        if (expandedMeal && mealEntries.isNotEmpty()) {
-                            Text("B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
-                            mealEntries.forEach { entry ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
-                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(entry.product.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                        Text("${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${entry.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 11.sp)
-                                        Text("B ${formatAmount(entry.proteinGrams)} g · T ${formatAmount(entry.fatGrams)} g · W ${formatAmount(entry.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
-                                            OutlinedButton(onClick = {
-                                                val nextAmount = entry.amountGrams - 10.0
-                                                if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
-                                                    val index = entries.indexOfFirst { it.id == entry.id }
-                                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
-                                                }
-                                            }, enabled = entry.amountGrams > 10.0, modifier = Modifier.weight(0.7f)) { Text("−10") }
-                                            OutlinedButton(onClick = {
-                                                val nextAmount = entry.amountGrams + 10.0
-                                                if (database.updateEntryAmount(entry.id, nextAmount)) {
-                                                    val index = entries.indexOfFirst { it.id == entry.id }
-                                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
-                                                }
-                                            }, modifier = Modifier.weight(0.7f)) { Text("+10") }
-                                            OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Text("Jeszcze nic tu nie ma. Dodaj produkt do tego posiłku.", color = Pale, fontSize = 11.sp)
-                        }
-                    }
                 }
             }
         }
-
-        NutritionHistoryCard(
-            database = database,
-            referenceDate = selectedDate,
-            days = historyDays,
-            onDaysChange = { historyDays = it },
-            summary = historySummary,
-            calorieTarget = goals.caloriesKcal.toDouble()
-        )
     }
 
     entryPendingDelete?.let { entry ->
