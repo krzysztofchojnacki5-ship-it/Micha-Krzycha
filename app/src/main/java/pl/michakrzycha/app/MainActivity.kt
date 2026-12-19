@@ -1402,7 +1402,7 @@ private fun FoodCatalog(
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
         val query = search.trim()
-        if (query.length < 3) {
+        if (query.length < 2) {
             onlineProducts = emptyList()
             onlineSearchTerm = null
             onlineLoading = false
@@ -1481,6 +1481,16 @@ private fun FoodCatalog(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            if (search.trim().length >= 2) {
+                when {
+                    onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
+                    onlineSearchTerm == search.trim() && visibleOnlineProducts.isNotEmpty() ->
+                        Text("Znaleziono ${visibleOnlineProducts.size} produktów online", color = Mint, fontSize = 11.sp)
+                    onlineSearchTerm == search.trim() && message != null ->
+                        Text(message.orEmpty(), color = Pale, fontSize = 11.sp)
+                    else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
+                }
+            }
             if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
                 Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
             }
