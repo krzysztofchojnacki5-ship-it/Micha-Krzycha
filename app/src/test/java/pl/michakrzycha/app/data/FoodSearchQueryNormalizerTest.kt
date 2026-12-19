@@ -1,0 +1,26 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FoodSearchQueryNormalizerTest {
+    @Test
+    fun trimsAndCollapsesWhitespaceWithoutRemovingPolishLetters() {
+        assertEquals("żółty ser", FoodSearchQueryNormalizer.normalize("  żółty\n  ser  "))
+    }
+
+    @Test
+    fun removesControlCharacters() {
+        assertEquals("mleko", FoodSearchQueryNormalizer.normalize("mle\u0000ko"))
+    }
+
+    @Test
+    fun validatesUsefulQueryLengthAndContent() {
+        assertTrue(FoodSearchQueryNormalizer.isValid("jogurt"))
+        assertFalse(FoodSearchQueryNormalizer.isValid("a"))
+        assertFalse(FoodSearchQueryNormalizer.isValid("   "))
+        assertFalse(FoodSearchQueryNormalizer.isValid("x".repeat(121)))
+    }
+}
