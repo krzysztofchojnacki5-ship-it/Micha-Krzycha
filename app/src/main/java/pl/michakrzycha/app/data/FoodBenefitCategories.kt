@@ -16,7 +16,9 @@ enum class FoodBenefitCategory(
     IMMUNITY("Odporność", "Witamina C lub D na poziomie przyjętego progu kategorii."),
     MUSCLES("Mięśnie i regeneracja", "Produkty z potasem, magnezem lub większą ilością białka."),
     LOW_SUGAR("Mniej cukrów", "Filtr składu: maksymalnie 5 g/100 g lub 2,5 g/100 ml."),
-    LOW_SODIUM("Mniej sodu", "Filtr składu: maksymalnie 48 mg sodu/100 g lub 100 ml.")
+    LOW_SODIUM("Mniej sodu", "Filtr składu: maksymalnie 48 mg sodu/100 g lub 100 ml."),
+    LOW_SATURATED_FAT("Mniej tłuszczów nasyconych", "Filtr składu: maksymalnie 1,5 g/100 g lub 0,75 g/100 ml."),
+    PROTEIN_RICH("Dużo białka", "Filtr składu: co najmniej 20 g białka/100 g lub 100 ml.")
 }
 
 /**
@@ -50,6 +52,10 @@ object FoodBenefitCategories {
                 it <= if (liquid) 2.5 else 5.0
             } == true
             FoodBenefitCategory.LOW_SODIUM -> profile.sodiumMg?.let { it <= 48.0 } == true
+            FoodBenefitCategory.LOW_SATURATED_FAT -> profile.saturatedFatGrams?.let {
+                it <= if (liquid) 0.75 else 1.5
+            } == true
+            FoodBenefitCategory.PROTEIN_RICH -> product.proteinPer100 >= 20.0
         }
     }
 
@@ -76,6 +82,11 @@ object FoodBenefitCategories {
             FoodBenefitCategory.MUSCLES -> maxOf(ratio(profile.potassiumMg, 300.0), ratio(profile.magnesiumMg, 56.25), ratio(product.proteinPer100, 12.0))
             FoodBenefitCategory.LOW_SUGAR -> lowerIsBetter(profile.sugarsGrams, if (product.nutritionBasis == NutritionBasis.MILLILITERS) 2.5 else 5.0)
             FoodBenefitCategory.LOW_SODIUM -> lowerIsBetter(profile.sodiumMg, 48.0)
+            FoodBenefitCategory.LOW_SATURATED_FAT -> lowerIsBetter(
+                profile.saturatedFatGrams,
+                if (product.nutritionBasis == NutritionBasis.MILLILITERS) 0.75 else 1.5
+            )
+            FoodBenefitCategory.PROTEIN_RICH -> ratio(product.proteinPer100, 20.0)
         }
     }
 
@@ -121,6 +132,12 @@ object FoodBenefitCategories {
             )
             FoodBenefitCategory.LOW_SODIUM -> listOfNotNull(
                 maximumAmount("Sód", profile.sodiumMg, 48.0, "mg")
+            )
+            FoodBenefitCategory.LOW_SATURATED_FAT -> listOfNotNull(
+                maximumAmount("Tłuszcze nasycone", profile.saturatedFatGrams, if (liquid) 0.75 else 1.5, "g")
+            )
+            FoodBenefitCategory.PROTEIN_RICH -> listOfNotNull(
+                amount("Białko", product.proteinPer100, 20.0, "g")
             )
         }
     }
