@@ -11,9 +11,10 @@ object FoodProductSearchRanking {
         .replace(Regex("[^a-z0-9]+"), " ")
         .trim().replace(Regex("\\s+"), " ")
 
-    fun rank(products: List<FoodProduct>, rawQuery: String): List<FoodProduct> {
+    fun rank(products: List<FoodProduct>, rawQuery: String, maxResults: Int = 50): List<FoodProduct> {
+        val limit = maxResults.coerceIn(1, 100)
         val query = normalize(rawQuery)
-        if (query.isBlank()) return products.distinctBy { it.id }
+        if (query.isBlank()) return products.distinctBy { it.id }.take(limit)
         val terms = query.split(' ').filter(String::isNotBlank)
         val deduplicated = products.distinctBy { product ->
             product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { "ean:$it" }
@@ -24,6 +25,7 @@ object FoodProductSearchRanking {
             .sortedWith(compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
                 .thenBy { it.third })
             .map { it.first }
+            .take(limit)
     }
 
     private fun score(product: FoodProduct, query: String, terms: List<String>): Int {
