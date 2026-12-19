@@ -54,7 +54,7 @@ object MealPhotoVisualLabelFilter {
         return labels.asSequence()
             .filter { it.isValid() && it.confidence >= minimumConfidence }
             .sortedByDescending { it.confidence }
-            .distinctBy { it.rawLabel.trim().lowercase() }
+            .distinctBy { it.rawLabel.trim().replace(Regex("\\s+"), " ").lowercase() }
             .take(limit)
             .toList()
     }
