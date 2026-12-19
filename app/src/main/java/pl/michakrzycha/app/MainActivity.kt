@@ -1262,7 +1262,7 @@ private fun FoodCatalog(
                 }
             }
             if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
-                Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników.", color = Pale, fontSize = 11.sp)
+                Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
             }
             if (visibleOnlineProducts.isNotEmpty()) {
                 Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1354,13 +1354,16 @@ private fun FoodCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FoodBenefitCategory.values().forEach { category ->
+                    val categoryCount = if (category == FoodBenefitCategory.ALL) products.size
+                        else products.count { FoodBenefitCategories.matches(it, category) }
+                    val categoryLabel = category.title + " · " + categoryCount
                     if (benefitCategory == category) {
                         Button(onClick = { benefitCategory = category }) {
-                            Text(category.title, fontSize = 10.sp, maxLines = 1)
+                            Text(categoryLabel, fontSize = 10.sp, maxLines = 1)
                         }
                     } else {
                         OutlinedButton(onClick = { benefitCategory = category }) {
-                            Text(category.title, fontSize = 10.sp, maxLines = 1)
+                            Text(categoryLabel, fontSize = 10.sp, maxLines = 1)
                         }
                     }
                 }
