@@ -354,6 +354,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             MealType.values().forEach { meal ->
                 val mealEntries = entries.filter { it.meal == meal }
                 val mealTotals = DailyNutritionCalculator.sum(mealEntries)
+                val mealGoalPercent = if (goals.caloriesKcal > 0) (mealTotals.caloriesKcal / goals.caloriesKcal * 100.0).toInt() else 0
                 var expandedMeal by remember(meal) { mutableStateOf(true) }
                 Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -364,6 +365,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("${mealTotals.caloriesKcal.toInt()} kcal", color = Mint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("$mealGoalPercent% dziennego celu", color = Pale, fontSize = 9.sp)
                                 TextButton(onClick = { expandedMeal = !expandedMeal }) { Text(if (expandedMeal) "Zwiń⌃" else "Rozwiń⌄") }
                             }
                         }
