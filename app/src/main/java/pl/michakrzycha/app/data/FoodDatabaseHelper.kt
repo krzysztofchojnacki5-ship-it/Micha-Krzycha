@@ -729,8 +729,12 @@ class FoodDatabaseHelper(context: Context) :
         } finally { db.endTransaction() }
     }
 
-    fun applyMealTemplate(template: SavedMealTemplate, date: String): Int {
-        if (template.items.isEmpty()) return 0
+    fun applyMealTemplate(template: SavedMealTemplate, date: String, servings: Double = 1.0): Int {
+        if (template.items.isEmpty() || !servings.isFinite() || servings !in 0.1..100.0) return 0
+        if (template.items.any { item ->
+                val scaledAmount = item.amountGrams * servings
+                !scaledAmount.isFinite() || scaledAmount !in 0.000001..100000.0
+            }) return 0
         val db = writableDatabase
         var inserted = 0
         db.beginTransaction()
@@ -741,7 +745,7 @@ class FoodDatabaseHelper(context: Context) :
                     put("product_id", item.product.id); put("product_name", item.product.name)
                     put("calories_per_100", item.product.caloriesPer100); put("protein_per_100", item.product.proteinPer100)
                     put("fat_per_100", item.product.fatPer100); put("carbohydrates_per_100", item.product.carbohydratesPer100)
-                    put("amount", item.amountGrams)
+                    put("amount", item.amountGrams * servings)
                     put("nutrition_basis", item.product.nutritionBasis.name)
                     if (item.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", item.product.densityGramsPerMl)
                 }
