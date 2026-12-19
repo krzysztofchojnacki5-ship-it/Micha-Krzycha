@@ -23,6 +23,13 @@ class MealPhotoVisualLabelTest {
     }
 
     @Test
+    fun confidenceBandsAreExplicitAndUseStableBoundaries() {
+        assertEquals("wysoka", MealPhotoVisualLabel("Fruit", 0.75).confidenceDescription)
+        assertEquals("średnia", MealPhotoVisualLabel("Fruit", 0.55).confidenceDescription)
+        assertEquals("niska", MealPhotoVisualLabel("Fruit", 0.54).confidenceDescription)
+    }
+
+    @Test
     fun unknownLabelsKeepOriginalModelText() {
         assertEquals("Bowl", MealPhotoVisualLabel("Bowl", 0.75).displayName)
     }
