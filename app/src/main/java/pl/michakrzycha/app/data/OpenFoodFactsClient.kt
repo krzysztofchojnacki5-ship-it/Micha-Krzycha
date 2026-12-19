@@ -81,22 +81,34 @@ object OpenFoodFactsClient {
                 val name = item.optString("product_name").trim()
                 val code = item.optString("code").trim()
                 val nutrients = item.optJSONObject("nutriments") ?: continue
-                val calories = firstNumber(nutrients, "energy-kcal_100g") ?: firstNumber(nutrients, "energy_100g")?.div(4.184) ?: continue
-                val protein = firstNumber(nutrients, "proteins_100g") ?: continue
-                val fat = firstNumber(nutrients, "fat_100g") ?: continue
-                val carbs = firstNumber(nutrients, "carbohydrates_100g") ?: continue
-                if (name.isBlank() || code.isBlank()) continue
+                val gramCalories = firstNumber(nutrients, "energy-kcal_100g")
+                    ?: firstNumber(nutrients, "energy_100g")?.div(4.184)
+                val mlCalories = firstNumber(nutrients, "energy-kcal_100ml")
+                    ?: firstNumber(nutrients, "energy_100ml")?.div(4.184)
+                val gramProtein = firstNumber(nutrients, "proteins_100g")
+                val gramFat = firstNumber(nutrients, "fat_100g")
+                val gramCarbs = firstNumber(nutrients, "carbohydrates_100g")
+                val basis = if (gramCalories != null && gramProtein != null && gramFat != null && gramCarbs != null) {
+                    NutritionBasis.GRAMS
+                } else NutritionBasis.MILLILITERS
+                val calories = if (basis == NutritionBasis.GRAMS) gramCalories else mlCalories
+                val protein = if (basis == NutritionBasis.GRAMS) gramProtein else firstNumber(nutrients, "proteins_100ml")
+                val fat = if (basis == NutritionBasis.GRAMS) gramFat else firstNumber(nutrients, "fat_100ml")
+                val carbs = if (basis == NutritionBasis.GRAMS) gramCarbs else firstNumber(nutrients, "carbohydrates_100ml")
+                if (name.isBlank() || code.isBlank() || calories == null || protein == null || fat == null || carbs == null) continue
                 if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
                 val brand = item.optString("brands").trim()
                 val displayName = if (brand.isNotBlank()) "$name ($brand)" else name
                 add(
                     FoodProduct(
-                        id = if (code.isNotBlank()) "off:$code" else "off:$name",
+                        id = "off:$code",
                         name = displayName,
                         caloriesPer100 = calories,
                         proteinPer100 = protein,
                         fatPer100 = fat,
-                        carbohydratesPer100 = carbs
+                        carbohydratesPer100 = carbs,
+                        barcode = code,
+                        nutritionBasis = basis
                     )
                 )
             }
