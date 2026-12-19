@@ -1,11 +1,13 @@
 package pl.michakrzycha.app
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +47,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
@@ -1476,9 +1480,23 @@ private fun FoodCatalog(
                 Text(if (preparingMealPhoto) "Przygotowuję zdjęcie…" else "📷 Wybierz zdjęcie posiłku")
             }
             preparedMealPhoto?.let { photo ->
+                val previewBitmap = remember(photo) {
+                    BitmapFactory.decodeByteArray(photo.jpegBytes, 0, photo.jpegBytes.size)
+                }
+                DisposableEffect(previewBitmap) {
+                    onDispose { previewBitmap?.takeIf { !it.isRecycled }?.recycle() }
+                }
                 Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Zdjęcie gotowe do analizy", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        previewBitmap?.let { bitmap ->
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = "Wybrane zdjęcie posiłku",
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                         Text("Plik po oczyszczeniu: ${photo.sizeBytes / 1024} KB · ${photo.width} × ${photo.height} px", color = Pale, fontSize = 11.sp)
                         OutlinedButton(onClick = { preparedMealPhoto = null; mealPhotoMessage = null }) {
                             Text("Usuń wybrane zdjęcie")
