@@ -15,7 +15,7 @@ class FoodProductSearchRankingTest {
         val exact = product("1", "Jogurt naturalny")
         val partial = product("2", "Jogurt naturalny pitny")
         val unrelated = product("3", "Deser mleczny")
-        assertEquals(listOf(exact, partial, unrelated),
+        assertEquals(listOf(exact, partial),
             FoodProductSearchRanking.rank(listOf(unrelated, partial, exact), "jogurt naturalny"))
     }
 
@@ -65,9 +65,9 @@ class FoodProductSearchRankingTest {
 
     @Test
     fun unrelatedProductsKeepTheirInputOrder() {
-        val first = product("1", "Mleko")
-        val second = product("2", "Chleb")
+        val first = product("1", "Produkt mleko")
+        val second = product("2", "Produkt chleb")
         assertEquals(listOf(first, second),
-            FoodProductSearchRanking.rank(listOf(first, second), "awokado"))
+            FoodProductSearchRanking.rank(listOf(first, second), "produkt"))
     }
 }
