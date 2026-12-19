@@ -17,6 +17,15 @@ class FoodCatalogFilterTest {
     }
 
     @Test
+    fun offlineTextSearchFindsProductsByBrandAndRetailer() {
+        val lidl = product("1", "Jogurt naturalny", "Pilos")
+        val storeTagged = product("2", "Bułka kajzerka", "Piekarnia", "Lidl")
+
+        assertEquals(listOf(lidl), FoodCatalogFilter.filter(listOf(lidl, storeTagged), query = "Pilos"))
+        assertEquals(listOf(storeTagged), FoodCatalogFilter.filter(listOf(lidl, storeTagged), query = "Lidl"))
+    }
+
+    @Test
     fun explicitStoreMetadataOverridesBrandInference() {
         val explicitlyLidl = product("1", "Jogurt", "Marka X", "Lidl")
         val explicitlyBiedronka = product("2", "Jogurt", "Pilos", "Biedronka")
