@@ -3,10 +3,10 @@ package pl.michakrzycha.app.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.io.ByteArrayOutputStreamEncoder
-import java.net.URL
+import java.net.URLEncoder
 
 /**
  * Read-only Open Food Facts search adapter.
@@ -39,7 +39,7 @@ object OpenFoodFactsClient {
                     else "Baza produktów zwróciła błąd HTTP $status."
                 )
             }
-            val body = connection.inputStream.use { readBoundedBody(it) }
+            val body = readResponseBody(connection)
             parseProducts(JSONObject(body))
         } finally {
             connection.disconnect()
@@ -67,7 +67,7 @@ object OpenFoodFactsClient {
                     else "Baza produktów zwróciła błąd HTTP $status."
                 )
             }
-            val root = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val root = JSONObject(readResponseBody(connection))
             if (root.optInt("status", 0) != 1) return@withContext null
             val product = root.optJSONObject("product") ?: return@withContext null
             val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
@@ -99,11 +99,20 @@ object OpenFoodFactsClient {
                     else "Baza produktów zwróciła błąd HTTP $status."
                 )
             }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val body = readResponseBody(connection)
             parseProducts(JSONObject(body))
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** Enforces the same response-size ceiling for search, barcode and category endpoints. */
+    private fun readResponseBody(connection: HttpURLConnection): String {
+        val declaredLength = connection.contentLengthLong
+        require(declaredLength < 0L || declaredLength <= MAX_RESPONSE_BYTES) {
+            "Odpowiedź bazy produktów jest zbyt duża. Zmniejsz zakres wyszukiwania."
+        }
+        return connection.inputStream.use { readBoundedBody(it) }
     }
 
     private fun readBoundedBody(input: java.io.InputStream): String {
