@@ -170,6 +170,40 @@ class FoodDatabaseHelper(context: Context) :
     fun deleteEntry(entryId: String): Boolean =
         writableDatabase.delete(TABLE_ENTRIES, "id = ?", arrayOf(entryId)) == 1
 
+    /** Loads journal snapshots for an inclusive ISO-8601 date range. */
+    fun getEntriesBetweenDates(fromDate: String, throughDate: String): Map<String, List<FoodEntry>> {
+        require(fromDate <= throughDate) { "Start date must not be after end date." }
+        val grouped = linkedMapOf<String, MutableList<FoodEntry>>()
+        readableDatabase.query(
+            TABLE_ENTRIES,
+            arrayOf(
+                "entry_date", "id", "meal", "product_id", "product_name",
+                "calories_per_100", "protein_per_100", "fat_per_100",
+                "carbohydrates_per_100", "amount"
+            ),
+            "entry_date >= ? AND entry_date <= ?",
+            arrayOf(fromDate, throughDate),
+            null, null, "entry_date ASC, rowid ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val date = cursor.getString(0)
+                val meal = runCatching { MealType.valueOf(cursor.getString(2)) }
+                    .getOrDefault(MealType.SNACK)
+                val product = FoodProduct(
+                    id = cursor.getString(3),
+                    name = cursor.getString(4),
+                    caloriesPer100 = cursor.getDouble(5),
+                    proteinPer100 = cursor.getDouble(6),
+                    fatPer100 = cursor.getDouble(7),
+                    carbohydratesPer100 = cursor.getDouble(8)
+                )
+                val entry = FoodEntry(cursor.getString(1), product, cursor.getDouble(9), meal)
+                grouped.getOrPut(date) { mutableListOf() }.add(entry)
+            }
+        }
+        return grouped
+    }
+
     fun getDailyGoals(): DailyGoals =
         readableDatabase.query(
             TABLE_GOALS,
