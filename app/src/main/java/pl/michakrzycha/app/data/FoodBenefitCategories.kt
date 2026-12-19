@@ -1,27 +1,26 @@
 package pl.michakrzycha.app.data
 
 /**
- * Search categories describe nutrient content, not treatment or prevention of disease.
- * Thresholds are transparent catalogue filters per 100 g / 100 ml, not medical advice.
+ * Catalogue categories are based on declared nutrients, not on treating or preventing
+ * disease. Thresholds are transparent filters per 100 g / 100 ml, not medical advice.
  */
 enum class FoodBenefitCategory(
     val title: String,
     val description: String
 ) {
-    ALL("Wszystkie", "Bez filtrowania według mikroskładników."),
-    FIBER("Błonnik i trawienie", "Produkty z co najmniej 6 g błonnika na 100 g."),
-    POTASSIUM("Potas", "Produkty dostarczające istotną ilość potasu."),
-    BONES("Wapń i witamina D", "Produkty z wapniem lub witaminą D."),
-    IRON("Żelazo i B12", "Produkty z żelazem lub witaminą B12."),
-    IMMUNITY("Witaminy C i D", "Produkty zawierające witaminę C lub D."),
-    MAGNESIUM("Magnez", "Produkty dostarczające istotną ilość magnezu."),
-    PROTEIN("Białko", "Produkty z co najmniej 12 g białka na 100 g.")
+    ALL("Wszystkie", "Bez filtrowania według składników odżywczych."),
+    DIGESTION("Jelita i trawienie", "Błonnik: co najmniej 6 g/100 g lub 3 g/100 ml."),
+    HEART("Serce i ciśnienie", "Potas: co najmniej 300 mg/100 g lub 150 mg/100 ml."),
+    BONES("Kości i zęby", "Wapń lub witamina D na poziomie przyjętego progu kategorii."),
+    BLOOD("Krew i żelazo", "Żelazo lub witamina B12 na poziomie przyjętego progu kategorii."),
+    IMMUNITY("Odporność", "Witamina C lub D na poziomie przyjętego progu kategorii."),
+    MUSCLES("Mięśnie i regeneracja", "Produkty z potasem, magnezem lub większą ilością białka.")
 }
 
 /**
- * The thresholds below are used only to make catalogue filters reproducible.
- * They are not a diagnosis, therapeutic recommendation, or claim that a food
- * treats a condition. Missing nutrient values never qualify a product.
+ * Thresholds are used only for consistent food-catalogue filtering. They are inspired
+ * by nutrient reference values, but do not constitute regulated nutrition claims.
+ * Missing values never qualify a product.
  */
 object FoodBenefitCategories {
     fun matches(product: FoodProduct, category: FoodBenefitCategory): Boolean {
@@ -32,18 +31,19 @@ object FoodBenefitCategories {
         fun reaches(value: Double?, thresholdPer100g: Double): Boolean =
             value != null && value >= thresholdPer100g * scale
 
+        val potassium = reaches(profile.potassiumMg, 300.0)
         return when (category) {
             FoodBenefitCategory.ALL -> true
-            FoodBenefitCategory.FIBER -> reaches(profile.fiberGrams, 6.0)
-            FoodBenefitCategory.POTASSIUM -> reaches(profile.potassiumMg, 300.0)
+            FoodBenefitCategory.DIGESTION -> reaches(profile.fiberGrams, 6.0)
+            FoodBenefitCategory.HEART -> potassium
             FoodBenefitCategory.BONES ->
                 reaches(profile.calciumMg, 120.0) || reaches(profile.vitaminDMicrograms, 0.75)
-            FoodBenefitCategory.IRON ->
+            FoodBenefitCategory.BLOOD ->
                 reaches(profile.ironMg, 2.1) || reaches(profile.vitaminB12Micrograms, 0.375)
             FoodBenefitCategory.IMMUNITY ->
                 reaches(profile.vitaminCMg, 12.0) || reaches(profile.vitaminDMicrograms, 0.75)
-            FoodBenefitCategory.MAGNESIUM -> reaches(profile.magnesiumMg, 56.25)
-            FoodBenefitCategory.PROTEIN -> reaches(product.proteinPer100, 12.0)
+            FoodBenefitCategory.MUSCLES ->
+                potassium || reaches(profile.magnesiumMg, 56.25) || reaches(product.proteinPer100, 12.0)
         }
     }
 
