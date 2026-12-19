@@ -37,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
@@ -1048,6 +1049,7 @@ private fun FoodCatalog(
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineSearchTerm by remember { mutableStateOf<String?>(null) }
     var onlineLoading by remember { mutableStateOf(false) }
+    var onlineRequestId by remember { mutableIntStateOf(0) }
     var autoOnlineSearch by rememberSaveable { mutableStateOf(true) }
     var onlineQueryCache by remember { mutableStateOf<Map<String, List<FoodProduct>>>(emptyMap()) }
     var barcodeQuery by remember { mutableStateOf("") }
@@ -1115,20 +1117,28 @@ private fun FoodCatalog(
     }
 
     LaunchedEffect(search, autoOnlineSearch) {
+        val requestId = onlineRequestId + 1
+        onlineRequestId = requestId
         val query = search.trim()
         if (query.length < 3) {
             onlineProducts = emptyList()
             onlineSearchTerm = null
+            onlineLoading = false
             return@LaunchedEffect
         }
-        if (!autoOnlineSearch) return@LaunchedEffect
+        if (!autoOnlineSearch) {
+            onlineLoading = false
+            return@LaunchedEffect
+        }
         delay(900)
-        val cacheKey = query.lowercase(Locale("pl", "PL"))
+        if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
+        val cacheKey = query.lowercase(Locale("pl", "PL")).replace(Regex("\\s+"), " ")
         val cached = onlineQueryCache[cacheKey]
         onlineSearchTerm = query
         if (cached != null) {
             onlineProducts = cached
             message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
+            onlineLoading = false
             return@LaunchedEffect
         }
         onlineLoading = true
@@ -1136,16 +1146,21 @@ private fun FoodCatalog(
         message = null
         try {
             val results = OpenFoodFactsClient.search(query)
+            if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
             onlineProducts = results
             val updatedCache = LinkedHashMap(onlineQueryCache)
-                        updatedCache[cacheKey] = results
-                        while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
-                        onlineQueryCache = updatedCache
+            updatedCache[cacheKey] = results
+            while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
+            onlineQueryCache = updatedCache
             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
-            message = error.message ?: "Nie udało się połączyć z bazą produktów."
+            if (requestId == onlineRequestId) {
+                message = error.message ?: "Nie udało się połączyć z bazą produktów."
+            }
         } finally {
-            onlineLoading = false
+            if (requestId == onlineRequestId) onlineLoading = false
         }
     }
     LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory) {
@@ -1289,23 +1304,39 @@ private fun FoodCatalog(
             Text(if (autoOnlineSearch) "Po wpisaniu co najmniej 3 znaków aplikacja wyszuka produkty po krótkiej pauzie. Wyniki są buforowane, aby ograniczyć powtarzane zapytania." else "Wyszukiwanie online uruchamiasz ręcznie przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
             Button(
                 onClick = {
+                    val query = search.trim()
+                    val requestId = onlineRequestId + 1
+                    onlineRequestId = requestId
                     scope.launch {
+                        val cacheKey = query.lowercase(Locale("pl", "PL")).replace(Regex("\\s+"), " ")
+                        onlineSearchTerm = query
+                        message = null
+                        val cached = onlineQueryCache[cacheKey]
+                        if (cached != null) {
+                            onlineProducts = cached
+                            message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
+                            onlineLoading = false
+                            return@launch
+                        }
                         onlineLoading = true
                         onlineProducts = emptyList()
-                        onlineSearchTerm = search.trim()
-                        message = null
                         try {
-                            onlineProducts = OpenFoodFactsClient.search(search.trim())
-                                                        val cacheKey = search.trim().lowercase(Locale("pl", "PL"))
-                                                        val updatedCache = LinkedHashMap(onlineQueryCache)
-                                                        updatedCache[cacheKey] = onlineProducts
-                                                        while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
-                                                        onlineQueryCache = updatedCache
-                                                        if (onlineProducts.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+                            val results = OpenFoodFactsClient.search(query)
+                            if (requestId != onlineRequestId || search.trim() != query) return@launch
+                            onlineProducts = results
+                            val updatedCache = LinkedHashMap(onlineQueryCache)
+                            updatedCache[cacheKey] = results
+                            while (updatedCache.size > 20) updatedCache.remove(updatedCache.keys.first())
+                            onlineQueryCache = updatedCache
+                            if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+                        } catch (error: CancellationException) {
+                            throw error
                         } catch (error: Exception) {
-                            message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                            if (requestId == onlineRequestId) {
+                                message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                            }
                         } finally {
-                            onlineLoading = false
+                            if (requestId == onlineRequestId) onlineLoading = false
                         }
                     }
                 },
