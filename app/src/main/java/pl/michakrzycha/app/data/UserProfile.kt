@@ -41,6 +41,12 @@ data class UserProfile(
         else -> "Otyłość III stopnia"
     }
 
+    /** Approximate adult weight interval corresponding to BMI 18.5–24.9. */
+    val healthyWeightRangeKg: ClosedFloatingPointRange<Double> get() {
+        val heightSquared = (heightCm / 100.0) * (heightCm / 100.0)
+        return (18.5 * heightSquared)..(24.9 * heightSquared)
+    }
+
     val bmr: Double get() = 10.0 * weightKg + 6.25 * heightCm - 5.0 * ageYears +
         if (sex == BiologicalSex.MALE) 5.0 else -161.0
 
