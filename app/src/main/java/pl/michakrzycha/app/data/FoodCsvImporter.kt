@@ -72,7 +72,8 @@ object FoodCsvImporter {
             val carbs = value("carbs")?.toDoubleOrNullFlexible()
             val weightText = value("unit_weight")
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
-            val barcode = value("barcode")?.takeIf { it.isNotBlank() }?.let(FoodBarcodeValidator::normalize)
+            val rawBarcode = value("barcode")?.takeIf { it.isNotBlank() }
+            val barcode = rawBarcode?.let(FoodBarcodeValidator::normalize)
             val basisText = value("basis")?.trim()?.lowercase(Locale.ROOT)
             val basis = when (basisText) {
                 null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g" -> NutritionBasis.GRAMS
@@ -103,7 +104,7 @@ object FoodCsvImporter {
                 fat.isFinite() && fat in 0.0..100.0 &&
                 carbs.isFinite() && carbs in 0.0..100.0 &&
                 (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0)) &&
-                (barcode.isNullOrBlank() || FoodBarcodeValidator.normalize(barcode) != null) &&
+                (rawBarcode == null || barcode != null) &&
                 (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
                 nutrientFieldsValid && nutrientProfile.isValid() &&
                 (basis != NutritionBasis.MILLILITERS || unitWeight == null || density != null)
