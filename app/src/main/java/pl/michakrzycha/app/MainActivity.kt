@@ -1545,13 +1545,14 @@ private fun FoodCatalog(
                                 fontSize = 10.sp
                             )
                             mealPhotoLabels.forEach { label ->
-                                if (label.isUsefulSearchHint) {
+                                val catalogueQuery = pl.michakrzycha.app.data.MealPhotoCatalogSearchHints.queryFor(label)
+                                if (catalogueQuery != null) {
                                     OutlinedButton(
-                                        onClick = { search = label.displayName },
+                                        onClick = { search = catalogueQuery },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            "Szukaj: ${label.displayName} · ${(label.confidence * 100).toInt()}% · ${label.confidenceDescription}",
+                                            "Szukaj: $catalogueQuery · ${(label.confidence * 100).toInt()}% · ${label.confidenceDescription}",
                                             fontSize = 11.sp
                                         )
                                     }
