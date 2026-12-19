@@ -130,6 +130,25 @@ data class SavedMealTemplateItem(
 
 /** Converts piece weights into the product's declared nutrition basis without assuming water density. */
 object FoodPortionCalculator {
+    /**
+     * Converts a user-defined measure (piece, slice, scoop, cup, etc.) into the product's
+     * declared nutrition basis. The measure size is explicit; no universal household
+     * density or assumed cup/spoon weight is ever applied.
+     */
+    fun amountForMeasure(
+        quantity: Double,
+        amountPerMeasure: Double,
+        measureBasis: NutritionBasis,
+        productBasis: NutritionBasis,
+        densityGramsPerMl: Double? = null
+    ): Double? {
+        if (!quantity.isFinite() || quantity <= 0.0 || quantity > 1000.0) return null
+        if (!amountPerMeasure.isFinite() || amountPerMeasure !in 0.01..100000.0) return null
+        val enteredAmount = quantity * amountPerMeasure
+        if (!enteredAmount.isFinite() || enteredAmount > 100000.0) return null
+        return convertAmount(enteredAmount, measureBasis, productBasis, densityGramsPerMl)
+    }
+
     fun gramsForPieces(pieces: Double, gramsPerPiece: Double): Double? {
         if (!pieces.isFinite() || pieces <= 0.0 || pieces > 1000.0) return null
         if (!gramsPerPiece.isFinite() || gramsPerPiece !in 0.1..5000.0) return null
@@ -143,10 +162,13 @@ object FoodPortionCalculator {
         basis: NutritionBasis,
         densityGramsPerMl: Double?
     ): Double? {
-        val grams = gramsForPieces(pieces, gramsPerPiece) ?: return null
-        if (basis == NutritionBasis.GRAMS) return grams
-        val density = densityGramsPerMl?.takeIf { it.isFinite() && it in 0.01..20.0 } ?: return null
-        return (grams / density).takeIf { it.isFinite() && it > 0.0 }
+        return amountForMeasure(
+            quantity = pieces,
+            amountPerMeasure = gramsPerPiece,
+            measureBasis = NutritionBasis.GRAMS,
+            productBasis = basis,
+            densityGramsPerMl = densityGramsPerMl
+        )
     }
 
     fun convertAmount(amount: Double, from: NutritionBasis, to: NutritionBasis, densityGramsPerMl: Double?): Double? {
