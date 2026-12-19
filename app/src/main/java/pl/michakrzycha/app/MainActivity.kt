@@ -133,6 +133,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
     var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
+    var recentlyDeletedEntry by remember { mutableStateOf<Pair<FoodEntry, LocalDate>?>(null) }
     var editAmount by remember { mutableStateOf("") }
     var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
     val context = LocalContext.current
@@ -206,6 +207,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         entries.addAll(database.getEntriesForDate(selectedDate.toString()))
         previousDayEntriesCount = database.getEntriesForDate(selectedDate.minusDays(1).toString()).size
         copyDayMessage = null
+    }
+
+    LaunchedEffect(recentlyDeletedEntry) {
+        if (recentlyDeletedEntry != null) {
+            delay(5000)
+            recentlyDeletedEntry = null
+        }
     }
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
@@ -370,19 +378,19 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
                                             OutlinedButton(onClick = {
-                                                val nextAmount = entry.amountGrams - 10.0
+                                                val nextAmount = entry.amountGrams - 25.0
                                                 if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
                                                     val index = entries.indexOfFirst { it.id == entry.id }
                                                     if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
                                                 }
-                                            }, enabled = entry.amountGrams > 10.0, modifier = Modifier.weight(0.7f)) { Text("−10") }
+                                            }, enabled = entry.amountGrams > 25.0, modifier = Modifier.weight(0.7f)) { Text("−25") }
                                             OutlinedButton(onClick = {
-                                                val nextAmount = entry.amountGrams + 10.0
+                                                val nextAmount = entry.amountGrams + 25.0
                                                 if (database.updateEntryAmount(entry.id, nextAmount)) {
                                                     val index = entries.indexOfFirst { it.id == entry.id }
                                                     if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
                                                 }
-                                            }, modifier = Modifier.weight(0.7f)) { Text("+10") }
+                                            }, modifier = Modifier.weight(0.7f)) { Text("+25") }
                                             OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
                                         }
                                     }
@@ -552,6 +560,22 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
     }
 
+    recentlyDeletedEntry?.let { (deletedEntry, deletedDate) ->
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Usunięto: ${deletedEntry.product.name}", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    val restored = database.insertEntry(deletedEntry, deletedDate.toString())
+                    if (restored) {
+                        if (selectedDate == deletedDate) entries.add(deletedEntry)
+                        historyRefresh++
+                    }
+                    recentlyDeletedEntry = null
+                }) { Text("Cofnij") }
+            }
+        }
+    }
+
     entryPendingDelete?.let { entry ->
         AlertDialog(
             onDismissRequest = { entryPendingDelete = null },
@@ -559,7 +583,11 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             text = { Text("Produkt: ${entry.product.name}\nIlość: ${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}\nWartość zostanie odjęta od podsumowania dnia.") },
             confirmButton = {
                 TextButton(onClick = {
-                    if (database.deleteEntry(entry.id)) entries.removeAll { it.id == entry.id }
+                    if (database.deleteEntry(entry.id)) {
+                        entries.removeAll { it.id == entry.id }
+                        recentlyDeletedEntry = entry to selectedDate
+                        historyRefresh++
+                    }
                     entryPendingDelete = null
                 }) { Text("Usuń wpis") }
             },
@@ -1603,12 +1631,23 @@ private fun FoodCatalog(
                     }) { Text(if (amountMode == "piece") "✓ szt. / porcje" else "szt. / porcje") }
                 }
                 OutlinedTextField(
-                    amount, { amount = it },
+                    amount, { amount = normalizeDecimalInput(it) },
                     label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość w ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(50, 100, 150, 200).forEach { preset ->
+                        OutlinedButton(
+                            onClick = {
+                                amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                amount = preset.toString()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("${preset}${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp) }
+                    }
+                }
                 if (amountMode == "piece" && product.nutritionBasis == NutritionBasis.MILLILITERS && product.densityGramsPerMl == null) {
                     Text("Brak gęstości produktu. Nie przeliczę sztuk na ml w ciemno — uzupełnij gęstość w edycji produktu.", color = Mint, fontSize = 10.sp)
                 }
@@ -1872,6 +1911,13 @@ private fun NumericField(label: String, value: String, onChange: (String) -> Uni
 }
 
 private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubleOrNull()
+
+private fun normalizeDecimalInput(raw: String): String {
+    val filtered = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(12)
+    val separatorIndex = filtered.indexOfFirst { it == '.' || it == ',' }
+    return if (separatorIndex < 0) filtered else filtered.substring(0, separatorIndex + 1) +
+        filtered.substring(separatorIndex + 1).filterNot { it == '.' || it == ',' }
+}
 private fun remainingPercent(consumed: Double, target: Double): Int =
     if (target <= 0) 0 else (((target - consumed).coerceAtLeast(0.0) / target) * 100).toInt()
 private fun formatAmount(value: Double): String = String.format(java.util.Locale("pl", "PL"), "%.1f", value)
