@@ -46,8 +46,8 @@ object OpenFoodFactsClient {
 
     /** Looks up a single product by its barcode without downloading a search catalogue. */
     suspend fun lookupBarcode(rawBarcode: String): FoodProduct? = withContext(Dispatchers.IO) {
-        val barcode = rawBarcode.trim()
-        require(barcode.matches(Regex("[0-9]{8,32}"))) { "Kod kreskowy musi zawierać od 8 do 32 cyfr." }
+        val barcode = FoodBarcodeValidator.normalize(rawBarcode)
+            ?: throw IllegalArgumentException("Kod kreskowy musi zawierać od 8 do 32 cyfr.")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
         val connection = (url.openConnection() as HttpURLConnection).apply {
