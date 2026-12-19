@@ -1,0 +1,57 @@
+package pl.michakrzycha.app.data
+
+/** A broad visual label from the bundled on-device model; it is not an ingredient diagnosis. */
+data class MealPhotoVisualLabel(
+    val rawLabel: String,
+    val confidence: Double
+) {
+    val displayName: String
+        get() = POLISH_LABELS[rawLabel.lowercase()] ?: rawLabel
+
+    fun isValid(): Boolean =
+        rawLabel.isNotBlank() && rawLabel.length <= 120 &&
+            confidence.isFinite() && confidence in 0.0..1.0
+
+    companion object {
+        private val POLISH_LABELS = mapOf(
+            "food" to "Jedzenie",
+            "dish" to "Potrawa",
+            "ingredient" to "Składnik",
+            "vegetable" to "Warzywa",
+            "fruit" to "Owoce",
+            "meat" to "Mięso",
+            "bread" to "Pieczywo",
+            "dessert" to "Deser",
+            "salad" to "Sałatka",
+            "pizza" to "Pizza",
+            "pasta" to "Makaron",
+            "soup" to "Zupa",
+            "beverage" to "Napój",
+            "dairy" to "Nabiał",
+            "egg" to "Jajko",
+            "rice" to "Ryż",
+            "seafood" to "Owoce morza",
+            "sandwich" to "Kanapka",
+            "snack" to "Przekąska"
+        )
+    }
+}
+
+/** Deterministic confidence filtering shared by the UI and regression tests. */
+object MealPhotoVisualLabelFilter {
+    fun select(
+        labels: Iterable<MealPhotoVisualLabel>,
+        minimumConfidence: Double = 0.35,
+        limit: Int = 8
+    ): List<MealPhotoVisualLabel> {
+        if (!minimumConfidence.isFinite() || minimumConfidence !in 0.0..1.0 ||
+            limit !in 1..20
+        ) return emptyList()
+        return labels.asSequence()
+            .filter { it.isValid() && it.confidence >= minimumConfidence }
+            .sortedByDescending { it.confidence }
+            .distinctBy { it.rawLabel.trim().lowercase() }
+            .take(limit)
+            .toList()
+    }
+}
