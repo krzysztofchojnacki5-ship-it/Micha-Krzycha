@@ -62,6 +62,8 @@ import pl.michakrzycha.app.data.DailyNutritionCalculator
 import pl.michakrzycha.app.data.MealNutritionBreakdown
 import pl.michakrzycha.app.data.NutrientStatus
 import pl.michakrzycha.app.data.FoodCatalogSeeder
+import pl.michakrzycha.app.data.FoodCatalogGroup
+import pl.michakrzycha.app.data.FoodCatalogGroups
 import pl.michakrzycha.app.data.FoodDatabaseHelper
 import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
@@ -1313,10 +1315,12 @@ private fun FoodCatalog(
     var sortMode by remember { mutableStateOf("NAME") }
     var basisFilter by remember { mutableStateOf("ALL") }
     var benefitCategory by remember { mutableStateOf(FoodBenefitCategory.ALL) }
+    var catalogGroup by remember { mutableStateOf(FoodCatalogGroup.ALL) }
     var visibleProducts by remember { mutableStateOf(products) }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
     val visibleOnlineProducts = onlineProducts
         .filter { FoodBenefitCategories.matches(it, benefitCategory) }
+        .filter { FoodCatalogGroups.matches(it, catalogGroup) }
         .filterNot { online ->
             products.any { local ->
                 local.id == online.id ||
@@ -1471,7 +1475,7 @@ private fun FoodCatalog(
             if (requestId == onlineRequestId) onlineLoading = false
         }
     }
-    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, showAllProducts) {
+    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, showAllProducts) {
         visibleProducts = withContext(Dispatchers.IO) {
             val source = if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
@@ -1482,6 +1486,7 @@ private fun FoodCatalog(
                 database.searchProducts(search, favoritesOnly, "NAME", basisFilter)
             }
             val filtered = source.filter { FoodBenefitCategories.matches(it, benefitCategory) }
+                .filter { FoodCatalogGroups.matches(it, catalogGroup) }
             if (sortMode == "BENEFIT_DESC" && benefitCategory != FoodBenefitCategory.ALL) {
                 filtered.sortedByDescending { FoodBenefitCategories.scoreFor(it, benefitCategory) }
             } else filtered
@@ -1501,6 +1506,7 @@ private fun FoodCatalog(
                         favoritesOnly = false
                         basisFilter = "ALL"
                         benefitCategory = FoodBenefitCategory.ALL
+                        catalogGroup = FoodCatalogGroup.ALL
                         sortMode = "NAME"
                     }
                 },
@@ -1978,6 +1984,21 @@ private fun FoodCatalog(
                     }
                 }
             }
+            Text("GRUPY PRODUKTÓW", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FoodCatalogGroup.values().forEach { group ->
+                    val count = if (group == FoodCatalogGroup.ALL) products.size else products.count { FoodCatalogGroups.matches(it, group) }
+                    val label = group.title + " · " + count
+                    if (catalogGroup == group) {
+                        Button(onClick = { catalogGroup = group }) { Text(label, fontSize = 10.sp, maxLines = 1) }
+                    } else {
+                        OutlinedButton(onClick = { catalogGroup = group }) { Text(label, fontSize = 10.sp, maxLines = 1) }
+                    }
+                }
+            }
             Text("KATEGORIE SKŁADNIKÓW", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2018,7 +2039,7 @@ private fun FoodCatalog(
             if (visibleProducts.isEmpty() && search.isBlank() && !favoritesOnly) {
                 Text("Twoja baza jest gotowa na kolejne produkty. Dodaj własny produkt, zaimportuj CSV albo skorzystaj z wyszukiwania online.", color = Pale, fontSize = 11.sp)
             }
-            if (visibleProducts.isEmpty() && (search.isNotBlank() || favoritesOnly || benefitCategory != FoodBenefitCategory.ALL || basisFilter != "ALL")) {
+            if (visibleProducts.isEmpty() && (search.isNotBlank() || favoritesOnly || benefitCategory != FoodBenefitCategory.ALL || catalogGroup != FoodCatalogGroup.ALL || basisFilter != "ALL")) {
                 OutlinedButton(
                     onClick = {
                         search = ""
