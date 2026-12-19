@@ -329,7 +329,6 @@ class FoodDatabaseHelper(context: Context) :
         sortMode: String = "NAME",
         basisFilter: String = "ALL"
     ): List<FoodProduct> {
-        val tokens = normalizeProductName(query).split(" ").filter(String::isNotBlank).take(12)
         val selectionParts = mutableListOf<String>()
         val args = mutableListOf<String>()
         if (favoritesOnly) selectionParts += "favorite = 1"
@@ -362,21 +361,26 @@ class FoodDatabaseHelper(context: Context) :
                 }
             }
         }
-        val normalizedQuery = normalizeProductName(query)
-        val exactBarcode = query.trim().filter(Char::isDigit)
-        return products.filter { (product, _) ->
-            normalizedQuery.isBlank() ||
-                (exactBarcode.length >= 8 && product.barcode == exactBarcode) ||
-                tokens.all { token -> normalizeProductName(product.name).split(" ").contains(token) }
-        }.sortedWith(
-            compareByDescending<Pair<FoodProduct, Boolean>> { it.second }.thenBy {
-                when (sortMode) {
-                    "CALORIES_ASC" -> it.first.caloriesPer100
-                    "PROTEIN_DESC" -> -it.first.proteinPer100
-                    else -> 0.0
-                }
-            }.thenBy { it.first.name.lowercase(Locale.ROOT) }
-        ).map { it.first }
+        val rankedProducts = if (query.isBlank()) {
+            products.map { it.first }
+        } else {
+            FoodProductSearchRanking.rank(products.map { it.first }, query, maxResults = 500)
+        }
+        val rankById = rankedProducts.withIndex().associate { it.value.id to it.index }
+        return products.filter { (product, _) -> product.id in rankById }
+            .sortedWith(
+                compareByDescending<Pair<FoodProduct, Boolean>> { it.second }
+                    .thenBy { rankById[it.first.id] ?: Int.MAX_VALUE }
+                    .thenBy {
+                        when (sortMode) {
+                            "CALORIES_ASC" -> it.first.caloriesPer100
+                            "PROTEIN_DESC" -> -it.first.proteinPer100
+                            else -> 0.0
+                        }
+                    }
+                    .thenBy { it.first.name.lowercase(Locale.ROOT) }
+            )
+            .map { it.first }
     }
     /**
      * Imports a catalogue batch atomically. Matches by barcode first, then normalized name.
