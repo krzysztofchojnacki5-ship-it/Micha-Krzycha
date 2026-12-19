@@ -580,7 +580,7 @@ class FoodDatabaseHelper(context: Context) :
             TABLE_ENTRIES,
             arrayOf(
                 "id", "meal", "product_id", "product_name", "calories_per_100",
-                "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount"
+                "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml"
             ),
             "entry_date = ?", arrayOf(date), null, null, "rowid ASC"
         ).use { cursor ->
@@ -594,7 +594,9 @@ class FoodDatabaseHelper(context: Context) :
                         caloriesPer100 = cursor.getDouble(4),
                         proteinPer100 = cursor.getDouble(5),
                         fatPer100 = cursor.getDouble(6),
-                        carbohydratesPer100 = cursor.getDouble(7)
+                        carbohydratesPer100 = cursor.getDouble(7),
+                        nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(9)) }.getOrDefault(NutritionBasis.GRAMS),
+                        densityGramsPerMl = if (cursor.isNull(10)) null else cursor.getDouble(10)
                     )
                     add(FoodEntry(cursor.getString(0), product, cursor.getDouble(8), meal))
                 }
@@ -619,7 +621,7 @@ class FoodDatabaseHelper(context: Context) :
             arrayOf(
                 "entry_date", "id", "meal", "product_id", "product_name",
                 "calories_per_100", "protein_per_100", "fat_per_100",
-                "carbohydrates_per_100", "amount"
+                "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml"
             ),
             "entry_date >= ? AND entry_date <= ?",
             arrayOf(fromDate, throughDate),
@@ -635,7 +637,9 @@ class FoodDatabaseHelper(context: Context) :
                     caloriesPer100 = cursor.getDouble(5),
                     proteinPer100 = cursor.getDouble(6),
                     fatPer100 = cursor.getDouble(7),
-                    carbohydratesPer100 = cursor.getDouble(8)
+                    carbohydratesPer100 = cursor.getDouble(8),
+                    nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(10)) }.getOrDefault(NutritionBasis.GRAMS),
+                    densityGramsPerMl = if (cursor.isNull(11)) null else cursor.getDouble(11)
                 )
                 val entry = FoodEntry(cursor.getString(1), product, cursor.getDouble(9), meal)
                 grouped.getOrPut(date) { mutableListOf() }.add(entry)
