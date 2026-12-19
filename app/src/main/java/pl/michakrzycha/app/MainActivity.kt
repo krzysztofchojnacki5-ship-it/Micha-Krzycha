@@ -1574,13 +1574,25 @@ private fun FoodCatalog(
                     onClick = {
                         scope.launch {
                             barcodeLoading = true
+                            val cacheKey = "ean:" + barcodeQuery.trim()
                             try {
-                                val product = OpenFoodFactsClient.lookupBarcode(barcodeQuery)
+                                val cached = FoodSearchCache.get(cacheKey)
+                                val results = cached ?: listOfNotNull(OpenFoodFactsClient.lookupBarcode(barcodeQuery)).also {
+                                    FoodSearchCache.put(cacheKey, it)
+                                }
                                 onlineSearchTerm = "kod: " + barcodeQuery
-                                onlineProducts = listOfNotNull(product)
+                                onlineProducts = results
+                                val product = results.firstOrNull()
                                 message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else "Znaleziono: " + product.name
                             } catch (error: Exception) {
-                                message = error.message ?: "Nie udało się wyszukać kodu."
+                                val staleResults = FoodSearchCache.getStale(cacheKey)
+                                if (!staleResults.isNullOrEmpty()) {
+                                    onlineSearchTerm = "kod: " + barcodeQuery
+                                    onlineProducts = staleResults
+                                    message = "Brak połączenia z bazą. Pokazuję ostatnio znaleziony produkt; dane mogą być nieaktualne."
+                                } else {
+                                    message = error.message ?: "Nie udało się wyszukać kodu."
+                                }
                             } finally {
                                 barcodeLoading = false
                             }
