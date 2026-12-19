@@ -1,0 +1,42 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FoodImportPolicyTest {
+    private fun product(
+        name: String = "Jogurt naturalny",
+        barcode: String? = "5901234123457",
+        protein: Double = 4.5,
+        fat: Double = 2.0,
+        carbs: Double = 6.0
+    ) = FoodProduct(
+        id = "off:test", name = name, caloriesPer100 = 62.0,
+        proteinPer100 = protein, fatPer100 = fat, carbohydratesPer100 = carbs,
+        barcode = barcode
+    )
+
+    @Test
+    fun acceptsValidExternalProduct() {
+        assertTrue(FoodImportPolicy.isImportable(product()))
+    }
+
+    @Test
+    fun rejectsBlankOrOverlongNames() {
+        assertFalse(FoodImportPolicy.isImportable(product(name = "   ")))
+        assertFalse(FoodImportPolicy.isImportable(product(name = "x".repeat(181))))
+    }
+
+    @Test
+    fun rejectsImplausibleMacroTotals() {
+        assertFalse(FoodImportPolicy.isImportable(product(protein = 60.0, fat = 40.0, carbs = 10.0)))
+    }
+
+    @Test
+    fun barcodeTakesPrecedenceInBatchDeduplicationKey() {
+        assertEquals("ean:5901234123457", FoodImportPolicy.batchKey(product()))
+        assertEquals("name:jogurt naturalny", FoodImportPolicy.batchKey(product(barcode = null)))
+    }
+}
