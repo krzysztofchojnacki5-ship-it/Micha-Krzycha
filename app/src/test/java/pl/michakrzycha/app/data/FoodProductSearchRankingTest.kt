@@ -45,6 +45,13 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun resultLimitIsAppliedAndClamped() {
+        val products = (1..12).map { product("id-$it", "Produkt $it") }
+        assertEquals(5, FoodProductSearchRanking.rank(products, "produkt", 5).size)
+        assertEquals(1, FoodProductSearchRanking.rank(products, "produkt", 0).size)
+    }
+
+    @Test
     fun unrelatedProductsKeepTheirInputOrder() {
         val first = product("1", "Mleko")
         val second = product("2", "Chleb")
