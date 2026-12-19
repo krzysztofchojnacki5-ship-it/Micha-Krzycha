@@ -94,6 +94,16 @@ class FoodCsvImporterTest {
     }
 
     @Test
+    fun rejectsControlCharactersInRetailerMetadata() {
+        val csv = """name;calories;protein;fat;carbohydrates;brand;stores
+Jogurt;62;4.3;2.0;5.1;"Pilos";"Lidl\u0001""""
+        val result = FoodCsvImporter.parse(csv)
+
+        assertTrue(result.products.isEmpty())
+        assertEquals(1, result.rejectedRows)
+    }
+
+    @Test
     fun rejectsPieceBasedMilliliterProductWithoutDensity() {
         val csv = """name;calories;protein;fat;carbohydrates;unit_weight_grams;nutrition_basis
 Syrop;250;0;0;60;20;MILLILITERS"""
