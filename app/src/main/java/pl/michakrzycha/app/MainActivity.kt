@@ -54,6 +54,7 @@ import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
 import pl.michakrzycha.app.data.FoodBenefitCategory
 import pl.michakrzycha.app.data.FoodBenefitCategories
+import pl.michakrzycha.app.data.FoodNutrientProfile
 import pl.michakrzycha.app.data.FoodPortionCalculator
 import pl.michakrzycha.app.data.FoodCsvImporter
 import pl.michakrzycha.app.data.NutritionBasis
@@ -1514,7 +1515,8 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
                 name = name.trim(), caloriesPer100 = c, proteinPer100 = p, fatPer100 = f,
                 carbohydratesPer100 = h, unitWeightGrams = unitMass,
                 barcode = barcode.takeIf { it.isNotBlank() }, nutritionBasis = basis,
-                densityGramsPerMl = densityValue
+                densityGramsPerMl = densityValue,
+                nutrientProfile = initialProduct?.nutrientProfile ?: FoodNutrientProfile()
             ))
         }, modifier = Modifier.fillMaxWidth()) { Text(if (initialProduct == null) "Zapisz produkt" else "Zapisz zmiany") }
     }
