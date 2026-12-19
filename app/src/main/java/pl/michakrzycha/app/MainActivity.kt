@@ -976,15 +976,21 @@ private fun NutritionHistoryCard(
             OutlinedTextField(
                 value = productSearch,
                 onValueChange = {
-                    productSearch = it
+                    productSearch = it.take(100)
                     productSearchRequestId++
                     productResults = emptyList()
                     productSearchMessage = null
                 },
                 label = { Text("Nazwa produktu") },
+                trailingIcon = {
+                    if (productSearch.isNotBlank()) TextButton(onClick = { productSearch = ""; productResults = emptyList(); productSearchMessage = null }) { Text("Wyczyść") }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            if (productSearch.isNotBlank() && productSearch.trim().length < 2) {
+                Text("Wpisz co najmniej 2 znaki, aby wyszukać produkt.", color = Pale, fontSize = 10.sp)
+            }
             OutlinedButton(
                 onClick = {
                     scope.launch {
@@ -1019,6 +1025,7 @@ private fun NutritionHistoryCard(
                 enabled = productSearch.trim().length >= 2 && !searchingProducts,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (searchingProducts) "Szukam…" else "Szukaj w historii") }
+            if (productResults.isNotEmpty()) Text("Znalezione produkty w historii: ${productResults.size}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             productResults.forEach { (name, totals) ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(name, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp)
@@ -1039,7 +1046,8 @@ private fun NutritionHistoryCard(
                     "Suma makro: B ${formatAmount(summary.total.proteinGrams)} g · T ${formatAmount(summary.total.fatGrams)} g · W ${formatAmount(summary.total.carbohydratesGrams)} g",
                     color = Mint, fontSize = 11.sp
                 )
-                Text("Średnio: ${summary.average.caloriesKcal.toInt()} kcal / dzień", color = Color.White, fontWeight = FontWeight.Bold)
+                val averageTargetPercent = if (calorieTarget > 0) (summary.average.caloriesKcal / calorieTarget * 100).toInt() else 0
+                Text("Średnio: ${summary.average.caloriesKcal.toInt()} kcal / dzień · $averageTargetPercent% celu", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(
                     "B ${formatAmount(summary.average.proteinGrams)} g · T ${formatAmount(summary.average.fatGrams)} g · W ${formatAmount(summary.average.carbohydratesGrams)} g",
                     color = Mint, fontSize = 12.sp
