@@ -1,0 +1,119 @@
+package pl.michakrzycha.app.data
+
+import java.util.UUID
+
+data class FoodCsvParseResult(
+    val products: List<FoodProduct>,
+    val rejectedRows: Int,
+    val errors: List<String>
+)
+
+/**
+ * Imports a portable UTF-8 CSV catalogue.
+ * Required columns: name, calories, protein, fat, carbohydrates.
+ * Optional column: unit_weight_grams. Header aliases are accepted in Polish and English.
+ */
+object FoodCsvImporter {
+    private val aliases = mapOf(
+        "name" to setOf("name", "product", "product_name", "nazwa", "produkt"),
+        "calories" to setOf("calories", "kcal", "calories_kcal_100", "kalorie", "kcal_100g", "kcal_100ml"),
+        "protein" to setOf("protein", "protein_g_100", "bialko", "białko", "proteiny"),
+        "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz"),
+        "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle"),
+        "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g")
+    )
+
+    fun parse(csv: String): FoodCsvParseResult {
+        val normalized = csv.removePrefix("\uFEFF").trim()
+        if (normalized.isBlank()) return FoodCsvParseResult(emptyList(), 0, listOf("Plik jest pusty."))
+        val delimiter = detectDelimiter(normalized)
+        val rows = parseRecords(normalized, delimiter)
+        if (rows.isEmpty()) return FoodCsvParseResult(emptyList(), 0, listOf("Nie znaleziono wiersza nagłówka."))
+        val header = rows.first().map { it.trim().lowercase() }
+        val indexes = aliases.mapValues { (_, names) -> header.indexOfFirst { it in names } }
+        val required = listOf("name", "calories", "protein", "fat", "carbs")
+        val missing = required.filter { (indexes[it] ?: -1) < 0 }
+        if (missing.isNotEmpty()) {
+            return FoodCsvParseResult(emptyList(), 0, listOf("Brak wymaganych kolumn: " + missing.joinToString(", ")))
+        }
+
+        val products = mutableListOf<FoodProduct>()
+        val errors = mutableListOf<String>()
+        rows.drop(1).forEachIndexed { index, row ->
+            if (row.all { it.isBlank() }) return@forEachIndexed
+            fun value(key: String): String? = indexes[key]?.takeIf { it >= 0 }?.let(row::getOrNull)?.trim()
+            val name = value("name").orEmpty()
+            val calories = value("calories")?.toDoubleOrNullFlexible()
+            val protein = value("protein")?.toDoubleOrNullFlexible()
+            val fat = value("fat")?.toDoubleOrNullFlexible()
+            val carbs = value("carbs")?.toDoubleOrNullFlexible()
+            val weightText = value("unit_weight")
+            val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
+            val valid = name.isNotBlank() && calories != null && protein != null && fat != null && carbs != null &&
+                calories.isFinite() && calories in 0.0..1000.0 &&
+                protein.isFinite() && protein in 0.0..100.0 &&
+                fat.isFinite() && fat in 0.0..100.0 &&
+                carbs.isFinite() && carbs in 0.0..100.0 &&
+                (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0))
+            if (!valid) {
+                errors += "Wiersz ${index + 2}: brak nazwy lub nieprawidłowe wartości."
+            } else {
+                products += FoodProduct(
+                    id = "csv:${UUID.randomUUID()}",
+                    name = name,
+                    caloriesPer100 = calories!!,
+                    proteinPer100 = protein!!,
+                    fatPer100 = fat!!,
+                    carbohydratesPer100 = carbs!!,
+                    unitWeightGrams = unitWeight
+                )
+            }
+        }
+        return FoodCsvParseResult(products, errors.size, errors.take(10))
+    }
+
+    fun templateCsv(): String = "\uFEFFname;calories;protein;fat;carbohydrates;unit_weight_grams\r\n" +
+        "Jajko;143;12.6;9.5;0.7;55\r\n" +
+        "Banan;89;1.1;0.3;22.8;120\r\n" +
+        "Mleko 2%;50;3.4;2;4.8;\r\n"
+
+    private fun detectDelimiter(text: String): Char {
+        val firstLine = text.lineSequence().firstOrNull().orEmpty()
+        val semicolons = firstLine.count { it == ';' }
+        val commas = firstLine.count { it == ',' }
+        return if (semicolons >= commas) ';' else ','
+    }
+
+    private fun parseRecords(text: String, delimiter: Char): List<List<String>> {
+        val records = mutableListOf<List<String>>()
+        var fields = mutableListOf<String>()
+        val field = StringBuilder()
+        var quoted = false
+        var index = 0
+        while (index < text.length) {
+            val char = text[index]
+            when {
+                char == '"' && quoted && index + 1 < text.length && text[index + 1] == '"' -> {
+                    field.append('"'); index++
+                }
+                char == '"' -> quoted = !quoted
+                char == delimiter && !quoted -> {
+                    fields += field.toString(); field.setLength(0)
+                }
+                (char == '\n' || char == '\r') && !quoted -> {
+                    fields += field.toString(); field.setLength(0)
+                    if (fields.any { it.isNotBlank() }) records += fields
+                    fields = mutableListOf()
+                    if (char == '\r' && index + 1 < text.length && text[index + 1] == '\n') index++
+                }
+                else -> field.append(char)
+            }
+            index++
+        }
+        fields += field.toString()
+        if (fields.any { it.isNotBlank() }) records += fields
+        return records
+    }
+
+    private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubleOrNull()
+}
