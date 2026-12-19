@@ -106,6 +106,20 @@ class FoodCsvImporterTest {
     }
 
     @Test
+    fun prefersOneCompleteGramBasisWhenCsvContainsGramAndMilliliterColumns() {
+        val csv = """code,product_name,energy-kcal_100g,energy-kcal_100ml,proteins_100g,proteins_100ml,fat_100g,fat_100ml,carbohydrates_100g,carbohydrates_100ml,fiber_100g,fiber_100ml
+5901234123457,"Jogurt naturalny",62,40,4.3,3.0,2.0,1.0,5.1,4.0,0.2,0.1"""
+        val result = FoodCsvImporter.parse(csv)
+
+        assertEquals(1, result.products.size)
+        val product = result.products.single()
+        assertEquals(NutritionBasis.GRAMS, product.nutritionBasis)
+        assertEquals(62.0, product.caloriesPer100, 0.0)
+        assertEquals(4.3, product.proteinPer100, 0.0)
+        assertEquals(0.2, product.nutrientProfile.fiberGrams!!, 0.0)
+    }
+
+    @Test
     fun rejectsPieceBasedMilliliterProductWithoutDensity() {
         val csv = """name;calories;protein;fat;carbohydrates;unit_weight_grams;nutrition_basis
 Syrop;250;0;0;60;20;MILLILITERS"""
