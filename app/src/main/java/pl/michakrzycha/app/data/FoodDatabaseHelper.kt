@@ -402,7 +402,9 @@ class FoodDatabaseHelper(context: Context) :
             protein_per_100 REAL NOT NULL,
             fat_per_100 REAL NOT NULL,
             carbohydrates_per_100 REAL NOT NULL,
-            amount REAL NOT NULL CHECK(amount > 0)
+            amount REAL NOT NULL CHECK(amount > 0),
+            nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS',
+            density_grams_per_ml REAL
         )""".trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_meal_template_items_parent ON $TABLE_MEAL_TEMPLATE_ITEMS(template_id)")
     }
