@@ -35,6 +35,13 @@ object FoodProductSearchRanking {
                 }
             }
         if (query.isBlank()) return deduplicated.take(limit)
+        // An EAN-sized numeric query is an identifier lookup, not a product-name search.
+        // Never show unrelated foods just because their name contains a matching number.
+        if (query.length in 8..14 && query.all(Char::isDigit)) {
+            return deduplicated.filter { product ->
+                product.barcode?.filter(Char::isDigit) == query
+            }.take(limit)
+        }
         val terms = query.split(' ').filter(String::isNotBlank)
         return deduplicated
             .mapIndexed { index, product ->
