@@ -29,17 +29,17 @@ object FoodCsvImporter {
         "stores" to setOf("stores", "store", "retailers", "sklepy", "sklep"),
         "basis" to setOf("nutrition_basis", "basis", "unit", "jednostka", "baza"),
         "density" to setOf("density_grams_per_ml", "density", "gestosc_g_ml", "g_na_ml"),
-        "fiber" to setOf("fiber_g", "fiber", "blonnik_g", "błonnik_g"),
-        "sugars" to setOf("sugars_g", "sugars", "cukry_g"),
-        "saturated_fat" to setOf("saturated_fat_g", "saturated_fat", "kwasy_nasycone_g"),
+        "fiber" to setOf("fiber_g", "fiber", "fiber_100g", "fiber_100ml", "blonnik_g", "błonnik_g"),
+        "sugars" to setOf("sugars_g", "sugars", "sugars_100g", "sugars_100ml", "cukry_g"),
+        "saturated_fat" to setOf("saturated_fat_g", "saturated_fat", "saturated-fat_100g", "saturated-fat_100ml", "kwasy_nasycone_g"),
         "sodium" to setOf("sodium_mg", "sodium", "sod_mg"),
-        "potassium" to setOf("potassium_mg", "potassium", "potas_mg"),
-        "calcium" to setOf("calcium_mg", "calcium", "wapn_mg", "wapń_mg"),
-        "iron" to setOf("iron_mg", "iron", "zelazo_mg", "żelazo_mg"),
-        "magnesium" to setOf("magnesium_mg", "magnesium", "magnez_mg"),
-        "vitamin_c" to setOf("vitamin_c_mg", "vitamin_c", "witamina_c_mg"),
-        "vitamin_d" to setOf("vitamin_d_ug", "vitamin_d", "witamina_d_ug"),
-        "vitamin_b12" to setOf("vitamin_b12_ug", "vitamin_b12", "witamina_b12_ug")
+        "potassium" to setOf("potassium_mg", "potassium", "potassium_100g", "potassium_100ml", "potas_mg"),
+        "calcium" to setOf("calcium_mg", "calcium", "calcium_100g", "calcium_100ml", "wapn_mg", "wapń_mg"),
+        "iron" to setOf("iron_mg", "iron", "iron_100g", "iron_100ml", "zelazo_mg", "żelazo_mg"),
+        "magnesium" to setOf("magnesium_mg", "magnesium", "magnesium_100g", "magnesium_100ml", "magnez_mg"),
+        "vitamin_c" to setOf("vitamin_c_mg", "vitamin_c", "vitamin-c_100g", "vitamin-c_100ml", "witamina_c_mg"),
+        "vitamin_d" to setOf("vitamin_d_ug", "vitamin_d", "vitamin-d_100g", "vitamin-d_100ml", "witamina_d_ug"),
+        "vitamin_b12" to setOf("vitamin_b12_ug", "vitamin_b12", "vitamin-b12_100g", "vitamin-b12_100ml", "witamina_b12_ug")
     )
 
     fun parse(csv: String): FoodCsvParseResult {
