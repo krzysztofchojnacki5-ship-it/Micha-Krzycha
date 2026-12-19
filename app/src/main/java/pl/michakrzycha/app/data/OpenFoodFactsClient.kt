@@ -44,6 +44,37 @@ object OpenFoodFactsClient {
         }
     }
 
+    /** Looks up a single product by its barcode without downloading a search catalogue. */
+    suspend fun lookupBarcode(rawBarcode: String): FoodProduct? = withContext(Dispatchers.IO) {
+        val barcode = rawBarcode.trim()
+        require(barcode.matches(Regex("[0-9]{8,32}"))) { "Kod kreskowy musi zawierać od 8 do 32 cyfr." }
+        val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
+        val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 12000
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw IllegalStateException(
+                    if (status == 429) "Limit zapytań Open Food Facts. Spróbuj ponownie później."
+                    else "Baza produktów zwróciła błąd HTTP $status."
+                )
+            }
+            val root = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            if (root.optInt("status", 0) != 1) return@withContext null
+            val product = root.optJSONObject("product") ?: return@withContext null
+            val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
+            parseProducts(wrapper).firstOrNull()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Fetches one bounded page from a public food category; never downloads the whole database. */
     suspend fun searchCategory(categoryTag: String, limit: Int = 100): List<FoodProduct> = withContext(Dispatchers.IO) {
         require(categoryTag.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
