@@ -50,6 +50,19 @@ class FoodSearchCacheTest {
     }
 
     @Test
+    fun barcodeAndCategoryCacheKeysRemainIndependent() {
+        FoodSearchCache.clear()
+        val barcodeProduct = product("barcode-product")
+        val categoryProduct = product("category-product")
+        FoodSearchCache.put("ean:5901234123457", listOf(barcodeProduct), nowMillis = 1_000L)
+        FoodSearchCache.put("category:fruits:page:1:limit:100", listOf(categoryProduct), nowMillis = 1_000L)
+
+        assertEquals(listOf(barcodeProduct), FoodSearchCache.get("ean:5901234123457", nowMillis = 2_000L))
+        assertEquals(listOf(categoryProduct), FoodSearchCache.get("category:fruits:page:1:limit:100", nowMillis = 2_000L))
+        assertNull(FoodSearchCache.get("ean:5901234123458", nowMillis = 2_000L))
+    }
+
+    @Test
     fun cacheRejectsOversizedEntriesAndEvictsLeastRecentlyUsedQuery() {
         FoodSearchCache.clear()
         repeat(40) { index ->
