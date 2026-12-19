@@ -84,6 +84,7 @@ import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.MealTemplateCsvTransfer
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.FoodSearchCache
+import pl.michakrzycha.app.data.FoodBarcodeValidator
 import pl.michakrzycha.app.data.FoodProductSearchRanking
 import pl.michakrzycha.app.data.MealPhotoInputProcessor
 import pl.michakrzycha.app.data.MealPhotoOnDeviceLabeler
@@ -1824,8 +1825,8 @@ private fun FoodCatalog(
                                 barcodeQuery = normalizedBarcode
                                 scope.launch {
                                     barcodeLoading = true
+                                    val cacheKey = "ean:" + normalizedBarcode
                                     try {
-                                        val cacheKey = "ean:" + normalizedBarcode
                                         val localProduct = withContext(Dispatchers.IO) {
                                             database.searchProducts(normalizedBarcode).firstOrNull {
                                                 FoodBarcodeValidator.normalize(it.barcode.orEmpty()) == normalizedBarcode
