@@ -729,6 +729,23 @@ class FoodDatabaseHelper(context: Context) :
         } finally { db.endTransaction() }
     }
 
+    /** Renames a saved meal template without touching its immutable nutrition items. */
+    fun renameMealTemplate(templateId: String, newName: String): Boolean {
+        val cleanName = newName.trim()
+        if (templateId.isBlank() || cleanName.isBlank() || cleanName.length > 100) return false
+        return try {
+            val values = ContentValues().apply { put("name", cleanName) }
+            writableDatabase.update(
+                TABLE_MEAL_TEMPLATES,
+                values,
+                "id = ?",
+                arrayOf(templateId)
+            ) == 1
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            false
+        }
+    }
+
     fun applyMealTemplate(template: SavedMealTemplate, date: String, servings: Double = 1.0): Int {
         if (template.items.isEmpty() || !servings.isFinite() || servings !in 0.1..100.0) return 0
         if (template.items.any { item ->
