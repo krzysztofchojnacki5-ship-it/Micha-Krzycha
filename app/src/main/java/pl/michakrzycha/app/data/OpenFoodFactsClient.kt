@@ -78,12 +78,18 @@ object OpenFoodFactsClient {
     }
 
     /** Fetches one bounded page from a public food category; never downloads the whole database. */
-    suspend fun searchCategory(categoryTag: String, limit: Int = 100): List<FoodProduct> = withContext(Dispatchers.IO) {
-        require(categoryTag.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
+    suspend fun searchCategory(
+        categoryTag: String,
+        limit: Int = 100,
+        page: Int = 1
+    ): List<FoodProduct> = withContext(Dispatchers.IO) {
+        val normalizedTag = categoryTag.trim().lowercase(java.util.Locale.ROOT)
+        require(normalizedTag.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
+        require(page in 1..10000) { "Nieprawidłowy numer strony." }
         val safeLimit = limit.coerceIn(1, 100)
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
-        val tag = URLEncoder.encode(categoryTag, "UTF-8")
-        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=1&page_size=$safeLimit&fields=$fields")
+        val tag = URLEncoder.encode(normalizedTag, "UTF-8")
+        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$page&page_size=$safeLimit&fields=$fields")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10000
@@ -171,9 +177,14 @@ object OpenFoodFactsClient {
                 } else {
                     continue
                 }
-                if (name.isBlank() || code.length !in 4..32) continue
+                if (name.isBlank() || name.length > 180 || code.length !in 4..32) continue
+                if (code.any { it !in '0'..'9' }) continue
+                // If the provider returns a standard GTIN length, reject a bad check digit.
+                if (code.length in setOf(8, 12, 13, 14) && FoodBarcodeValidator.normalize(code) == null) continue
                 if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
-                val brand = item.optString("brands").trim()
+                // A small tolerance covers label rounding; larger macro totals are implausible.
+                if (protein + fat + carbs > 105.0) continue
+                val brand = item.optString("brands").trim().take(120)
                 val displayName = if (brand.isNotBlank()) "$name ($brand)" else name
                 add(
                     FoodProduct(
