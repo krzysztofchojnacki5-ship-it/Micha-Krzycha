@@ -56,7 +56,26 @@ data class MealPhotoVisualLabel(
             "milk" to "Mleko",
             "yogurt" to "Jogurt",
             "sandwich" to "Kanapka",
-            "snack" to "Przekąska"
+            "snack" to "Przekąska",
+            "poultry" to "Drób",
+            "lentil" to "Soczewica",
+            "bean" to "Fasola",
+            "oat" to "Owies",
+            "oatmeal" to "Owsianka",
+            "tomato" to "Pomidor",
+            "carrot" to "Marchew",
+            "broccoli" to "Brokuł",
+            "cucumber" to "Ogórek",
+            "apple" to "Jabłko",
+            "banana" to "Banan",
+            "strawberry" to "Truskawka",
+            "avocado" to "Awokado",
+            "olive oil" to "Oliwa",
+            "mushroom" to "Grzyby",
+            "shrimp" to "Krewetki",
+            "salmon" to "Łosoś",
+            "tuna" to "Tuńczyk",
+            "tofu" to "Tofu"
         )
     }
 }
