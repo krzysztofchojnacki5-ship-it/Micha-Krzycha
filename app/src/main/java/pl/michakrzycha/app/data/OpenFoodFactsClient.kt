@@ -95,7 +95,7 @@ object OpenFoodFactsClient {
                 val protein = if (basis == NutritionBasis.GRAMS) gramProtein else firstNumber(nutrients, "proteins_100ml")
                 val fat = if (basis == NutritionBasis.GRAMS) gramFat else firstNumber(nutrients, "fat_100ml")
                 val carbs = if (basis == NutritionBasis.GRAMS) gramCarbs else firstNumber(nutrients, "carbohydrates_100ml")
-                if (name.isBlank() || code.isBlank() || calories == null || protein == null || fat == null || carbs == null) continue
+                if (name.isBlank() || code.length !in 4..32 || calories == null || protein == null || fat == null || carbs == null) continue
                 if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
                 val brand = item.optString("brands").trim()
                 val displayName = if (brand.isNotBlank()) "$name ($brand)" else name
