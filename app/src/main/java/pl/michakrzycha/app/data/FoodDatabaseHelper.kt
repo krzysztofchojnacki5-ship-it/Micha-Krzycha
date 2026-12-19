@@ -7,15 +7,28 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
 
 /**
- * Local SQLite catalogue. No account, network access or external service is required.
- * Product nutrition is stored per 100 g / 100 ml.
+ * Local SQLite storage for the food catalogue, meal journal and daily targets.
+ * Journal rows contain a nutrition snapshot so later catalogue edits cannot rewrite history.
  */
 class FoodDatabaseHelper(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
+        createProductsTable(db)
+        createJournalTable(db)
+        createGoalsTable(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            createJournalTable(db)
+            createGoalsTable(db)
+        }
+    }
+
+    private fun createProductsTable(db: SQLiteDatabase) {
         db.execSQL(
-            """CREATE TABLE $TABLE_PRODUCTS (
+            """CREATE TABLE IF NOT EXISTS $TABLE_PRODUCTS (
                 id TEXT PRIMARY KEY NOT NULL,
                 name TEXT NOT NULL COLLATE NOCASE UNIQUE,
                 calories REAL NOT NULL,
@@ -27,8 +40,34 @@ class FoodDatabaseHelper(context: Context) :
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future schema changes must use explicit migrations to preserve user data.
+    private fun createJournalTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS $TABLE_ENTRIES (
+                id TEXT PRIMARY KEY NOT NULL,
+                entry_date TEXT NOT NULL,
+                meal TEXT NOT NULL,
+                product_id TEXT NOT NULL,
+                product_name TEXT NOT NULL,
+                calories_per_100 REAL NOT NULL,
+                protein_per_100 REAL NOT NULL,
+                fat_per_100 REAL NOT NULL,
+                carbohydrates_per_100 REAL NOT NULL,
+                amount REAL NOT NULL CHECK(amount > 0)
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_date ON $TABLE_ENTRIES(entry_date)")
+    }
+
+    private fun createGoalsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS $TABLE_GOALS (
+                id INTEGER PRIMARY KEY CHECK(id = 1),
+                calories INTEGER NOT NULL,
+                protein REAL NOT NULL,
+                fat REAL NOT NULL,
+                carbohydrates REAL NOT NULL
+            )""".trimIndent()
+        )
     }
 
     fun getAllProducts(): List<FoodProduct> = readableDatabase.query(
@@ -77,9 +116,95 @@ class FoodDatabaseHelper(context: Context) :
             null, null, null
         ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
 
+    fun insertEntry(entry: FoodEntry, date: String): Boolean {
+        val product = entry.product
+        val values = ContentValues().apply {
+            put("id", entry.id)
+            put("entry_date", date)
+            put("meal", entry.meal.name)
+            put("product_id", product.id)
+            put("product_name", product.name)
+            put("calories_per_100", product.caloriesPer100)
+            put("protein_per_100", product.proteinPer100)
+            put("fat_per_100", product.fatPer100)
+            put("carbohydrates_per_100", product.carbohydratesPer100)
+            put("amount", entry.amountGrams)
+        }
+        return writableDatabase.insertWithOnConflict(
+            TABLE_ENTRIES, null, values, SQLiteDatabase.CONFLICT_ABORT
+        ) != -1L
+    }
+
+    fun getEntriesForDate(date: String): List<FoodEntry> =
+        readableDatabase.query(
+            TABLE_ENTRIES,
+            arrayOf(
+                "id", "meal", "product_id", "product_name", "calories_per_100",
+                "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount"
+            ),
+            "entry_date = ?", arrayOf(date), null, null, "rowid ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val meal = runCatching { MealType.valueOf(cursor.getString(1)) }
+                        .getOrDefault(MealType.SNACK)
+                    val product = FoodProduct(
+                        id = cursor.getString(2),
+                        name = cursor.getString(3),
+                        caloriesPer100 = cursor.getDouble(4),
+                        proteinPer100 = cursor.getDouble(5),
+                        fatPer100 = cursor.getDouble(6),
+                        carbohydratesPer100 = cursor.getDouble(7)
+                    )
+                    add(FoodEntry(cursor.getString(0), product, cursor.getDouble(8), meal))
+                }
+            }
+        }
+
+    fun updateEntryAmount(entryId: String, amount: Double): Boolean {
+        if (!amount.isFinite() || amount <= 0.0) return false
+        val values = ContentValues().apply { put("amount", amount) }
+        return writableDatabase.update(TABLE_ENTRIES, values, "id = ?", arrayOf(entryId)) == 1
+    }
+
+    fun deleteEntry(entryId: String): Boolean =
+        writableDatabase.delete(TABLE_ENTRIES, "id = ?", arrayOf(entryId)) == 1
+
+    fun getDailyGoals(): DailyGoals =
+        readableDatabase.query(
+            TABLE_GOALS,
+            arrayOf("calories", "protein", "fat", "carbohydrates"),
+            "id = 1", null, null, null, null
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                DailyGoals(
+                    caloriesKcal = cursor.getInt(0),
+                    proteinGrams = cursor.getDouble(1),
+                    fatGrams = cursor.getDouble(2),
+                    carbohydratesGrams = cursor.getDouble(3)
+                )
+            } else DailyGoals()
+        }
+
+    fun saveDailyGoals(goals: DailyGoals) {
+        require(goals.isValid())
+        val values = ContentValues().apply {
+            put("id", 1)
+            put("calories", goals.caloriesKcal)
+            put("protein", goals.proteinGrams)
+            put("fat", goals.fatGrams)
+            put("carbohydrates", goals.carbohydratesGrams)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_GOALS, null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_PRODUCTS = "food_products"
+        private const val TABLE_ENTRIES = "food_entries"
+        private const val TABLE_GOALS = "daily_goals"
     }
 }
