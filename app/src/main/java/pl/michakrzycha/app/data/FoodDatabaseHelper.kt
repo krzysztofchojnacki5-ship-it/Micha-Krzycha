@@ -32,7 +32,13 @@ class FoodDatabaseHelper(context: Context) :
         if (oldVersion < 4) createMealTemplatesTables(db)
         if (oldVersion < 5) createWaterTables(db)
         if (oldVersion < 6) createUserProfileTable(db)
-        if (oldVersion < 7) db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN unit_weight_grams REAL")
+        if (oldVersion < 7) {
+            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN unit_weight_grams REAL")
+            db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 55.0 WHERE id = 'seed-egg' AND unit_weight_grams IS NULL")
+            db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 120.0 WHERE id = 'seed-banana' AND unit_weight_grams IS NULL")
+            db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 180.0 WHERE id = 'seed-apple' AND unit_weight_grams IS NULL")
+            db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 35.0 WHERE id = 'seed-bread' AND unit_weight_grams IS NULL")
+        }
     }
 
     private fun createUserProfileTable(db: SQLiteDatabase) {
