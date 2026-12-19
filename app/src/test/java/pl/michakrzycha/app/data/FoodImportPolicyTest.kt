@@ -46,6 +46,17 @@ class FoodImportPolicyTest {
     }
 
     @Test
+    fun nameIdentityKeyNormalizesNameBrandAndRetailerSeparately() {
+        val first = FoodImportPolicy.nameIdentityKey("Jogurt naturalny", "Pilos", "Lidl")
+        val normalized = FoodImportPolicy.nameIdentityKey("JOGURT   NATURALNY", "PILOS", "LIDL")
+        val otherStore = FoodImportPolicy.nameIdentityKey("Jogurt naturalny", "Pilos", "Biedronka")
+
+        assertEquals(first, normalized)
+        assertTrue(first != otherStore)
+        assertTrue(first != FoodImportPolicy.nameIdentityKey("Jogurt naturalny", null, null))
+    }
+
+    @Test
     fun rejectsMalformedStandardGtinBeforeImport() {
         assertFalse(FoodImportPolicy.isImportable(product(barcode = "5901234123458")))
         assertFalse(FoodImportPolicy.isImportable(product(barcode = "59012A4123457")))
