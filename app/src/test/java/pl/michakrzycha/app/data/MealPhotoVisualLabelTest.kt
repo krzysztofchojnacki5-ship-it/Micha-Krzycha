@@ -43,6 +43,7 @@ class MealPhotoVisualLabelTest {
                 MealPhotoVisualLabel("Food", 0.5),
                 MealPhotoVisualLabel("Vegetable", 0.9),
                 MealPhotoVisualLabel("food", 0.8),
+                MealPhotoVisualLabel("  FOOD   ", 0.7),
                 MealPhotoVisualLabel("Weak", 0.2),
                 MealPhotoVisualLabel("Invalid", Double.NaN)
             )
