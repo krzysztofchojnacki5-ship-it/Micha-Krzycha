@@ -90,10 +90,29 @@ object FoodCsvImporter {
         return FoodCsvParseResult(products, errors.size, errors.take(10))
     }
 
-    fun templateCsv(): String = "\uFEFFname;calories;protein;fat;carbohydrates;unit_weight_grams\r\n" +
-        "Jajko;143;12.6;9.5;0.7;55\r\n" +
-        "Banan;89;1.1;0.3;22.8;120\r\n" +
-        "Mleko 2%;50;3.4;2;4.8;\r\n"
+    fun templateCsv(): String = "\uFEFFname;calories;protein;fat;carbohydrates;unit_weight_grams;barcode;nutrition_basis;density_grams_per_ml\\r\\n" +
+        "Jajko;143;12.6;9.5;0.7;55;;GRAMS;\\r\\n" +
+        "Banan;89;1.1;0.3;22.8;120;;GRAMS;\\r\\n" +
+        "Mleko 2%;50;3.4;2;4.8;;5901234123457;MILLILITERS;1.03\\r\\n"
+
+    fun exportProductsCsv(products: List<FoodProduct>): String {
+        fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+        val header = listOf("name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml")
+        val rows = products.map { product ->
+            listOf(
+                product.name,
+                product.caloriesPer100.toString(),
+                product.proteinPer100.toString(),
+                product.fatPer100.toString(),
+                product.carbohydratesPer100.toString(),
+                product.unitWeightGrams?.toString().orEmpty(),
+                product.barcode.orEmpty(),
+                product.nutritionBasis.name,
+                product.densityGramsPerMl?.toString().orEmpty()
+            )
+        }
+        return "\\uFEFF" + (listOf(header) + rows).joinToString("\\r\\n") { row -> row.joinToString(";") { cell(it) } }
+    }
 
     private fun detectDelimiter(text: String): Char {
         val firstLine = text.lineSequence().firstOrNull().orEmpty()
