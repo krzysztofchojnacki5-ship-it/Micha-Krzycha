@@ -139,11 +139,36 @@ object OpenFoodFactsClient {
                         fatPer100 = fat,
                         carbohydratesPer100 = carbs,
                         barcode = code,
-                        nutritionBasis = basis
+                        nutritionBasis = basis,
+                        nutrientProfile = parseNutrientProfile(nutrients, basis)
                     )
                 )
             }
         }.distinctBy { it.id }
+    }
+
+    /**
+     * Open Food Facts stores most minerals in g/100g (or g/100ml), vitamin C in mg,
+     * and vitamins D/B12 in micrograms. Convert mineral values to mg while preserving
+     * vitamin units. Missing fields remain null rather than becoming zero.
+     */
+    private fun parseNutrientProfile(nutrients: JSONObject, basis: NutritionBasis): FoodNutrientProfile {
+        val suffix = if (basis == NutritionBasis.GRAMS) "_100g" else "_100ml"
+        fun value(name: String): Double? = firstNumber(nutrients, name + suffix)
+        val profile = FoodNutrientProfile(
+            fiberGrams = value("fiber"),
+            sugarsGrams = value("sugars"),
+            saturatedFatGrams = value("saturated-fat"),
+            sodiumMg = value("sodium")?.times(1000.0),
+            potassiumMg = value("potassium")?.times(1000.0),
+            calciumMg = value("calcium")?.times(1000.0),
+            ironMg = value("iron")?.times(1000.0),
+            magnesiumMg = value("magnesium")?.times(1000.0),
+            vitaminCMg = value("vitamin-c"),
+            vitaminDMicrograms = value("vitamin-d"),
+            vitaminB12Micrograms = value("vitamin-b12")
+        )
+        return if (profile.isValid()) profile else FoodNutrientProfile()
     }
 
     private fun firstNumber(json: JSONObject, vararg keys: String): Double? {
