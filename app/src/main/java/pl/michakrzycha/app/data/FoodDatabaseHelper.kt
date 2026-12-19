@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
+import java.text.Normalizer
 
 /**
  * Local SQLite storage for the food catalogue, meal journal and daily targets.
@@ -15,6 +16,7 @@ class FoodDatabaseHelper(context: Context) :
 
     override fun onCreate(db: SQLiteDatabase) {
         createProductsTable(db)
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_barcode ON $TABLE_PRODUCTS(barcode) WHERE barcode IS NOT NULL AND barcode <> ''")
         createJournalTable(db)
         createGoalsTable(db)
         createPortionsTable(db)
@@ -176,18 +178,32 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
-    /** Inserts a catalogue batch atomically. Existing names/IDs are skipped, never overwritten. */
-    fun importProducts(products: List<FoodProduct>): ProductBulkImportResult {
-        if (products.isEmpty()) return ProductBulkImportResult(0, 0)
+    /**
+     * Imports a catalogue batch atomically. Matches by barcode first, then normalized name.
+     * With updateExisting=true, matching rows are refreshed while their local IDs and favorites remain.
+     */
+    fun importProducts(products: List<FoodProduct>, updateExisting: Boolean = false): ProductBulkImportResult {
+        if (products.isEmpty()) return ProductBulkImportResult(0, 0, 0)
         val db = writableDatabase
         var inserted = 0
         var duplicates = 0
+        var updated = 0
         db.beginTransaction()
         try {
+            val existing = mutableListOf<Triple<String, String, String?>>()
+            db.query(TABLE_PRODUCTS, arrayOf("id", "name", "barcode"), null, null, null, null, null).use { c ->
+                while (c.moveToNext()) existing += Triple(c.getString(0), c.getString(1), c.getString(2))
+            }
+            val byBarcode = existing.mapNotNull { row -> row.third?.takeIf { it.isNotBlank() }?.let { it to row.first } }.toMap().toMutableMap()
+            val byName = existing.associate { normalizeProductName(it.second) to it.first }.toMutableMap()
+
             products.forEach { product ->
+                val cleanName = product.name.trim()
+                val normalizedName = normalizeProductName(cleanName)
+                val matchedId = product.barcode?.takeIf { it.isNotBlank() }?.let(byBarcode::get)
+                    ?: byName[normalizedName]
                 val values = ContentValues().apply {
-                    put("id", product.id.ifBlank { UUID.randomUUID().toString() })
-                    put("name", product.name.trim())
+                    put("name", cleanName)
                     put("calories", product.caloriesPer100)
                     put("protein", product.proteinPer100)
                     put("fat", product.fatPer100)
@@ -197,18 +213,49 @@ class FoodDatabaseHelper(context: Context) :
                     put("nutrition_basis", product.nutritionBasis.name)
                     if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
                 }
-                if (db.insertWithOnConflict(TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1L) {
-                    duplicates++
+                if (matchedId != null) {
+                    if (!updateExisting) {
+                        duplicates++
+                    } else {
+                        try {
+                            if (db.update(TABLE_PRODUCTS, values, "id = ?", arrayOf(matchedId)) == 1) {
+                                updated++
+                                byName[normalizedName] = matchedId
+                                product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = matchedId }
+                            } else duplicates++
+                        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                            duplicates++
+                        }
+                    }
                 } else {
-                    inserted++
+                    values.put("id", product.id.ifBlank { UUID.randomUUID().toString() })
+                    try {
+                        if (db.insertWithOnConflict(TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1L) {
+                            duplicates++
+                        } else {
+                            inserted++
+                            val id = values.getAsString("id")
+                            byName[normalizedName] = id
+                            product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = id }
+                        }
+                    } catch (_: android.database.sqlite.SQLiteException) {
+                        duplicates++
+                    }
                 }
             }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
-        return ProductBulkImportResult(inserted, duplicates)
+        return ProductBulkImportResult(inserted, duplicates, updated)
     }
+
+    private fun normalizeProductName(value: String): String =
+        Normalizer.normalize(value.trim().lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
 
     fun insertProduct(product: FoodProduct): Boolean {
         val values = ContentValues().apply {
