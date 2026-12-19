@@ -84,3 +84,11 @@ data class NutrientProgress(
     val remainingPercent: Int
         get() = if (target <= 0.0) 0 else ((remaining / target) * 100).toInt().coerceIn(0, 100)
 }
+
+/** A reusable named serving size belonging to a saved food product. */
+data class SavedFoodPortion(
+    val id: String,
+    val productId: String,
+    val name: String,
+    val amountGrams: Double
+)
