@@ -95,7 +95,8 @@ object FoodCsvImporter {
             val unitWeight = weightText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
             val rawBarcode = value("barcode")?.takeIf { it.isNotBlank() }
             val brand = value("brand")?.takeIf { it.isNotBlank() }?.take(160)
-            val stores = value("stores")?.takeIf { it.isNotBlank() }?.take(240)
+            val sourceStores = value("stores")?.takeIf { it.isNotBlank() }?.take(240)
+            val stores = sourceStores ?: FoodRetailerBrandResolver.inferStores(brand)
             val barcode = rawBarcode?.let(FoodBarcodeValidator::normalize)
             val duplicateBarcode = barcode != null && !seenBarcodes.add(barcode)
             val basisText = value("basis")?.trim()?.lowercase(Locale.ROOT)
