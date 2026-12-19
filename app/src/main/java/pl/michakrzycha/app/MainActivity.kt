@@ -45,6 +45,7 @@ import pl.michakrzycha.app.data.MealType
 import pl.michakrzycha.app.data.NutritionTotals
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import java.util.UUID
+import java.time.LocalDate
 
 private val Forest = Color(0xFF17251F)
 private val ForestCard = Color(0xFF263B31)
@@ -75,12 +76,18 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
-    var goals by remember { mutableStateOf(DailyGoals()) }
+    var goals by remember { mutableStateOf(database.getDailyGoals()) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var showFoodCatalog by remember { mutableStateOf(false) }
     var products by remember { mutableStateOf(database.getAllProducts()) }
     val entries = remember { mutableStateListOf<FoodEntry>() }
     var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
+
+    LaunchedEffect(selectedDate) {
+        entries.clear()
+        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+    }
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
 
@@ -92,6 +99,16 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("🥗 Micha Krzycha", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text("Twoje jedzenie. Twoje cele. Twoja kontrola.", color = Pale, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                OutlinedButton(onClick = { selectedDate = selectedDate.minusDays(1) }) { Text("‹") }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (selectedDate == LocalDate.now()) "Dzisiaj" else selectedDate.toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                    if (selectedDate != LocalDate.now()) {
+                        OutlinedButton(onClick = { selectedDate = LocalDate.now() }) { Text("Wróć do dzisiaj") }
+                    }
+                }
+                OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }) { Text("›") }
+            }
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
@@ -121,7 +138,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 onMealChange = { selectedMeal = it },
                 onProductsChanged = { products = database.getAllProducts() },
                 onAddEntry = { product, amount ->
-                    entries.add(FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal))
+                    val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
+                    if (database.insertEntry(entry, selectedDate.toString())) entries.add(entry)
                 }
             )
         }
@@ -129,7 +147,11 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         Button(onClick = { showGoalEditor = !showGoalEditor }, modifier = Modifier.fillMaxWidth()) {
             Text(if (showGoalEditor) "Zamknij ustawienia celów" else "Ustaw własne cele")
         }
-        if (showGoalEditor) GoalEditor(goals) { goals = it; showGoalEditor = false }
+        if (showGoalEditor) GoalEditor(goals) {
+            database.saveDailyGoals(it)
+            goals = it
+            showGoalEditor = false
+        }
 
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -145,7 +167,26 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         Text("B ${formatAmount(mealTotals.proteinGrams)} g · T ${formatAmount(mealTotals.fatGrams)} g · W ${formatAmount(mealTotals.carbohydratesGrams)} g", color = Mint, fontSize = 11.sp)
                     }
                     mealEntries.forEach { entry ->
-                        Text("  • ${entry.product.name} · ${formatAmount(entry.amountGrams)} g · ${entry.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${entry.product.name} · ${formatAmount(entry.amountGrams)} g · ${entry.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = {
+                                val nextAmount = entry.amountGrams - 10.0
+                                if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
+                                    val index = entries.indexOfFirst { it.id == entry.id }
+                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
+                                }
+                            }, enabled = entry.amountGrams > 10.0) { Text("−") }
+                            OutlinedButton(onClick = {
+                                val nextAmount = entry.amountGrams + 10.0
+                                if (database.updateEntryAmount(entry.id, nextAmount)) {
+                                    val index = entries.indexOfFirst { it.id == entry.id }
+                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
+                                }
+                            }) { Text("+") }
+                            OutlinedButton(onClick = {
+                                if (database.deleteEntry(entry.id)) entries.removeAll { it.id == entry.id }
+                            }) { Text("×") }
+                        }
                     }
                 }
             }
