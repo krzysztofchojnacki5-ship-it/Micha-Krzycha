@@ -2,6 +2,7 @@ package pl.michakrzycha.app.data
 
 import java.util.LinkedHashMap
 import java.util.Locale
+import java.text.Normalizer
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -181,9 +182,11 @@ object FoodSearchCache {
     internal fun size(): Int = entries.size
 
     private fun normalizeQuery(query: String): String? {
-        val normalized = query.trim()
-            .replace(Regex("\\s+"), " ")
-            .lowercase(Locale.ROOT)
+        val normalized = Normalizer.normalize(
+            query.trim().replace('ł', 'l').replace('Ł', 'L')
+                .replace(Regex("\\s+"), " ").lowercase(Locale.ROOT),
+            Normalizer.Form.NFD
+        ).replace(Regex("\\p{Mn}+"), "")
         return normalized.takeIf { it.length in 2..120 }
     }
 }
