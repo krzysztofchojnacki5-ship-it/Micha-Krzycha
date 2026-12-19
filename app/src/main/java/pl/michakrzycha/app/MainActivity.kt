@@ -1438,7 +1438,7 @@ private fun FoodCatalog(
         try {
             val results = OpenFoodFactsClient.search(query)
             if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
-            onlineProducts = FoodProductSearchRanking.rank(results, query)
+            onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = 12)
             FoodSearchCache.put(query, results)
             if (results.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
