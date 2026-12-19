@@ -3,6 +3,8 @@ package pl.michakrzycha.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +55,7 @@ import pl.michakrzycha.app.data.NutritionHistoryCalculator
 import pl.michakrzycha.app.data.NutritionHistorySummary
 import pl.michakrzycha.app.data.DailyHistoryPoint
 import pl.michakrzycha.app.data.SavedFoodPortion
+import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import java.util.UUID
 import java.time.LocalDate
@@ -93,6 +99,20 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var historyDays by remember { mutableIntStateOf(7) }
     var historyRefresh by remember { mutableIntStateOf(0) }
     var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
+    var templateName by remember { mutableStateOf("") }
+    var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
+    var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
+    var editAmount by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
+                    writer.write(buildJournalCsv(selectedDate.toString(), entries.toList()))
+                } ?: error("Nie udało się otworzyć pliku.")
+            }
+        }
+    }
 
     LaunchedEffect(historyDays, goals, historyRefresh) {
         val through = LocalDate.now()
@@ -173,6 +193,42 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             )
         }
 
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Szablony posiłków", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Zapisz często powtarzany zestaw i dodawaj go jednym dotknięciem.", color = Pale, fontSize = 11.sp)
+                OutlinedTextField(templateName, { templateName = it }, label = { Text("Nazwa zestawu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Button(onClick = {
+                    val mealEntries = entries.filter { it.meal == selectedMeal }
+                    val saved = database.saveMealTemplate(templateName, selectedMeal, mealEntries)
+                    if (saved) { templateName = ""; mealTemplates = database.getMealTemplates() }
+                }, enabled = templateName.isNotBlank() && entries.any { it.meal == selectedMeal }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Zapisz aktualny posiłek jako szablon")
+                }
+                mealTemplates.forEach { template ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(template.name, color = Color.White, fontWeight = FontWeight.Medium)
+                            Text("${template.meal.label} · ${template.items.size} produktów", color = Pale, fontSize = 10.sp)
+                        }
+                        OutlinedButton(onClick = {
+                            database.applyMealTemplate(template, selectedDate.toString())
+                            entries.clear(); entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                            historyRefresh++
+                        }) { Text("Dodaj") }
+                        OutlinedButton(onClick = {
+                            if (database.deleteMealTemplate(template.id)) mealTemplates = database.getMealTemplates()
+                        }) { Text("Usuń") }
+                    }
+                }
+                if (mealTemplates.isEmpty()) Text("Nie masz jeszcze zapisanych szablonów.", color = Pale, fontSize = 11.sp)
+            }
+        }
+
+        OutlinedButton(onClick = { exportLauncher.launch("micha_krzycha_${selectedDate}.csv") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Eksportuj dziennik dnia do CSV")
+        }
+
         Button(onClick = { showGoalEditor = !showGoalEditor }, modifier = Modifier.fillMaxWidth()) {
             Text(if (showGoalEditor) "Zamknij ustawienia celów" else "Ustaw własne cele")
         }
@@ -198,6 +254,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     mealEntries.forEach { entry ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${entry.product.name} · ${formatAmount(entry.amountGrams)} g · ${entry.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }) { Text("Edytuj") }
                             OutlinedButton(onClick = {
                                 val nextAmount = entry.amountGrams - 10.0
                                 if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
@@ -226,6 +283,30 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             onDaysChange = { historyDays = it },
             summary = historySummary,
             calorieTarget = goals.caloriesKcal.toDouble()
+        )
+    }
+
+    selectedEntryForEdit?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { selectedEntryForEdit = null },
+            title = { Text("Edytuj ilość produktu") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(entry.product.name)
+                    OutlinedTextField(editAmount, { editAmount = it }, label = { Text("Ilość w gramach / ml") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val amount = editAmount.toDoubleOrNullFlexible()
+                    if (amount != null && amount.isFinite() && amount > 0.0 && database.updateEntryAmount(entry.id, amount)) {
+                        val index = entries.indexOfFirst { it.id == entry.id }
+                        if (index >= 0) entries[index] = entry.copy(amountGrams = amount)
+                        selectedEntryForEdit = null
+                    }
+                }) { Text("Zapisz") }
+            },
+            dismissButton = { TextButton(onClick = { selectedEntryForEdit = null }) { Text("Anuluj") } }
         )
     }
 }
@@ -575,3 +656,15 @@ private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubl
 private fun remainingPercent(consumed: Double, target: Double): Int =
     if (target <= 0) 0 else (((target - consumed).coerceAtLeast(0.0) / target) * 100).toInt()
 private fun formatAmount(value: Double): String = String.format(java.util.Locale("pl", "PL"), "%.1f", value)
+
+
+private fun buildJournalCsv(date: String, entries: List<FoodEntry>): String {
+    fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+    val header = listOf("Data", "Posiłek", "Produkt", "Ilość_g_ml", "Kalorie_kcal", "Białko_g", "Tłuszcze_g", "Węglowodany_g")
+    val rows = entries.map { entry ->
+        listOf(date, entry.meal.label, entry.product.name, entry.amountGrams.toString(),
+            entry.caloriesKcal.toString(), entry.proteinGrams.toString(),
+            entry.fatGrams.toString(), entry.carbohydratesGrams.toString())
+    }
+    return (listOf(header) + rows).joinToString("\r\n") { row -> row.joinToString(";") { cell(it) } }
+}
