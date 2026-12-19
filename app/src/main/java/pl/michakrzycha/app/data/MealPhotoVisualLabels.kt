@@ -1,16 +1,18 @@
 package pl.michakrzycha.app.data
 
+import java.util.Locale
+
 /** A broad visual label from the bundled on-device model; it is not an ingredient diagnosis. */
 data class MealPhotoVisualLabel(
     val rawLabel: String,
     val confidence: Double
 ) {
     val displayName: String
-        get() = POLISH_LABELS[rawLabel.trim().lowercase()] ?: rawLabel.trim()
+        get() = POLISH_LABELS[rawLabel.trim().lowercase(Locale.ROOT)] ?: rawLabel.trim()
 
     /** Broad labels such as "Food" are not useful catalogue search terms. */
     val isUsefulSearchHint: Boolean
-        get() = displayName.lowercase() !in setOf("jedzenie", "potrawa", "składnik")
+        get() = displayName.lowercase(Locale.ROOT) !in setOf("jedzenie", "potrawa", "składnik")
 
     val confidenceDescription: String
         get() = when {
@@ -72,7 +74,7 @@ object MealPhotoVisualLabelFilter {
         return labels.asSequence()
             .filter { it.isValid() && it.confidence >= minimumConfidence }
             .sortedByDescending { it.confidence }
-            .distinctBy { it.rawLabel.trim().replace(Regex("\\s+"), " ").lowercase() }
+            .distinctBy { it.rawLabel.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) }
             .take(limit)
             .toList()
     }
