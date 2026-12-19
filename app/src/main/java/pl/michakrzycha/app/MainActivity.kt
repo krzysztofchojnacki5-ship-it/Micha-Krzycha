@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
+import pl.michakrzycha.app.data.MealNutritionBreakdown
 import pl.michakrzycha.app.data.NutrientStatus
 import pl.michakrzycha.app.data.FoodCatalogSeeder
 import pl.michakrzycha.app.data.FoodDatabaseHelper
