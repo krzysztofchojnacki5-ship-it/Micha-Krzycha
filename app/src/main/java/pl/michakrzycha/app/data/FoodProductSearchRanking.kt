@@ -53,6 +53,8 @@ object FoodProductSearchRanking {
 
     private fun score(product: FoodProduct, query: String, terms: List<String>): Int {
         val name = normalize(product.name)
+        val barcode = product.barcode?.filter(Char::isDigit).orEmpty()
+        if (barcode.isNotEmpty() && query.filter(Char::isDigit) == barcode) return 1200
         val searchable = normalize(listOfNotNull(product.name, product.brand, product.stores).joinToString(" "))
         if (searchable.isBlank()) return Int.MIN_VALUE
         val words = searchable.split(' ')
