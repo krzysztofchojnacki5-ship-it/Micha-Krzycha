@@ -11,6 +11,10 @@ class MealPhotoCatalogSearchHintsTest {
         assertEquals("ryby", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("Fish", 0.8)))
         assertEquals("kasze i zboża", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("Grain", 0.7)))
         assertEquals("jogurt", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("Yogurt", 0.6)))
+        assertEquals("frytki", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("French Fries", 0.8)))
+        assertEquals("pierogi", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("Dumpling", 0.8)))
+        assertEquals("borówki", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("Blueberry", 0.8)))
+        assertEquals("kiełbasa", MealPhotoCatalogSearchHints.queryFor(MealPhotoVisualLabel("Sausage", 0.8)))
     }
 
     @Test
