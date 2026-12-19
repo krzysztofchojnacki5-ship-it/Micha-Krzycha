@@ -39,6 +39,16 @@ class FoodDatabaseHelper(context: Context) :
             db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 180.0 WHERE id = 'seed-apple' AND unit_weight_grams IS NULL")
             db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 35.0 WHERE id = 'seed-bread' AND unit_weight_grams IS NULL")
         }
+        if (oldVersion < 8) {
+            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN barcode TEXT")
+            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS'")
+            db.execSQL("ALTER TABLE $TABLE_PRODUCTS ADD COLUMN density_grams_per_ml REAL")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_barcode ON $TABLE_PRODUCTS(barcode) WHERE barcode IS NOT NULL AND barcode <> ''")
+            db.execSQL("ALTER TABLE $TABLE_ENTRIES ADD COLUMN nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS'")
+            db.execSQL("ALTER TABLE $TABLE_ENTRIES ADD COLUMN density_grams_per_ml REAL")
+            db.execSQL("ALTER TABLE $TABLE_MEAL_TEMPLATE_ITEMS ADD COLUMN nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS'")
+            db.execSQL("ALTER TABLE $TABLE_MEAL_TEMPLATE_ITEMS ADD COLUMN density_grams_per_ml REAL")
+        }
     }
 
     private fun createUserProfileTable(db: SQLiteDatabase) {
@@ -101,7 +111,10 @@ class FoodDatabaseHelper(context: Context) :
                 fat REAL NOT NULL,
                 carbohydrates REAL NOT NULL,
                 favorite INTEGER NOT NULL DEFAULT 0,
-                unit_weight_grams REAL
+                unit_weight_grams REAL,
+                barcode TEXT,
+                nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS',
+                density_grams_per_ml REAL
             )""".trimIndent()
         )
     }
@@ -118,7 +131,9 @@ class FoodDatabaseHelper(context: Context) :
                 protein_per_100 REAL NOT NULL,
                 fat_per_100 REAL NOT NULL,
                 carbohydrates_per_100 REAL NOT NULL,
-                amount REAL NOT NULL CHECK(amount > 0)
+                amount REAL NOT NULL CHECK(amount > 0),
+                nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS',
+                density_grams_per_ml REAL
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_date ON $TABLE_ENTRIES(entry_date)")
@@ -138,7 +153,7 @@ class FoodDatabaseHelper(context: Context) :
 
     fun getAllProducts(): List<FoodProduct> = readableDatabase.query(
         TABLE_PRODUCTS,
-        arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams"),
+        arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml"),
         null, null, null, null, "favorite DESC, name COLLATE NOCASE ASC"
     ).use { cursor ->
         buildList {
@@ -151,7 +166,10 @@ class FoodDatabaseHelper(context: Context) :
                         proteinPer100 = cursor.getDouble(3),
                         fatPer100 = cursor.getDouble(4),
                         carbohydratesPer100 = cursor.getDouble(5),
-                        unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6)
+                        unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                        barcode = cursor.getString(7),
+                        nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }.getOrDefault(NutritionBasis.GRAMS),
+                        densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9)
                     )
                 )
             }
@@ -174,8 +192,10 @@ class FoodDatabaseHelper(context: Context) :
                     put("protein", product.proteinPer100)
                     put("fat", product.fatPer100)
                     put("carbohydrates", product.carbohydratesPer100)
-                    if (product.unitWeightGrams == null) putNull("unit_weight_grams")
-                    else put("unit_weight_grams", product.unitWeightGrams)
+                    if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
+                    if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
+                    put("nutrition_basis", product.nutritionBasis.name)
+                    if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
                 }
                 if (db.insertWithOnConflict(TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1L) {
                     duplicates++
@@ -199,6 +219,9 @@ class FoodDatabaseHelper(context: Context) :
             put("fat", product.fatPer100)
             put("carbohydrates", product.carbohydratesPer100)
             if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
+            if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
+            put("nutrition_basis", product.nutritionBasis.name)
+            if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
         }
         return try {
             writableDatabase.insertWithOnConflict(
@@ -218,6 +241,9 @@ class FoodDatabaseHelper(context: Context) :
             put("fat", product.fatPer100)
             put("carbohydrates", product.carbohydratesPer100)
             if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
+            if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
+            put("nutrition_basis", product.nutritionBasis.name)
+            if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
         }
         return try {
             writableDatabase.update(
@@ -603,7 +629,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
