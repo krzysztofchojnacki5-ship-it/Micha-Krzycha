@@ -790,7 +790,7 @@ class FoodDatabaseHelper(context: Context) :
         }
 
     fun updateEntryAmount(entryId: String, amount: Double): Boolean {
-        if (!amount.isFinite() || amount <= 0.0) return false
+        if (!amount.isFinite() || amount !in 0.000001..100000.0) return false
         val values = ContentValues().apply { put("amount", amount) }
         return writableDatabase.update(TABLE_ENTRIES, values, "id = ?", arrayOf(entryId)) == 1
     }
