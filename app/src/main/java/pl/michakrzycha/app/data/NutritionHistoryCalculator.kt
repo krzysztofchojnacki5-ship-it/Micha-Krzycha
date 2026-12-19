@@ -12,6 +12,7 @@ data class DailyHistoryPoint(
 data class NutritionHistorySummary(
     val points: List<DailyHistoryPoint>,
     val average: NutritionTotals,
+    val total: NutritionTotals,
     val daysAtOrAboveCalorieTarget: Int,
     val daysWithEntries: Int,
     val bestCalorieDay: DailyHistoryPoint?
@@ -54,6 +55,7 @@ object NutritionHistoryCalculator {
         return NutritionHistorySummary(
             points = points,
             average = average,
+            total = total,
             daysAtOrAboveCalorieTarget = points.count { it.totals.caloriesKcal >= goals.caloriesKcal },
             daysWithEntries = recorded.size,
             bestCalorieDay = recorded.maxByOrNull { it.totals.caloriesKcal }
