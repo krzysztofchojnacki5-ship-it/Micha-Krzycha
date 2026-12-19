@@ -391,6 +391,8 @@ class FoodDatabaseHelper(context: Context) :
                     put("fat_per_100", entry.product.fatPer100)
                     put("carbohydrates_per_100", entry.product.carbohydratesPer100)
                     put("amount", entry.amountGrams)
+                    put("nutrition_basis", entry.product.nutritionBasis.name)
+                    if (entry.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", entry.product.densityGramsPerMl)
                 }
                 if (db.insertOrThrow(TABLE_ENTRIES, null, values) != -1L) copied++
             }
@@ -440,6 +442,8 @@ class FoodDatabaseHelper(context: Context) :
                     put("calories_per_100", entry.product.caloriesPer100); put("protein_per_100", entry.product.proteinPer100)
                     put("fat_per_100", entry.product.fatPer100); put("carbohydrates_per_100", entry.product.carbohydratesPer100)
                     put("amount", entry.amountGrams)
+                    put("nutrition_basis", entry.product.nutritionBasis.name)
+                    if (entry.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", entry.product.densityGramsPerMl)
                 }
                 db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, item)
             }
@@ -456,10 +460,15 @@ class FoodDatabaseHelper(context: Context) :
                 val meal = runCatching { MealType.valueOf(c.getString(2)) }.getOrDefault(MealType.SNACK)
                 val items = mutableListOf<SavedMealTemplateItem>()
                 readableDatabase.query(TABLE_MEAL_TEMPLATE_ITEMS,
-                    arrayOf("product_id", "product_name", "calories_per_100", "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount"),
+                    arrayOf("product_id", "product_name", "calories_per_100", "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml"),
                     "template_id = ?", arrayOf(id), null, null, "rowid ASC").use { rows ->
                     while (rows.moveToNext()) {
-                        val product = FoodProduct(rows.getString(0), rows.getString(1), rows.getDouble(2), rows.getDouble(3), rows.getDouble(4), rows.getDouble(5))
+                        val product = FoodProduct(
+                            rows.getString(0), rows.getString(1), rows.getDouble(2), rows.getDouble(3),
+                            rows.getDouble(4), rows.getDouble(5),
+                            nutritionBasis = runCatching { NutritionBasis.valueOf(rows.getString(7)) }.getOrDefault(NutritionBasis.GRAMS),
+                            densityGramsPerMl = if (rows.isNull(8)) null else rows.getDouble(8)
+                        )
                         items.add(SavedMealTemplateItem(product, rows.getDouble(6)))
                     }
                 }
@@ -493,6 +502,8 @@ class FoodDatabaseHelper(context: Context) :
                     put("calories_per_100", item.product.caloriesPer100); put("protein_per_100", item.product.proteinPer100)
                     put("fat_per_100", item.product.fatPer100); put("carbohydrates_per_100", item.product.carbohydratesPer100)
                     put("amount", item.amountGrams)
+                    put("nutrition_basis", item.product.nutritionBasis.name)
+                    if (item.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", item.product.densityGramsPerMl)
                 }
                 db.insertOrThrow(TABLE_ENTRIES, null, values)
                 inserted++
