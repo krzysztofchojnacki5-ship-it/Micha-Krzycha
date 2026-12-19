@@ -43,19 +43,21 @@ object FoodSearchCache {
         runCatching {
             val array = JSONArray(raw)
             for (index in 0 until minOf(array.length(), MAX_ENTRIES)) {
-                val item = array.optJSONObject(index) ?: continue
-                val key = normalizeQuery(item.optString("key")) ?: continue
-                val expires = item.optLong("expires", 0L)
-                val staleUntil = item.optLong("staleUntil", 0L)
-                if (staleUntil <= now) continue
-                val productsArray = item.optJSONArray("products") ?: continue
-                val products = buildList {
-                    for (productIndex in 0 until minOf(productsArray.length(), 100)) {
-                        val product = decodeProduct(productsArray.optJSONObject(productIndex) ?: continue) ?: continue
-                        add(product)
+                runCatching {
+                    val item = array.optJSONObject(index) ?: return@runCatching
+                    val key = normalizeQuery(item.optString("key")) ?: return@runCatching
+                    val expires = item.optLong("expires", 0L)
+                    val staleUntil = item.optLong("staleUntil", 0L)
+                    if (staleUntil <= now) return@runCatching
+                    val productsArray = item.optJSONArray("products") ?: return@runCatching
+                    val products = buildList {
+                        for (productIndex in 0 until minOf(productsArray.length(), 100)) {
+                            val product = decodeProduct(productsArray.optJSONObject(productIndex) ?: continue) ?: continue
+                            add(product)
+                        }
                     }
+                    if (products.isNotEmpty()) entries[key] = Entry(products, expires, staleUntil)
                 }
-                if (products.isNotEmpty()) entries[key] = Entry(products, expires, staleUntil)
             }
         }
         while (entries.size > MAX_ENTRIES) entries.remove(entries.entries.iterator().next().key)
