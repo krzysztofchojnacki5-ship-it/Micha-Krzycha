@@ -24,7 +24,7 @@ object FoodCsvImporter {
         "fat" to setOf("fat", "fat_g_100", "tłuszcze", "tluszcze", "tłuszcz", "tluszcz", "fat/100g", "fat/100ml", "fat_100g", "fat_100ml"),
         "carbs" to setOf("carbohydrates", "carbs", "carbs_g_100", "weglowodany", "węglowodany", "wegle", "carbs/100g", "carbs/100ml", "carbohydrates_100g", "carbohydrates_100ml"),
         "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g"),
-        "barcode" to setOf("barcode", "ean", "gtin", "code", "kod_kreskowy"),
+        "barcode" to setOf("barcode", "barcode_ean", "ean", "ean8", "ean13", "ean_8", "ean_13", "gtin", "gtin8", "gtin12", "gtin13", "gtin14", "gtin_8", "gtin_12", "gtin_13", "gtin_14", "code", "kod_kreskowy"),
         "brand" to setOf("brand", "brands", "marka", "producent_marki"),
         "stores" to setOf("stores", "store", "retailers", "sklepy", "sklep"),
         "basis" to setOf("nutrition_basis", "basis", "unit", "jednostka", "baza"),
