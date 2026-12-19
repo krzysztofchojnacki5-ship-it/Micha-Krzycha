@@ -47,11 +47,18 @@ object FoodCsvImporter {
             return FoodCsvParseResult(emptyList(), 0, listOf("Plik CSV jest za duży. Maksymalny rozmiar tekstu to 20 MB."))
         }
         val delimiter = detectDelimiter(normalized)
-        val rows = parseRecords(normalized, delimiter)
+        val rows = try {
+            parseRecords(normalized, delimiter)
+        } catch (error: IllegalArgumentException) {
+            return FoodCsvParseResult(emptyList(), 0, listOf(error.message ?: "Nieprawidłowa struktura CSV."))
+        }
         if (rows.size > MAX_CSV_ROWS) {
             return FoodCsvParseResult(emptyList(), 0, listOf("Katalog zawiera ponad 100 000 wierszy. Podziel go na mniejsze pliki."))
         }
         if (rows.isEmpty()) return FoodCsvParseResult(emptyList(), 0, listOf("Nie znaleziono wiersza nagłówka."))
+        if (rows.first().size > MAX_CSV_COLUMNS) {
+            return FoodCsvParseResult(emptyList(), 0, listOf("CSV zawiera zbyt wiele kolumn. Maksymalnie: $MAX_CSV_COLUMNS."))
+        }
         val header = rows.first().map { it.trim().lowercase(Locale.ROOT) }
         val recognizedHeaders = header.mapNotNull { cell ->
             aliases.entries.firstOrNull { (_, names) -> cell in names }?.key
@@ -71,6 +78,10 @@ object FoodCsvImporter {
         val errors = mutableListOf<String>()
         rows.drop(1).forEachIndexed { index, row ->
             if (row.all { it.isBlank() }) return@forEachIndexed
+            if (row.size > header.size) {
+                errors += "Wiersz ${index + 2}: zawiera więcej pól niż nagłówek."
+                return@forEachIndexed
+            }
             fun value(key: String): String? = indexes[key]?.takeIf { it >= 0 }?.let(row::getOrNull)?.trim()
             val name = value("name").orEmpty()
             val calories = value("calories")?.toDoubleOrNullFlexible()
@@ -110,6 +121,7 @@ object FoodCsvImporter {
                 protein.isFinite() && protein in 0.0..100.0 &&
                 fat.isFinite() && fat in 0.0..100.0 &&
                 carbs.isFinite() && carbs in 0.0..100.0 &&
+                (protein + fat + carbs) <= 105.0 &&
                 (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0)) &&
                 (rawBarcode == null || barcode != null) &&
                 (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
@@ -229,6 +241,7 @@ object FoodCsvImporter {
 
     private const val MAX_CSV_CHARS = 20_000_000
     private const val MAX_CSV_ROWS = 100_001
+    private const val MAX_CSV_COLUMNS = 64
 
     private fun String.toDoubleOrNullFlexible(): Double? = replace(',', '.').toDoubleOrNull()
 }
