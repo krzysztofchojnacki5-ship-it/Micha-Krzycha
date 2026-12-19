@@ -25,9 +25,22 @@ internal object FoodImportPolicy {
             FoodBarcodeValidator.normalize(barcode) != null
     }
 
+    /** Name identity includes retailer metadata so same-named store variants remain distinct. */
+    fun nameIdentityKey(name: String, brand: String?, stores: String?): String? {
+        val normalizedName = FoodProductSearchRanking.normalize(name)
+        if (normalizedName.isBlank()) return null
+        val normalizedBrand = FoodProductSearchRanking.normalize(brand.orEmpty())
+        val normalizedStores = FoodProductSearchRanking.normalize(stores.orEmpty())
+        return if (normalizedBrand.isBlank() && normalizedStores.isBlank()) {
+            "name:$normalizedName"
+        } else {
+            "name:$normalizedName|brand:$normalizedBrand|stores:$normalizedStores"
+        }
+    }
+
     fun batchKey(product: FoodProduct): String {
         val barcode = product.barcode?.trim()?.takeIf { it.isNotEmpty() }
         return barcode?.let { "ean:$it" }
-            ?: "name:" + FoodProductSearchRanking.normalize(product.name)
+            ?: nameIdentityKey(product.name, product.brand, product.stores).orEmpty()
     }
 }
