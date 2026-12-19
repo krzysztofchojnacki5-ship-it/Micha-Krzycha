@@ -14,7 +14,7 @@ import org.json.JSONObject
  * continuously. Access-order eviction keeps recently used queries when the limit is reached.
  */
 object FoodSearchCache {
-    private data class Entry(
+    internal data class Entry(
         val products: List<FoodProduct>,
         val expiresAtMillis: Long,
         val staleUntilMillis: Long
@@ -47,23 +47,30 @@ object FoodSearchCache {
             for (index in 0 until minOf(array.length(), MAX_ENTRIES)) {
                 runCatching {
                     val item = array.optJSONObject(index) ?: return@runCatching
-                    val key = normalizeQuery(item.optString("key")) ?: return@runCatching
-                    val expires = item.optLong("expires", 0L)
-                    val staleUntil = item.optLong("staleUntil", 0L)
-                    if (staleUntil <= now) return@runCatching
-                    val productsArray = item.optJSONArray("products") ?: return@runCatching
-                    val products = buildList {
-                        for (productIndex in 0 until minOf(productsArray.length(), 100)) {
-                            val product = decodeProduct(productsArray.optJSONObject(productIndex) ?: continue) ?: continue
-                            add(product)
-                        }
-                    }
-                    if (products.isNotEmpty()) entries[key] = Entry(products, expires, staleUntil)
+                    val decoded = decodePersistedEntry(item, now) ?: return@runCatching
+                    entries[decoded.first] = decoded.second
                 }
             }
         }
         while (entries.size > MAX_ENTRIES) entries.remove(entries.entries.iterator().next().key)
     }
+
+    /** Decodes positive and negative cache records; empty results are valid short-lived entries. */
+    internal fun decodePersistedEntry(item: JSONObject, nowMillis: Long): Pair<String, Entry>? =
+        runCatching {
+            val key = normalizeQuery(item.optString("key")) ?: return@runCatching null
+            val expires = item.optLong("expires", 0L)
+            val staleUntil = item.optLong("staleUntil", 0L)
+            if (staleUntil <= nowMillis) return@runCatching null
+            val productsArray = item.optJSONArray("products") ?: return@runCatching null
+            val products = buildList {
+                for (index in 0 until minOf(productsArray.length(), 100)) {
+                    val product = decodeProduct(productsArray.optJSONObject(index) ?: continue) ?: continue
+                    add(product)
+                }
+            }
+            key to Entry(products, expires, staleUntil)
+        }.getOrNull()
 
     internal fun decodeProduct(json: JSONObject): FoodProduct? = runCatching {
         val nutrients = json.optJSONObject("nutrients") ?: JSONObject()
