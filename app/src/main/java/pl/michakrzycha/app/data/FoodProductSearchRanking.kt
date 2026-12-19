@@ -14,12 +14,12 @@ object FoodProductSearchRanking {
     fun rank(products: List<FoodProduct>, rawQuery: String, maxResults: Int = 50): List<FoodProduct> {
         val limit = maxResults.coerceIn(1, 100)
         val query = normalize(rawQuery)
-        if (query.isBlank()) return products.distinctBy { it.id }.take(limit)
-        val terms = query.split(' ').filter(String::isNotBlank)
         val deduplicated = products.distinctBy { product ->
             product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { "ean:$it" }
                 ?: "name:" + normalize(product.name)
         }
+        if (query.isBlank()) return deduplicated.take(limit)
+        val terms = query.split(' ').filter(String::isNotBlank)
         return deduplicated
             .mapIndexed { index, product ->
                 Triple(product, score(product, query, terms), index)
