@@ -57,7 +57,7 @@ object FoodCsvImporter {
             val barcode = value("barcode")?.takeIf { it.isNotBlank() }
             val basisText = value("basis")?.trim()?.lowercase()
             val basis = when (basisText) {
-                null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g", "grams" -> NutritionBasis.GRAMS
+                null, "", "g", "gram", "grams", "gramy", "gramów", "na 100 g", "100g" -> NutritionBasis.GRAMS
                 "ml", "milliliter", "milliliters", "millilitre", "millilitres", "mililitr", "mililitry", "na 100 ml", "100ml" -> NutritionBasis.MILLILITERS
                 else -> null
             }
