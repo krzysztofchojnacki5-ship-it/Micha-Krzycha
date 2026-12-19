@@ -625,6 +625,8 @@ class FoodDatabaseHelper(context: Context) :
             put("fat_per_100", product.fatPer100)
             put("carbohydrates_per_100", product.carbohydratesPer100)
             put("amount", entry.amountGrams)
+            put("nutrition_basis", product.nutritionBasis.name)
+            if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
         }
         return try {
             writableDatabase.insertWithOnConflict(
