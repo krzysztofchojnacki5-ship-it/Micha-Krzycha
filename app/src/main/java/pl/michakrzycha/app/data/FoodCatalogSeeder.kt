@@ -14,7 +14,17 @@ object FoodCatalogSeeder {
         FoodProduct("seed-whey", "Odżywka białkowa WPC", 400.0, 80.0, 6.0, 7.0),
         FoodProduct("seed-olive-oil", "Oliwa z oliwek", 884.0, 0.0, 100.0, 0.0),
         FoodProduct("seed-potato", "Ziemniaki gotowane", 87.0, 1.9, 0.1, 20.1),
-        FoodProduct("seed-apple", "Jabłko", 52.0, 0.3, 0.2, 13.8, 180.0)
+        FoodProduct("seed-apple", "Jabłko", 52.0, 0.3, 0.2, 13.8, 180.0),
+        FoodProduct(
+            id = "seed-milk",
+            name = "Mleko 2%",
+            caloriesPer100 = 50.0,
+            proteinPer100 = 3.4,
+            fatPer100 = 2.0,
+            carbohydratesPer100 = 4.8,
+            nutritionBasis = NutritionBasis.MILLILITERS,
+            densityGramsPerMl = 1.03
+        )
     )
 
     fun seedIfEmpty(database: FoodDatabaseHelper) {
