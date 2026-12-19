@@ -1534,11 +1534,23 @@ private fun FoodCatalog(
                         if (mealPhotoLabels.isNotEmpty()) {
                             Text("PODPOWIEDZI MODELU", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             mealPhotoLabels.forEach { label ->
-                                Text(
-                                    "• ${label.displayName} · ${(label.confidence * 100).toInt()}%",
-                                    color = Pale,
-                                    fontSize = 12.sp
-                                )
+                                if (label.isUsefulSearchHint) {
+                                    OutlinedButton(
+                                        onClick = { search = label.displayName },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            "Szukaj: ${label.displayName} · ${(label.confidence * 100).toInt()}%",
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        "${label.displayName} · ${(label.confidence * 100).toInt()}%",
+                                        color = Pale,
+                                        fontSize = 12.sp
+                                    )
+                                }
                             }
                         }
                         OutlinedButton(onClick = {
