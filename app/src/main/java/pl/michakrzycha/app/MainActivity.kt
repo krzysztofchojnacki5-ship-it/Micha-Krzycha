@@ -199,28 +199,36 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             .verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("🥗 Micha Krzycha", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text("Twoje jedzenie. Twoje cele. Twoja kontrola.", color = Pale, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                OutlinedButton(onClick = { selectedDate = selectedDate.minusDays(1) }) { Text("‹") }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (selectedDate == LocalDate.now()) "Dzisiaj" else selectedDate.toString(), color = Color.White, fontWeight = FontWeight.Bold)
-                    if (selectedDate != LocalDate.now()) {
-                        OutlinedButton(onClick = { selectedDate = LocalDate.now() }) { Text("Wróć do dzisiaj") }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ForestCard),
+            shape = RoundedCornerShape(24.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("🥗 MICHA KRZYCHA", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Jedz świadomie. Trzymaj swój kurs.", color = Pale, fontSize = 12.sp)
                     }
+                    Text("0.2", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }) { Text("›") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    OutlinedButton(onClick = { selectedDate = selectedDate.minusDays(1) }) { Text("‹ Wstecz") }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (selectedDate == LocalDate.now()) "DZISIAJ" else selectedDate.toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                        if (selectedDate != LocalDate.now()) TextButton(onClick = { selectedDate = LocalDate.now() }) { Text("Wróć do dziś") }
+                    }
+                    OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }) { Text("Dalej ›") }
+                }
+                OutlinedButton(
+                    onClick = {
+                        database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
+                        entries.clear()
+                        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                        historyRefresh++
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("⧉  Kopiuj posiłki z poprzedniego dnia") }
             }
-            OutlinedButton(
-                onClick = {
-                    database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
-                    entries.clear()
-                    entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                    historyRefresh++
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Kopiuj posiłki z poprzedniego dnia") }
         }
 
         UserProfileCard(
@@ -261,20 +269,32 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             }
         )
 
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("Dzisiejsze kalorie", color = Pale, fontWeight = FontWeight.Medium)
-                Text("${totals.caloriesKcal.toInt()} / ${goals.caloriesKcal} kcal", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("BILANS KALORII", color = Pale, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("${summary.calories.consumedPercent}% celu", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Text("${totals.caloriesKcal.toInt()}", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
+                Text("z ${goals.caloriesKcal} kcal", color = Pale, fontSize = 13.sp)
                 ProgressBar(summary.calories.consumedPercent / 100.0)
-                Text(summary.calories.statusText("kcal"), color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text(if (summary.calories.isOverTarget) "Nadwyżka" else "Pozostało", color = Pale, fontSize = 11.sp)
+                        Text("${kotlin.math.abs(summary.calories.remaining).toInt()} kcal", color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(if (summary.calories.isOverTarget) "CEL PRZEKROCZONY" else "DOBRY KIERUNEK", color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                }
             }
         }
 
-        Text("Makroskładniki", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacroCard("Białko", summary.protein, Modifier.weight(1f))
-            MacroCard("Tłuszcze", summary.fat, Modifier.weight(1f))
-            MacroCard("Węgle", summary.carbohydrates, Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("MAKROSKŁADNIKI", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MacroCard("BIAŁKO", summary.protein, Modifier.weight(1f))
+                MacroCard("TŁUSZCZE", summary.fat, Modifier.weight(1f))
+                MacroCard("WĘGLOWODANY", summary.carbohydrates, Modifier.weight(1f))
+            }
         }
 
 
@@ -751,12 +771,19 @@ private fun CaloriesHistoryChart(points: List<DailyHistoryPoint>, target: Double
 
 @Composable
 private fun MacroCard(label: String, status: NutrientStatus, modifier: Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, color = Pale, fontSize = 11.sp)
-            Text("${status.consumed.toInt()} / ${status.target.toInt()} g", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(label, color = Pale, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${status.consumed.toInt()} g", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text("z ${status.target.toInt()} g", color = Pale, fontSize = 10.sp, maxLines = 1)
             ProgressBar(status.consumedPercent / 100.0)
-            Text(status.statusText("g"), color = if (status.isOverTarget) Color(0xFFFFB36B) else Mint, fontSize = 10.sp)
+            Text(
+                if (status.isOverTarget) "+${status.excess.toInt()} g ponad cel" else "Zostało ${status.remaining.toInt()} g",
+                color = if (status.isOverTarget) Color(0xFFFFB36B) else Mint,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2
+            )
         }
     }
 }
