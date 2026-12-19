@@ -1817,25 +1817,30 @@ private fun FoodCatalog(
                     GmsBarcodeScanning.getClient(context).startScan()
                         .addOnSuccessListener { result ->
                             val scanned = result.rawValue.orEmpty()
-                            if (scanned.isNotBlank()) {
-                                barcodeQuery = scanned
+                            val normalizedBarcode = FoodBarcodeValidator.normalize(scanned)
+                            if (normalizedBarcode == null) {
+                                message = "Skan nie zawiera poprawnego kodu EAN/UPC. Spróbuj ponownie lub wpisz kod ręcznie."
+                            } else {
+                                barcodeQuery = normalizedBarcode
                                 scope.launch {
                                     barcodeLoading = true
                                     try {
-                                        val cacheKey = "ean:" + scanned.trim()
+                                        val cacheKey = "ean:" + normalizedBarcode
                                         val localProduct = withContext(Dispatchers.IO) {
-                                            database.searchProducts(scanned).firstOrNull { it.barcode == scanned.trim() }
+                                            database.searchProducts(normalizedBarcode).firstOrNull {
+                                                FoodBarcodeValidator.normalize(it.barcode.orEmpty()) == normalizedBarcode
+                                            }
                                         }
                                         val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
                                         val product = when {
                                             localProduct != null -> localProduct
                                             cached != null -> cached.firstOrNull()
-                                            else -> OpenFoodFactsClient.lookupBarcode(scanned)
+                                            else -> OpenFoodFactsClient.lookupBarcode(normalizedBarcode)
                                         }
                                         if (localProduct == null && cached == null) {
                                             FoodSearchCache.put(cacheKey, listOfNotNull(product))
                                         }
-                                        onlineSearchTerm = "kod: " + scanned
+                                        onlineSearchTerm = "kod: " + normalizedBarcode
                                         onlineProducts = listOfNotNull(product)
                                         if (product != null && localProduct == null) {
                                             val imported = withContext(Dispatchers.IO) {
@@ -1846,14 +1851,13 @@ private fun FoodCatalog(
                                         message = when {
                                             localProduct != null -> "Znaleziono w bazie telefonu: " + product!!.name
                                             !cached.isNullOrEmpty() -> "Znaleziono w pamięci podręcznej: " + product!!.name
-                                            product == null -> "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts."
+                                            product == null -> "Nie znaleziono produktu z kodem " + normalizedBarcode + " w Open Food Facts."
                                             else -> "Znaleziono online: " + product.name
                                         }
                                     } catch (error: Exception) {
-                                        val cacheKey = "ean:" + scanned.trim()
                                         val stale = FoodSearchCache.getStale(cacheKey)
                                         if (!stale.isNullOrEmpty()) {
-                                            onlineSearchTerm = "kod: " + scanned
+                                            onlineSearchTerm = "kod: " + normalizedBarcode
                                             onlineProducts = stale
                                             message = "Serwer niedostępny. Pokazuję zapisany wynik; dane mogą być nieaktualne."
                                         } else {
