@@ -25,7 +25,18 @@ object FoodCsvImporter {
         "unit_weight" to setOf("unit_weight_grams", "unit_weight_g", "grams_per_piece", "masa_sztuki_g", "masa_1_sztuki_g"),
         "barcode" to setOf("barcode", "ean", "gtin", "kod_kreskowy"),
         "basis" to setOf("nutrition_basis", "basis", "unit", "jednostka", "baza"),
-        "density" to setOf("density_grams_per_ml", "density", "gestosc_g_ml", "g_na_ml")
+        "density" to setOf("density_grams_per_ml", "density", "gestosc_g_ml", "g_na_ml"),
+        "fiber" to setOf("fiber_g", "fiber", "blonnik_g", "błonnik_g"),
+        "sugars" to setOf("sugars_g", "sugars", "cukry_g"),
+        "saturated_fat" to setOf("saturated_fat_g", "saturated_fat", "kwasy_nasycone_g"),
+        "sodium" to setOf("sodium_mg", "sodium", "sod_mg"),
+        "potassium" to setOf("potassium_mg", "potassium", "potas_mg"),
+        "calcium" to setOf("calcium_mg", "calcium", "wapn_mg", "wapń_mg"),
+        "iron" to setOf("iron_mg", "iron", "zelazo_mg", "żelazo_mg"),
+        "magnesium" to setOf("magnesium_mg", "magnesium", "magnez_mg"),
+        "vitamin_c" to setOf("vitamin_c_mg", "vitamin_c", "witamina_c_mg"),
+        "vitamin_d" to setOf("vitamin_d_ug", "vitamin_d", "witamina_d_ug"),
+        "vitamin_b12" to setOf("vitamin_b12_ug", "vitamin_b12", "witamina_b12_ug")
     )
 
     fun parse(csv: String): FoodCsvParseResult {
@@ -63,6 +74,22 @@ object FoodCsvImporter {
             }
             val densityText = value("density")
             val density = densityText?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
+            fun optionalNumber(key: String): Double? = value(key)?.takeIf { it.isNotBlank() }?.toDoubleOrNullFlexible()
+            val nutrientProfile = FoodNutrientProfile(
+                fiberGrams = optionalNumber("fiber"),
+                sugarsGrams = optionalNumber("sugars"),
+                saturatedFatGrams = optionalNumber("saturated_fat"),
+                sodiumMg = optionalNumber("sodium"),
+                potassiumMg = optionalNumber("potassium"),
+                calciumMg = optionalNumber("calcium"),
+                ironMg = optionalNumber("iron"),
+                magnesiumMg = optionalNumber("magnesium"),
+                vitaminCMg = optionalNumber("vitamin_c"),
+                vitaminDMicrograms = optionalNumber("vitamin_d"),
+                vitaminB12Micrograms = optionalNumber("vitamin_b12")
+            )
+            val nutrientFieldsValid = listOf("fiber", "sugars", "saturated_fat", "sodium", "potassium", "calcium", "iron", "magnesium", "vitamin_c", "vitamin_d", "vitamin_b12")
+                .all { key -> value(key).isNullOrBlank() || optionalNumber(key)?.let { it.isFinite() && it >= 0.0 } == true }
             val valid = name.isNotBlank() && name.length <= 180 && basis != null && calories != null && protein != null && fat != null && carbs != null &&
                 calories.isFinite() && calories in 0.0..1000.0 &&
                 protein.isFinite() && protein in 0.0..100.0 &&
@@ -71,6 +98,7 @@ object FoodCsvImporter {
                 (weightText.isNullOrBlank() || (unitWeight != null && unitWeight.isFinite() && unitWeight in 0.1..5000.0)) &&
                 (barcode.isNullOrBlank() || FoodBarcodeValidator.normalize(barcode) != null) &&
                 (densityText.isNullOrBlank() || (density != null && density.isFinite() && density in 0.01..20.0)) &&
+                nutrientFieldsValid && nutrientProfile.isValid() &&
                 (basis != NutritionBasis.MILLILITERS || unitWeight == null || density != null)
             if (!valid) {
                 errors += "Wiersz ${index + 2}: brak nazwy lub nieprawidłowe wartości."
@@ -85,21 +113,22 @@ object FoodCsvImporter {
                     unitWeightGrams = unitWeight,
                     barcode = barcode,
                     nutritionBasis = basis!!,
-                    densityGramsPerMl = density
+                    densityGramsPerMl = density,
+                    nutrientProfile = nutrientProfile
                 )
             }
         }
         return FoodCsvParseResult(products, errors.size, errors.take(10))
     }
 
-    fun templateCsv(): String = "\uFEFFname;calories;protein;fat;carbohydrates;unit_weight_grams;barcode;nutrition_basis;density_grams_per_ml\r\n" +
+    fun templateCsv(): String = "\uFEFFname;calories;protein;fat;carbohydrates;unit_weight_grams;barcode;nutrition_basis;density_grams_per_ml;fiber_g;sugars_g;saturated_fat_g;sodium_mg;potassium_mg;calcium_mg;iron_mg;magnesium_mg;vitamin_c_mg;vitamin_d_ug;vitamin_b12_ug\r\n" +
         "Jajko;143;12.6;9.5;0.7;55;;GRAMS;\r\n" +
         "Banan;89;1.1;0.3;22.8;120;;GRAMS;\r\n" +
         "Mleko 2%;50;3.4;2;4.8;;5901234123457;MILLILITERS;1.03\r\n"
 
     fun exportProductsCsv(products: List<FoodProduct>): String {
         fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-        val header = listOf("name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml")
+        val header = listOf("name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "fiber_g", "sugars_g", "saturated_fat_g", "sodium_mg", "potassium_mg", "calcium_mg", "iron_mg", "magnesium_mg", "vitamin_c_mg", "vitamin_d_ug", "vitamin_b12_ug")
         val rows = products.map { product ->
             listOf(
                 product.name,
@@ -110,7 +139,18 @@ object FoodCsvImporter {
                 product.unitWeightGrams?.toString().orEmpty(),
                 product.barcode.orEmpty(),
                 product.nutritionBasis.name,
-                product.densityGramsPerMl?.toString().orEmpty()
+                product.densityGramsPerMl?.toString().orEmpty(),
+                product.nutrientProfile.fiberGrams?.toString().orEmpty(),
+                product.nutrientProfile.sugarsGrams?.toString().orEmpty(),
+                product.nutrientProfile.saturatedFatGrams?.toString().orEmpty(),
+                product.nutrientProfile.sodiumMg?.toString().orEmpty(),
+                product.nutrientProfile.potassiumMg?.toString().orEmpty(),
+                product.nutrientProfile.calciumMg?.toString().orEmpty(),
+                product.nutrientProfile.ironMg?.toString().orEmpty(),
+                product.nutrientProfile.magnesiumMg?.toString().orEmpty(),
+                product.nutrientProfile.vitaminCMg?.toString().orEmpty(),
+                product.nutrientProfile.vitaminDMicrograms?.toString().orEmpty(),
+                product.nutrientProfile.vitaminB12Micrograms?.toString().orEmpty()
             )
         }
         return "\uFEFF" + (listOf(header) + rows).joinToString("\r\n") { row -> row.joinToString(";") { cell(it) } }
