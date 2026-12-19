@@ -34,7 +34,7 @@ class FoodDatabaseHelper(context: Context) :
     fun getAllProducts(): List<FoodProduct> = readableDatabase.query(
         TABLE_PRODUCTS,
         arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates"),
-        null, null, null, null, "name COLLATE NOCASE ASC"
+        null, null, null, null, "favorite DESC, name COLLATE NOCASE ASC"
     ).use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
