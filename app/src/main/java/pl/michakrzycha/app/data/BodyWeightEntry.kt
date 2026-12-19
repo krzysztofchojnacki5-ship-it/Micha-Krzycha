@@ -1,6 +1,7 @@
 package pl.michakrzycha.app.data
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** A dated body-weight measurement in kilograms. */
 data class BodyWeightEntry(
@@ -12,29 +13,57 @@ data class BodyWeightEntry(
         weightKg.isFinite() && weightKg in 25.0..350.0
 }
 
-/** Calculates a simple mean from recorded measurements, never treating missing days as zero. */
+/** Calculates statistics from real measurements, never treating missing days as zero. */
 object BodyWeightTrendCalculator {
-    fun average(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
+    private fun values(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): List<BodyWeightEntry> {
         require(!through.isBefore(from)) { "End date must not be before start date." }
-        val values = entries.filter { it.date in from..through && it.isValid() }.map { it.weightKg }
-        return values.takeIf { it.isNotEmpty() }?.average()
+        return entries.filter { it.date in from..through && it.isValid() }
+            .distinctBy { it.date }
+            .sortedBy { it.date }
+    }
+
+    fun average(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? =
+        values(entries, from, through).map { it.weightKg }.takeIf { it.isNotEmpty() }?.average()
+
+    /** Median is less sensitive than the mean to one unusually high or low measurement. */
+    fun median(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
+        val weights = values(entries, from, through).map { it.weightKg }.sorted()
+        if (weights.isEmpty()) return null
+        val middle = weights.size / 2
+        return if (weights.size % 2 == 1) weights[middle]
+        else (weights[middle - 1] + weights[middle]) / 2.0
+    }
+
+    fun minimum(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? =
+        values(entries, from, through).minOfOrNull { it.weightKg }
+
+    fun maximum(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? =
+        values(entries, from, through).maxOfOrNull { it.weightKg }
+
+    fun measurementCount(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Int =
+        values(entries, from, through).size
+
+    /** Mean number of calendar days between distinct measurement dates. */
+    fun averageIntervalDays(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
+        val dates = values(entries, from, through).map { it.date }
+        if (dates.size < 2) return null
+        val intervals = dates.zipWithNext { first, second ->
+            ChronoUnit.DAYS.between(first, second).toDouble()
+        }
+        return intervals.average().takeIf { it.isFinite() && it > 0.0 }
     }
 
     fun change(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
-        require(!through.isBefore(from)) { "End date must not be before start date." }
-        val ordered = entries.filter { it.date in from..through && it.isValid() }
-            .sortedBy { it.date }
+        val ordered = values(entries, from, through)
         if (ordered.size < 2) return null
         return ordered.last().weightKg - ordered.first().weightKg
     }
 
     /** Observed weekly pace between the first and last real measurements in the range. */
     fun weeklyRate(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
-        require(!through.isBefore(from)) { "End date must not be before start date." }
-        val ordered = entries.filter { it.date in from..through && it.isValid() }
-            .sortedBy { it.date }
+        val ordered = values(entries, from, through)
         if (ordered.size < 2) return null
-        val elapsedDays = java.time.temporal.ChronoUnit.DAYS.between(ordered.first().date, ordered.last().date)
+        val elapsedDays = ChronoUnit.DAYS.between(ordered.first().date, ordered.last().date)
         if (elapsedDays <= 0) return null
         return (ordered.last().weightKg - ordered.first().weightKg) * 7.0 / elapsedDays
     }
