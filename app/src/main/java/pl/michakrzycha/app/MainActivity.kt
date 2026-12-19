@@ -91,9 +91,10 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val entries = remember { mutableStateListOf<FoodEntry>() }
     var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
     var historyDays by remember { mutableIntStateOf(7) }
+    var historyRefresh by remember { mutableIntStateOf(0) }
     var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
 
-    LaunchedEffect(historyDays, goals) {
+    LaunchedEffect(historyDays, goals, historyRefresh) {
         val through = LocalDate.now()
         val from = through.minusDays((historyDays - 1).toLong())
         val grouped = database.getEntriesBetweenDates(from.toString(), through.toString())
@@ -126,16 +127,15 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
                 OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }) { Text("›") }
             }
-            if (selectedDate != LocalDate.now()) {
-                OutlinedButton(
-                    onClick = {
-                        val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
-                        entries.clear()
-                        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Kopiuj posiłki z poprzedniego dnia") }
-            }
+            OutlinedButton(
+                onClick = {
+                    database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
+                    entries.clear()
+                    entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                    historyRefresh++
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Kopiuj posiłki z poprzedniego dnia") }
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(20.dp)) {
