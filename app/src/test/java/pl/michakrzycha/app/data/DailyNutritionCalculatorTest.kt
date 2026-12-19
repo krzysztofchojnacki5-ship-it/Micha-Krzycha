@@ -1,0 +1,36 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DailyNutritionCalculatorTest {
+    @Test
+    fun scalesFoodEntryAndCalculatesDailyTotals() {
+        val product = FoodProduct("test-oats", "Płatki", 200.0, 20.0, 10.0, 30.0)
+        val entry = FoodEntry("entry-1", product, 150.0, MealType.BREAKFAST)
+
+        val summary = DailyNutritionCalculator.calculate(
+            listOf(entry),
+            DailyGoals(250, 25.0, 10.0, 40.0)
+        )
+
+        assertEquals(300.0, summary.totals.caloriesKcal, 0.001)
+        assertEquals(30.0, summary.totals.proteinGrams, 0.001)
+        assertEquals(15.0, summary.totals.fatGrams, 0.001)
+        assertEquals(45.0, summary.totals.carbohydratesGrams, 0.001)
+        assertEquals(50.0, summary.calories.excess, 0.001)
+        assertEquals(120, summary.calories.consumedPercent)
+        assertTrue(summary.calories.isOverTarget)
+    }
+
+    @Test
+    fun emptyDayHasZeroTotalsAndFullRemainingTargets() {
+        val summary = DailyNutritionCalculator.calculate(emptyList(), DailyGoals(2000, 120.0, 70.0, 250.0))
+
+        assertEquals(0.0, summary.totals.caloriesKcal, 0.001)
+        assertEquals(2000.0, summary.calories.remaining, 0.001)
+        assertEquals(100, summary.calories.remainingPercent)
+        assertEquals(0, summary.calories.consumedPercent)
+    }
+}
