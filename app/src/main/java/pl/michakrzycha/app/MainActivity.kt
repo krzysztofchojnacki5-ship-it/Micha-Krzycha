@@ -915,6 +915,7 @@ private fun FoodCatalog(
     var barcodeLoading by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("NAME") }
+    var basisFilter by remember { mutableStateOf("ALL") }
     var visibleProducts by remember { mutableStateOf(products) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -972,8 +973,10 @@ private fun FoodCatalog(
         }
     }
 
-    LaunchedEffect(products, search, favoritesOnly, sortMode) {
-        visibleProducts = withContext(Dispatchers.IO) { database.searchProducts(search, favoritesOnly, sortMode) }
+    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter) {
+        visibleProducts = withContext(Dispatchers.IO) {
+            database.searchProducts(search, favoritesOnly, sortMode, basisFilter)
+        }
     }
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
@@ -1189,6 +1192,19 @@ private fun FoodCatalog(
                         "PROTEIN_DESC" -> "Sort: białko ↓"
                         else -> "Sort: A–Z"
                     })
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("ALL" to "Wszystkie", "GRAMS" to "Na gramy", "MILLILITERS" to "Na ml").forEach { (value, label) ->
+                    if (basisFilter == value) {
+                        Button(onClick = { basisFilter = value }, modifier = Modifier.weight(1f)) {
+                            Text(label, fontSize = 10.sp, maxLines = 1)
+                        }
+                    } else {
+                        OutlinedButton(onClick = { basisFilter = value }, modifier = Modifier.weight(1f)) {
+                            Text(label, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
                 }
             }
             Text(
