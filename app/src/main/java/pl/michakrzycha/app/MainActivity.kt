@@ -103,6 +103,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
     var editAmount by remember { mutableStateOf("") }
+    var waterGoal by remember { mutableIntStateOf(database.getWaterGoal()) }
+    var waterTotal by remember { mutableIntStateOf(database.getWaterTotal(selectedDate.toString())) }
+    var waterEntries by remember { mutableStateOf(database.getWaterEntries(selectedDate.toString())) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
