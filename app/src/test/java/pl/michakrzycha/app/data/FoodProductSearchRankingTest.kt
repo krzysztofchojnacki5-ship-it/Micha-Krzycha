@@ -40,7 +40,7 @@ class FoodProductSearchRankingTest {
         val barcodeB = FoodProduct("b", "Jogurt naturalny", 61.0, 4.1, 2.0, 6.1, barcode = "5901234123457")
         val nameA = product("c", "Zółty ser")
         val nameB = product("d", "Zolty   ser")
-        val result = FoodProductSearchRanking.rank(listOf(barcodeA, barcodeB, nameA, nameB), "jogurt")
+        val result = FoodProductSearchRanking.rank(listOf(barcodeA, barcodeB, nameA, nameB), "jogurt zolty")
         assertEquals(2, result.size)
     }
 
