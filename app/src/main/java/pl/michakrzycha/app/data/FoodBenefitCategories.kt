@@ -67,10 +67,10 @@ object FoodBenefitCategories {
         val profile = product.nutrientProfile
         val scale = if (product.nutritionBasis == NutritionBasis.MILLILITERS) 0.5 else 1.0
         fun ratio(value: Double?, threshold: Double): Double = value?.div(threshold * scale) ?: 0.0
-        fun lowerIsBetter(value: Double?, threshold: Double): Double = when {
+        fun lowerIsBetter(value: Double?, thresholdForBasis: Double): Double = when {
             value == null -> 0.0
             value <= 0.0 -> 2.0
-            else -> (threshold * scale / value).coerceAtMost(2.0)
+            else -> (thresholdForBasis / value).coerceAtMost(2.0)
         }
         return when (category) {
             FoodBenefitCategory.ALL -> 0.0
@@ -102,7 +102,7 @@ object FoodBenefitCategories {
                 "$label: ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} $unit / $basis"
             else null
         fun maximumAmount(label: String, value: Double?, threshold: Double, unit: String): String? =
-            if (value != null && value <= threshold * scale)
+            if (value != null && value <= threshold)
                 "$label: ${String.format(java.util.Locale("pl", "PL"), "%.2f", value)} $unit / $basis"
             else null
 
