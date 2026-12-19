@@ -541,6 +541,11 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         Column(Modifier.weight(1f)) {
                             Text(template.name, color = Color.White, fontWeight = FontWeight.Medium)
                             Text("${template.meal.label} · ${template.items.size} produktów", color = Pale, fontSize = 10.sp)
+                            val totals = template.nutritionTotals
+                            Text(
+                                "${totals.caloriesKcal.toInt()} kcal · B ${formatAmount(totals.proteinGrams)} g · T ${formatAmount(totals.fatGrams)} g · W ${formatAmount(totals.carbohydratesGrams)} g",
+                                color = Mint, fontSize = 10.sp
+                            )
                         }
                         OutlinedButton(onClick = {
                             database.applyMealTemplate(template, selectedDate.toString())
