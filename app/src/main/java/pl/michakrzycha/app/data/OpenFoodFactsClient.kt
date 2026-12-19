@@ -13,7 +13,7 @@ import java.net.URL
  */
 object OpenFoodFactsClient {
     private const val ENDPOINT = "https://world.openfoodfacts.org/cgi/search.pl"
-    private const val USER_AGENT = "MichaKrzycha/0.1.0 (Android nutrition tracker)"
+    private const val USER_AGENT = "MichaKrzycha Android nutrition tracker"
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = term.trim()
@@ -114,19 +114,38 @@ object OpenFoodFactsClient {
                 val nutrients = item.optJSONObject("nutriments") ?: continue
                 val gramCalories = firstNumber(nutrients, "energy-kcal_100g")
                     ?: firstNumber(nutrients, "energy_100g")?.div(4.184)
-                val mlCalories = firstNumber(nutrients, "energy-kcal_100ml")
-                    ?: firstNumber(nutrients, "energy_100ml")?.div(4.184)
                 val gramProtein = firstNumber(nutrients, "proteins_100g")
                 val gramFat = firstNumber(nutrients, "fat_100g")
                 val gramCarbs = firstNumber(nutrients, "carbohydrates_100g")
-                val basis = if (gramCalories != null && gramProtein != null && gramFat != null && gramCarbs != null) {
-                    NutritionBasis.GRAMS
-                } else NutritionBasis.MILLILITERS
-                val calories = if (basis == NutritionBasis.GRAMS) gramCalories else mlCalories
-                val protein = if (basis == NutritionBasis.GRAMS) gramProtein else firstNumber(nutrients, "proteins_100ml")
-                val fat = if (basis == NutritionBasis.GRAMS) gramFat else firstNumber(nutrients, "fat_100ml")
-                val carbs = if (basis == NutritionBasis.GRAMS) gramCarbs else firstNumber(nutrients, "carbohydrates_100ml")
-                if (name.isBlank() || code.length !in 4..32 || calories == null || protein == null || fat == null || carbs == null) continue
+                val mlCalories = firstNumber(nutrients, "energy-kcal_100ml")
+                    ?: firstNumber(nutrients, "energy_100ml")?.div(4.184)
+                val mlProtein = firstNumber(nutrients, "proteins_100ml")
+                val mlFat = firstNumber(nutrients, "fat_100ml")
+                val mlCarbs = firstNumber(nutrients, "carbohydrates_100ml")
+
+                // Keep all four core values on one declared basis. Never mix partial
+                // per-100-g data with per-100-ml values from the same API response.
+                val basis: NutritionBasis
+                val calories: Double
+                val protein: Double
+                val fat: Double
+                val carbs: Double
+                if (gramCalories != null && gramProtein != null && gramFat != null && gramCarbs != null) {
+                    basis = NutritionBasis.GRAMS
+                    calories = gramCalories
+                    protein = gramProtein
+                    fat = gramFat
+                    carbs = gramCarbs
+                } else if (mlCalories != null && mlProtein != null && mlFat != null && mlCarbs != null) {
+                    basis = NutritionBasis.MILLILITERS
+                    calories = mlCalories
+                    protein = mlProtein
+                    fat = mlFat
+                    carbs = mlCarbs
+                } else {
+                    continue
+                }
+                if (name.isBlank() || code.length !in 4..32) continue
                 if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
                 val brand = item.optString("brands").trim()
                 val displayName = if (brand.isNotBlank()) "$name ($brand)" else name
