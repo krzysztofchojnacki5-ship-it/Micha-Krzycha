@@ -83,6 +83,7 @@ data class FoodProduct(
         require(proteinPer100.isFinite() && proteinPer100 in 0.0..100.0)
         require(fatPer100.isFinite() && fatPer100 in 0.0..100.0)
         require(carbohydratesPer100.isFinite() && carbohydratesPer100 in 0.0..100.0)
+        require(proteinPer100 + fatPer100 + carbohydratesPer100 <= 105.0)
         require(unitWeightGrams == null || (unitWeightGrams.isFinite() && unitWeightGrams in 0.1..5000.0))
         require(barcode == null || barcode.length in 4..32)
         require(densityGramsPerMl == null || (densityGramsPerMl.isFinite() && densityGramsPerMl in 0.01..20.0))
