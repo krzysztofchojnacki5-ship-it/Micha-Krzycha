@@ -1395,7 +1395,13 @@ private fun FoodCatalog(
             throw error
         } catch (error: Exception) {
             if (requestId == onlineRequestId) {
-                message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                val staleResults = FoodSearchCache.getStale(query)
+                if (!staleResults.isNullOrEmpty()) {
+                    onlineProducts = staleResults
+                    message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
+                } else {
+                    message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                }
             }
         } finally {
             if (requestId == onlineRequestId) onlineLoading = false
@@ -1615,7 +1621,13 @@ private fun FoodCatalog(
                             throw error
                         } catch (error: Exception) {
                             if (requestId == onlineRequestId) {
-                                message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                                val staleResults = FoodSearchCache.getStale(query)
+                                if (!staleResults.isNullOrEmpty()) {
+                                    onlineProducts = staleResults
+                                    message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
+                                } else {
+                                    message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                                }
                             }
                         } finally {
                             if (requestId == onlineRequestId) onlineLoading = false
