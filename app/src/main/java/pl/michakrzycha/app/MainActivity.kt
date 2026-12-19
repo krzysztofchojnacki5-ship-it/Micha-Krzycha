@@ -1841,6 +1841,12 @@ private fun FoodCatalog(
                                 }
                                 onlineSearchTerm = "kod: " + barcodeQuery
                                 onlineProducts = results
+                                if (results.isNotEmpty()) {
+                                    val imported = withContext(Dispatchers.IO) {
+                                        runCatching { database.importProducts(results, updateExisting = false) }.getOrNull()
+                                    }
+                                    if ((imported?.inserted ?: 0) > 0) onProductsChanged()
+                                }
                                 val product = results.firstOrNull()
                                 message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else "Znaleziono: " + product.name
                             } catch (error: Exception) {
@@ -1848,6 +1854,9 @@ private fun FoodCatalog(
                                 if (!staleResults.isNullOrEmpty()) {
                                     onlineSearchTerm = "kod: " + barcodeQuery
                                     onlineProducts = staleResults
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { database.importProducts(staleResults, updateExisting = false) }
+                                    }.onSuccess { if (it.inserted > 0) onProductsChanged() }
                                     message = "Brak połączenia z bazą. Pokazuję ostatnio znaleziony produkt; dane mogą być nieaktualne."
                                 } else {
                                     message = error.message ?: "Nie udało się wyszukać kodu."
