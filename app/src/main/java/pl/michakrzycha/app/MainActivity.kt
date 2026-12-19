@@ -1418,6 +1418,12 @@ private fun FoodCatalog(
         onlineSearchTerm = query
         if (cached != null) {
             onlineProducts = cached
+            if (cached.isNotEmpty()) {
+                val imported = withContext(Dispatchers.IO) {
+                    runCatching { database.importProducts(cached, updateExisting = false) }.getOrNull()
+                }
+                if (imported?.inserted ?: 0 > 0) onProductsChanged()
+            }
             message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
             onlineLoading = false
             return@LaunchedEffect
@@ -1430,6 +1436,12 @@ private fun FoodCatalog(
             if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
             onlineProducts = FoodProductSearchRanking.rank(results, query)
             FoodSearchCache.put(query, results)
+            if (results.isNotEmpty()) {
+                val imported = withContext(Dispatchers.IO) {
+                    runCatching { database.importProducts(results, updateExisting = false) }.getOrNull()
+                }
+                if (imported?.inserted ?: 0 > 0) onProductsChanged()
+            }
             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
         } catch (error: CancellationException) {
             throw error
