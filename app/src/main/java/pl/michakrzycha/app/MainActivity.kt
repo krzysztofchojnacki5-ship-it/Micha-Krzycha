@@ -637,15 +637,27 @@ private fun BodyWeightCard(
             Text("Możesz dopisać także wcześniejszy pomiar. Ponowny zapis tej samej daty zastąpi poprzedni.", color = Pale, fontSize = 11.sp)
             OutlinedTextField(
                 value = dateInput,
-                onValueChange = { dateInput = it },
+                onValueChange = { raw -> dateInput = raw.filter { it.isDigit() || it == '-' }.take(10) },
                 label = { Text("Data pomiaru (RRRR-MM-DD)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Dziś" to today, "Wczoraj" to today.minusDays(1), "7 dni temu" to today.minusDays(7)).forEach { (label, date) ->
+                    OutlinedButton(onClick = { dateInput = date.toString() }, modifier = Modifier.weight(1f)) {
+                        Text(label, fontSize = 10.sp)
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = weightInput,
-                    onValueChange = { weightInput = it },
+                    onValueChange = { raw ->
+                        val filtered = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(8)
+                        val separatorIndex = filtered.indexOfFirst { it == '.' || it == ',' }
+                        weightInput = if (separatorIndex < 0) filtered else filtered.substring(0, separatorIndex + 1) +
+                            filtered.substring(separatorIndex + 1).filterNot { it == '.' || it == ',' }
+                    },
                     label = { Text("Waga (kg)") },
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
