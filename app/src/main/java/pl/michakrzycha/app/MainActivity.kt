@@ -1305,6 +1305,7 @@ private fun FoodCatalog(
     var onlineSearchTerm by remember { mutableStateOf<String?>(null) }
     var onlineLoading by remember { mutableStateOf(false) }
     var onlineRequestId by remember { mutableIntStateOf(0) }
+    var searchRetryNonce by remember { mutableIntStateOf(0) }
     var autoOnlineSearch by rememberSaveable { mutableStateOf(true) }
     var barcodeQuery by remember { mutableStateOf("") }
     var barcodeLoading by remember { mutableStateOf(false) }
@@ -1398,7 +1399,7 @@ private fun FoodCatalog(
         }
     }
 
-    LaunchedEffect(search, autoOnlineSearch) {
+    LaunchedEffect(search, autoOnlineSearch, searchRetryNonce) {
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
         val query = search.trim()
@@ -1498,8 +1499,12 @@ private fun FoodCatalog(
                     onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
                     onlineSearchTerm == search.trim() && visibleOnlineProducts.isNotEmpty() ->
                         Text("Znaleziono ${visibleOnlineProducts.size} produktów online", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == search.trim() && message != null ->
+                    onlineSearchTerm == search.trim() && message != null -> {
                         Text(message.orEmpty(), color = Pale, fontSize = 11.sp)
+                        TextButton(onClick = { searchRetryNonce++ }) {
+                            Text("Spróbuj ponownie", color = Mint, fontSize = 11.sp)
+                        }
+                    }
                     else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
                 }
             }
