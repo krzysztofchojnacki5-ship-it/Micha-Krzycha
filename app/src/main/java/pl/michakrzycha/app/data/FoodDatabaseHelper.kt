@@ -17,6 +17,7 @@ class FoodDatabaseHelper(context: Context) :
     override fun onCreate(db: SQLiteDatabase) {
         createProductsTable(db)
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_barcode ON $TABLE_PRODUCTS(barcode) WHERE barcode IS NOT NULL AND barcode <> ''")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_products_name ON food_products(name COLLATE NOCASE)")
         createJournalTable(db)
         createGoalsTable(db)
         createPortionsTable(db)
@@ -51,6 +52,9 @@ class FoodDatabaseHelper(context: Context) :
             ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
             ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "density_grams_per_ml", "REAL")
         }
+    }
+
+        if (oldVersion < 9) db.execSQL("CREATE INDEX IF NOT EXISTS idx_products_name ON food_products(name COLLATE NOCASE)")
     }
 
     private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -710,7 +714,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
