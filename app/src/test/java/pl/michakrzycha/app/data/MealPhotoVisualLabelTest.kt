@@ -89,6 +89,9 @@ class MealPhotoVisualLabelTest {
         val selected = MealPhotoVisualLabelFilter.select(labels)
         assertEquals(8, selected.size)
         assertTrue(selected.all { it.confidence >= 0.35 })
-        assertTrue(selected.any { it.confidence == 0.35 })
+        val boundary = MealPhotoVisualLabelFilter.select(
+            listOf(MealPhotoVisualLabel("At threshold", 0.35), MealPhotoVisualLabel("Below", 0.349))
+        )
+        assertEquals(listOf("At threshold"), boundary.map { it.rawLabel })
     }
 }
