@@ -23,6 +23,12 @@ class FoodSearchQueryNormalizerTest {
     }
 
     @Test
+    fun acceptsTwoCharacterProductQueries() {
+        assertTrue(FoodSearchQueryNormalizer.isValid("ser"))
+        assertTrue(FoodSearchQueryNormalizer.isValid("ab"))
+    }
+
+    @Test
     fun validatesUsefulQueryLengthAndContent() {
         assertTrue(FoodSearchQueryNormalizer.isValid("jogurt"))
         assertFalse(FoodSearchQueryNormalizer.isValid("a"))
