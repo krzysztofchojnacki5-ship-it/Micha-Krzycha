@@ -395,11 +395,11 @@ class FoodDatabaseHelper(context: Context) :
                 val cleanName = product.name.trim()
                 val normalizedName = normalizeProductName(cleanName)
                 val barcode = product.barcode?.trim()?.takeIf { it.isNotBlank() }
-                if (cleanName.isBlank() || cleanName.length > 180 || !product.hasPlausibleMacroTotal) {
+                if (!FoodImportPolicy.isImportable(product)) {
                     duplicates++
                     return@forEach
                 }
-                val batchKey = barcode?.let { "ean:$it" } ?: "name:$normalizedName"
+                val batchKey = FoodImportPolicy.batchKey(product)
                 if (!seenBatchKeys.add(batchKey)) {
                     duplicates++
                     return@forEach
