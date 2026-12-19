@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -1525,9 +1526,15 @@ private fun FoodCatalog(
                     savedPortions = database.getPortions(product.id)
                     portionName = ""
                 }
-                Spacer(Modifier.height(4.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                AlertDialog(
+                    onDismissRequest = { if (!isAddingEntry) selectedProduct = null },
+                    title = { Text("Dodaj produkt do posiłku", color = Color.White, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(18.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
                         Text("WYBRANY PRODUKT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(product.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                         Text("Wartości na 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}: ${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 10.sp)
@@ -1641,8 +1648,14 @@ private fun FoodCatalog(
                     enabled = !isAddingEntry && nutritionAmount != null && nutritionAmount > 0,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isAddingEntry) "Dodawanie…" else "Dodaj porcję do dziennika") }
-                    }
-                }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { selectedProduct = null }, enabled = !isAddingEntry) { Text("Anuluj") }
+                    },
+                    containerColor = ForestCard
+                )
             }
             message?.let { Text(it, color = Mint, fontSize = 12.sp) }
             OutlinedButton(onClick = { showAddForm = !showAddForm }, modifier = Modifier.fillMaxWidth()) {
