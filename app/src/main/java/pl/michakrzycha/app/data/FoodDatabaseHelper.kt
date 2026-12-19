@@ -422,7 +422,7 @@ class FoodDatabaseHelper(context: Context) :
     }
 
     private fun normalizeProductName(value: String): String =
-        Normalizer.normalize(value.trim().lowercase(), Normalizer.Form.NFD)
+        Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace(Regex("[^a-z0-9]+"), " ")
             .trim()
