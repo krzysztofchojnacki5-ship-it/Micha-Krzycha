@@ -208,10 +208,10 @@ class FoodDatabaseHelper(context: Context) :
                     put("protein", product.proteinPer100)
                     put("fat", product.fatPer100)
                     put("carbohydrates", product.carbohydratesPer100)
-                    if (product.unitWeightGrams == null) putNull("unit_weight_grams") else put("unit_weight_grams", product.unitWeightGrams)
-                    if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
+                    product.unitWeightGrams?.let { put("unit_weight_grams", it) }
+                    product.barcode?.takeIf { it.isNotBlank() }?.let { put("barcode", it) }
                     put("nutrition_basis", product.nutritionBasis.name)
-                    if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+                    product.densityGramsPerMl?.let { put("density_grams_per_ml", it) }
                 }
                 if (matchedId != null) {
                     if (!updateExisting) {
