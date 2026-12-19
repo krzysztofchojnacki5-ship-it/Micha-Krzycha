@@ -85,7 +85,7 @@ class MealPhotoVisualLabelTest {
 
     @Test
     fun defaultFilterKeepsAtMostEightAndIncludesExactConfidenceBoundary() {
-        val labels = (1..12).map { MealPhotoVisualLabel("label-$it", it / 20.0) }
+        val labels = (1..16).map { MealPhotoVisualLabel("label-$it", it / 20.0) }
         val selected = MealPhotoVisualLabelFilter.select(labels)
         assertEquals(8, selected.size)
         assertTrue(selected.all { it.confidence >= 0.35 })
