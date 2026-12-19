@@ -62,7 +62,14 @@ object MealPhotoCatalogSearchHints {
         "blueberry" to "borówki",
         "watermelon" to "arbuz",
         "mango" to "mango",
-        "lemon" to "cytryna"
+        "lemon" to "cytryna",
+        "bread roll" to "bułka",
+        "roll" to "bułka",
+        "bagel" to "bajgiel",
+        "croissant" to "rogal",
+        "noodle" to "makaron",
+        "noodles" to "makaron",
+        "sauce" to "sos"
     )
 
     private val genericLabels = setOf(
