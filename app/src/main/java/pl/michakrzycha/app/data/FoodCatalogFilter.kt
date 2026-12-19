@@ -11,14 +11,19 @@ enum class FoodRetailer(val title: String, private val aliases: Set<String>) {
 
     fun matches(product: FoodProduct): Boolean {
         if (this == ANY) return true
-        val metadata = normalize(listOfNotNull(product.stores, product.brand).joinToString(" "))
-        if (aliases.any { alias -> containsPhrase(metadata, normalize(alias)) }) return true
-        // Explicit retailer tags take precedence; never classify an unknown brand by guesswork.
-        return when (this) {
-            LIDL -> containsPhrase(normalize(product.stores.orEmpty()), "lidl")
-            BIEDRONKA -> containsPhrase(normalize(product.stores.orEmpty()), "biedronka")
-            ANY -> true
+        val storeTags = normalize(product.stores.orEmpty())
+        val explicitlyLidl = containsPhrase(storeTags, "lidl")
+        val explicitlyBiedronka = containsPhrase(storeTags, "biedronka")
+        // Explicit retailer tags always win over brand-based inference.
+        if (explicitlyLidl || explicitlyBiedronka) {
+            return when (this) {
+                LIDL -> explicitlyLidl
+                BIEDRONKA -> explicitlyBiedronka
+                ANY -> true
+            }
         }
+        val brand = normalize(product.brand.orEmpty())
+        return aliases.any { alias -> containsPhrase(brand, normalize(alias)) }
     }
 
     companion object {
