@@ -1516,7 +1516,11 @@ private fun FoodCatalog(
                                     importingCategory = tag
                                     bulkImportMessage = null
                                     try {
-                                        val remote = OpenFoodFactsClient.searchCategory(tag, 100)
+                                        val categoryCacheKey = "category:$tag:page:1:limit:100"
+                                        val remote = FoodSearchCache.get(categoryCacheKey)
+                                            ?: OpenFoodFactsClient.searchCategory(tag, 100).also {
+                                                FoodSearchCache.put(categoryCacheKey, it)
+                                            }
                                         val result = withContext(Dispatchers.IO) { database.importProducts(remote, updateExistingProducts) }
                                         onProductsChanged()
                                         bulkImportMessage = "$label: znaleziono ${remote.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}."
