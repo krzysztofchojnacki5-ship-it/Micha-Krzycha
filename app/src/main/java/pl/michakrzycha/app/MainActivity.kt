@@ -337,7 +337,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     }
                     mealEntries.forEach { entry ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${entry.product.name} · ${formatAmount(entry.amountGrams)} g · ${entry.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            Text("${entry.product.name} · ${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${entry.caloriesKcal.toInt()} kcal", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }) { Text("Edytuj") }
                             OutlinedButton(onClick = {
                                 val nextAmount = entry.amountGrams - 10.0
@@ -378,7 +378,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(entry.product.name)
-                    OutlinedTextField(editAmount, { editAmount = it }, label = { Text("Ilość w gramach / ml") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(editAmount, { editAmount = it }, label = { Text("Ilość w ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 }
             },
             confirmButton = {
@@ -866,7 +866,7 @@ private fun FoodCatalog(
                         savedPortions.forEach { portion ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedButton(onClick = { amountMode = "g"; amount = portion.amountGrams.toString() }) {
-                                    Text("${portion.name} · ${portion.amountGrams.toInt()} g", fontSize = 10.sp)
+                                    Text("${portion.name} · ${portion.amountGrams.toInt()} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
                                 }
                                 TextButton(onClick = {
                                     if (database.deletePortion(portion.id)) savedPortions = database.getPortions(product.id)
