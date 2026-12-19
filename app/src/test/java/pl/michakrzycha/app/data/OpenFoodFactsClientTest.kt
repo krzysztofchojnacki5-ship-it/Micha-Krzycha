@@ -1,0 +1,37 @@
+package pl.michakrzycha.app.data
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OpenFoodFactsClientTest {
+    @Test
+    fun keepsProductNameAndSeparatesBrandAndSourceRetailer() {
+        val root = JSONObject(
+            """{"products":[{"code":"5901234123457","product_name":"Jogurt naturalny","brands":"Pilos","stores":"Lidl","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
+        )
+        val product = OpenFoodFactsClient.parseProducts(root).single()
+        assertEquals("Jogurt naturalny", product.name)
+        assertEquals("Pilos", product.brand)
+        assertEquals("Lidl", product.stores)
+    }
+
+    @Test
+    fun infersRetailerWhenBarcodeLookupHasOwnBrandButNoStoreField() {
+        val root = JSONObject(
+            """{"products":[{"code":"5901234123457","product_name":"Ser żółty","brands":"Pilos","nutriments":{"energy-kcal_100g":356,"proteins_100g":25,"fat_100g":27,"carbohydrates_100g":2.2}}]}"""
+        )
+        val product = OpenFoodFactsClient.parseProducts(root).single()
+        assertEquals("Pilos", product.brand)
+        assertEquals("Lidl (marka własna)", product.stores)
+    }
+
+    @Test
+    fun unknownBrandsDoNotProduceInventedRetailer() {
+        val root = JSONObject(
+            """{"products":[{"code":"5901234123457","product_name":"Jogurt","brands":"Marka testowa","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
+        )
+        val product = OpenFoodFactsClient.parseProducts(root).single()
+        assertEquals(null, product.stores)
+    }
+}

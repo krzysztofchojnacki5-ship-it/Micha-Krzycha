@@ -25,7 +25,7 @@ object OpenFoodFactsClient {
         require(FoodSearchQueryNormalizer.isValid(query)) { "Wpisz od 2 do 120 znaków, zawierających co najmniej dwie litery lub cyfry." }
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
+        val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
         val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
@@ -165,7 +165,7 @@ object OpenFoodFactsClient {
         }
         return output.toString(Charsets.UTF_8.name())
     }
-    private fun parseProducts(root: JSONObject): List<FoodProduct> {
+    internal fun parseProducts(root: JSONObject): List<FoodProduct> {
         val products = root.optJSONArray("products") ?: return emptyList()
         return buildList {
             for (index in 0 until products.length()) {
@@ -214,17 +214,20 @@ object OpenFoodFactsClient {
                 // A small tolerance covers label rounding; larger macro totals are implausible.
                 if (protein + fat + carbs > 105.0) continue
                 val brand = item.optString("brands").trim().take(120)
-                val displayName = if (brand.isNotBlank()) "$name ($brand)" else name
+                val sourceStores = item.optString("stores").trim().take(240)
+                val stores = sourceStores.takeIf { it.isNotBlank() } ?: FoodRetailerBrandResolver.inferStores(brand)
                 add(
                     FoodProduct(
                         id = "off:$code",
-                        name = displayName,
+                        name = name,
                         caloriesPer100 = calories,
                         proteinPer100 = protein,
                         fatPer100 = fat,
                         carbohydratesPer100 = carbs,
                         barcode = code,
                         nutritionBasis = basis,
+                        brand = brand.takeIf { it.isNotBlank() },
+                        stores = stores,
                         nutrientProfile = parseNutrientProfile(nutrients, basis)
                     )
                 )
