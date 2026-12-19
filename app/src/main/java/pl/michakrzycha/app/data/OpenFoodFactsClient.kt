@@ -21,8 +21,8 @@ object OpenFoodFactsClient {
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
-        val query = term.trim().replace(Regex("\\s+"), " ")
-        require(query.length in 2..120) { "Wpisz od 2 do 120 znaków." }
+        val query = FoodSearchQueryNormalizer.normalize(term)
+        require(FoodSearchQueryNormalizer.isValid(query)) { "Wpisz od 2 do 120 znaków, zawierających co najmniej dwie litery lub cyfry." }
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
