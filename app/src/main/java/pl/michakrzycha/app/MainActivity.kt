@@ -1422,7 +1422,7 @@ private fun FoodCatalog(
                 val imported = withContext(Dispatchers.IO) {
                     runCatching { database.importProducts(cached, updateExisting = false) }.getOrNull()
                 }
-                if (imported?.inserted ?: 0 > 0) onProductsChanged()
+                if ((imported?.inserted ?: 0) > 0) onProductsChanged()
             }
             message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
             onlineLoading = false
