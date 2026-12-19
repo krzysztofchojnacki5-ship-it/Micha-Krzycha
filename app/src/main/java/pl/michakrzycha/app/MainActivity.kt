@@ -135,6 +135,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
     var recentlyDeletedEntry by remember { mutableStateOf<Pair<FoodEntry, LocalDate>?>(null) }
     var editAmount by remember { mutableStateOf("") }
+    var editAmountError by remember { mutableStateOf<String?>(null) }
     var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -376,7 +377,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                         Text("${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${entry.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 11.sp)
                                         Text("B ${formatAmount(entry.proteinGrams)} g · T ${formatAmount(entry.fatGrams)} g · W ${formatAmount(entry.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams) }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
+                                            OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams); editAmountError = null }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
                                             OutlinedButton(onClick = {
                                                 val nextAmount = entry.amountGrams - 25.0
                                                 if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
@@ -631,15 +632,28 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
                     )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(50, 100, 150, 200).forEach { preset ->
+                            OutlinedButton(onClick = { editAmount = preset.toString(); editAmountError = null }, modifier = Modifier.weight(1f)) {
+                                Text("${preset}", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    editAmountError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp) }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val amount = editAmount.toDoubleOrNullFlexible()
-                    if (amount != null && amount.isFinite() && amount > 0.0 && database.updateEntryAmount(entry.id, amount)) {
+                    if (amount == null || !amount.isFinite() || amount <= 0.0) {
+                        editAmountError = "Podaj prawidłową ilość większą od zera."
+                    } else if (database.updateEntryAmount(entry.id, amount)) {
                         val index = entries.indexOfFirst { it.id == entry.id }
                         if (index >= 0) entries[index] = entry.copy(amountGrams = amount)
                         selectedEntryForEdit = null
+                        editAmountError = null
+                    } else {
+                        editAmountError = "Nie udało się zapisać zmiany. Spróbuj ponownie."
                     }
                 }) { Text("Zapisz") }
             },
@@ -1052,6 +1066,7 @@ private fun MacroCard(label: String, status: NutrientStatus, modifier: Modifier)
             Text(label, color = Pale, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text("${status.consumed.toInt()} g", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             Text("z ${status.target.toInt()} g", color = Pale, fontSize = 10.sp, maxLines = 1)
+            Text("${status.consumedPercent}% celu", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
             ProgressBar(status.consumedPercent / 100.0)
             Text(
                 if (status.isOverTarget) "+${status.excess.toInt()} g ponad cel" else "Zostało ${status.remaining.toInt()} g",
@@ -1565,6 +1580,21 @@ private fun FoodCatalog(
             )
             if (visibleProducts.isEmpty() && search.isBlank() && !favoritesOnly) {
                 Text("Twoja baza jest gotowa na kolejne produkty. Dodaj własny produkt, zaimportuj CSV albo skorzystaj z wyszukiwania online.", color = Pale, fontSize = 11.sp)
+            }
+            if (visibleProducts.isEmpty() && (search.isNotBlank() || favoritesOnly || benefitCategory != FoodBenefitCategory.ALL || basisFilter != "ALL")) {
+                OutlinedButton(
+                    onClick = {
+                        search = ""
+                        favoritesOnly = false
+                        benefitCategory = FoodBenefitCategory.ALL
+                        basisFilter = "ALL"
+                        sortMode = "NAME"
+                        showAllProducts = true
+                        onlineProducts = emptyList()
+                        onlineSearchTerm = null
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Wyczyść filtry i pokaż całą bazę") }
             }
             if (search.isBlank()) {
                 Row(
