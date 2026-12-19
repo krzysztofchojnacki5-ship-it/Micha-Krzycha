@@ -228,58 +228,33 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             when (selectedTab) {
                 "DZIENNIK" -> {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Forest)
-            .verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ForestCard),
-            shape = RoundedCornerShape(24.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("🥗 MICHA KRZYCHA", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Jedz świadomie. Trzymaj swój kurs.", color = Pale, fontSize = 12.sp)
+                    Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                OutlinedButton(onClick = { selectedDate = selectedDate.minusDays(1) }) { Text("‹ Wstecz") }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    val today = LocalDate.now()
+                                    val polishDate = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl", "PL")))
+                                        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl", "PL")) else it.toString() }
+                                    Text(when (selectedDate) { today -> "DZISIAJ"; today.minusDays(1) -> "WCZORAJ"; else -> polishDate }, color = Color.White, fontWeight = FontWeight.Bold)
+                                    if (selectedDate != today) TextButton(onClick = { selectedDate = today }) { Text("Wróć do dziś") }
+                                }
+                                OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }, enabled = selectedDate.isBefore(LocalDate.now())) { Text("Dalej ›") }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
+                                    entries.clear()
+                                    entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                                    historyRefresh++
+                                    copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
+                                },
+                                enabled = previousDayEntriesCount > 0,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (previousDayEntriesCount > 0) "⧉ Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)" else "Brak posiłków do skopiowania") }
+                            copyDayMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
+                        }
                     }
-                    Text("0.2", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    OutlinedButton(onClick = { selectedDate = selectedDate.minusDays(1) }) { Text("‹ Wstecz") }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val today = LocalDate.now()
-                        val polishDate = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl", "PL")))
-                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl", "PL")) else it.toString() }
-                        Text(
-                            when (selectedDate) {
-                                today -> "DZISIAJ"
-                                today.minusDays(1) -> "WCZORAJ"
-                                else -> polishDate
-                            },
-                            color = Color.White, fontWeight = FontWeight.Bold
-                        )
-                        if (selectedDate != today) TextButton(onClick = { selectedDate = today }) { Text("Wróć do dziś") }
-                    }
-                    OutlinedButton(
-                        onClick = { selectedDate = selectedDate.plusDays(1) },
-                        enabled = selectedDate.isBefore(LocalDate.now())
-                    ) { Text("Dalej ›") }
-                }
-                OutlinedButton(
-                    onClick = {
-                        val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
-                        entries.clear()
-                        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                        historyRefresh++
-                        copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
-                    },
-                    enabled = previousDayEntriesCount > 0,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (previousDayEntriesCount > 0) "⧉  Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)" else "Brak posiłków do skopiowania") }
-                copyDayMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
-            }
-        }
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
