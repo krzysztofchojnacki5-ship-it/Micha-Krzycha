@@ -537,20 +537,28 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     Text("Zapisz aktualny posiłek jako szablon")
                 }
                 mealTemplates.forEach { template ->
+                    var servings by remember(template.id) { mutableStateOf(1.0) }
+                    val totals = template.nutritionForServings(servings) ?: template.nutritionTotals
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(template.name, color = Color.White, fontWeight = FontWeight.Medium)
                             Text("${template.meal.label} · ${template.items.size} produktów", color = Pale, fontSize = 10.sp)
-                            val totals = template.nutritionTotals
                             Text(
                                 "${totals.caloriesKcal.toInt()} kcal · B ${formatAmount(totals.proteinGrams)} g · T ${formatAmount(totals.fatGrams)} g · W ${formatAmount(totals.carbohydratesGrams)} g",
                                 color = Mint, fontSize = 10.sp
                             )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                OutlinedButton(onClick = { servings = (servings - 0.5).coerceAtLeast(0.5) }, enabled = servings > 0.5) { Text("−") }
+                                Text("${formatAmount(servings)} porcji", color = Pale, fontSize = 10.sp)
+                                OutlinedButton(onClick = { servings = (servings + 0.5).coerceAtMost(10.0) }, enabled = servings < 10.0) { Text("+") }
+                            }
                         }
                         OutlinedButton(onClick = {
-                            database.applyMealTemplate(template, selectedDate.toString())
-                            entries.clear(); entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                            historyRefresh++
+                            val inserted = database.applyMealTemplate(template, selectedDate.toString(), servings)
+                            if (inserted > 0) {
+                                entries.clear(); entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+                                historyRefresh++
+                            }
                         }) { Text("Dodaj") }
                         OutlinedButton(onClick = {
                             if (database.deleteMealTemplate(template.id)) mealTemplates = database.getMealTemplates()
