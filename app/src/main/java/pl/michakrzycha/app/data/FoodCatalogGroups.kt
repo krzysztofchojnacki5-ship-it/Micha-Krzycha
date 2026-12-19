@@ -24,17 +24,27 @@ object FoodCatalogGroups {
 
     fun classify(product: FoodProduct): FoodCatalogGroup {
         val words = tokens(product.name)
-        val normalized = words.joinToString(" ")
+        // Flavour words describe a variant, not the product's main food group.
+        val flavorMarker = words.indexOfFirst { it in setOf("smaku", "aromacie", "aromatu") }
+        val categoryWords = if (flavorMarker >= 0) words.take(flavorMarker) else words
+        val normalized = categoryWords.joinToString(" ")
 
         return when {
             hasPrefix(
-                words, "bulka", "chleb", "pieczyw", "kajzer", "graham", "bagiet",
+                categoryWords, "bulka", "chleb", "pieczyw", "kajzer", "graham", "bagiet",
                 "tortilla", "pita", "croissant", "rogal", "drozdzow", "paczek"
             ) || normalized.contains("bulka tarta") -> FoodCatalogGroup.BREAD
 
             normalized.contains("maslo orzechowe") -> FoodCatalogGroup.OTHER
+
+            // Check the base product before fruit/vegetable flavour descriptors.
             hasPrefix(
-                words, "jablk", "banan", "gruszk", "pomarancz", "mandarynk", "winogron",
+                categoryWords, "mlek", "jogurt", "skyr", "kefir", "maslank", "serek", "twarog",
+                "ser", "mozzarella", "gouda", "masl", "smietan"
+            ) -> FoodCatalogGroup.DAIRY
+
+            hasPrefix(
+                categoryWords, "jablk", "banan", "gruszk", "pomarancz", "mandarynk", "winogron",
                 "truskawk", "malin", "borow", "jagod", "wisni", "czere", "sliwk",
                 "brzoskw", "nektaryn", "kiwi", "mango", "ananas", "arbuz", "melon",
                 "grejpfrut", "awokado", "cytryn", "granat", "fig", "daktyl", "rodzyn",
@@ -42,24 +52,19 @@ object FoodCatalogGroups {
             ) -> FoodCatalogGroup.FRUIT
 
             hasPrefix(
-                words, "pomidor", "ogork", "papryk", "marchew", "brokul", "kalafior",
+                categoryWords, "pomidor", "ogork", "papryk", "marchew", "brokul", "kalafior",
                 "cukini", "cebul", "czosn", "salat", "szpinak", "pieczark", "kapust",
                 "burak", "kukurydz", "grosz", "fasol", "ciecierzyc", "soczewic",
                 "ziemniak", "warzyw"
             ) -> FoodCatalogGroup.VEGETABLE
 
             hasPrefix(
-                words, "mlek", "jogurt", "skyr", "kefir", "maslank", "serek", "twarog",
-                "ser", "mozzarella", "gouda", "masl", "smietan"
-            ) -> FoodCatalogGroup.DAIRY
-
-            hasPrefix(
-                words, "kurczak", "indyk", "wolowin", "wieprzowin", "schab", "losos",
+                categoryWords, "kurczak", "indyk", "wolowin", "wieprzowin", "schab", "losos",
                 "tunczyk", "ryb", "wedlin", "szynk", "kielbas", "mieso"
             ) -> FoodCatalogGroup.MEAT_FISH
 
             hasPrefix(
-                words, "ryz", "makaron", "kasz", "bulgur", "komos", "quinoa",
+                categoryWords, "ryz", "makaron", "kasz", "bulgur", "komos", "quinoa",
                 "platk", "owsian", "maka", "orkisz"
             ) -> FoodCatalogGroup.DRY_GOODS
 
