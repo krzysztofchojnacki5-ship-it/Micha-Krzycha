@@ -1479,7 +1479,7 @@ private fun FoodCatalog(
             )
             OutlinedButton(
                 onClick = { mealPhotoPicker.launch("image/*") },
-                enabled = !preparingMealPhoto,
+                enabled = !preparingMealPhoto && !analyzingMealPhoto,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (preparingMealPhoto) "Przygotowuję zdjęcie…" else "📷 Wybierz zdjęcie posiłku")
@@ -1509,7 +1509,9 @@ private fun FoodCatalog(
                                     analyzingMealPhoto = true
                                     mealPhotoLabels = emptyList()
                                     try {
-                                        mealPhotoLabels = MealPhotoOnDeviceLabeler.analyze(photo)
+                                        mealPhotoLabels = withContext(Dispatchers.Default) {
+                                            MealPhotoOnDeviceLabeler.analyze(photo)
+                                        }
                                         mealPhotoMessage = if (mealPhotoLabels.isEmpty()) {
                                             "Model nie znalazł pewnych etykiet. Spróbuj wyraźniejszego zdjęcia."
                                         } else {
