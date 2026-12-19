@@ -53,6 +53,13 @@ object FoodCsvImporter {
         }
         if (rows.isEmpty()) return FoodCsvParseResult(emptyList(), 0, listOf("Nie znaleziono wiersza nagłówka."))
         val header = rows.first().map { it.trim().lowercase(Locale.ROOT) }
+        val recognizedHeaders = header.mapNotNull { cell ->
+            aliases.entries.firstOrNull { (_, names) -> cell in names }?.key
+        }
+        val duplicateHeaders = recognizedHeaders.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        if (duplicateHeaders.isNotEmpty()) {
+            return FoodCsvParseResult(emptyList(), 0, listOf("Powtórzone kolumny CSV: " + duplicateHeaders.joinToString(", ")))
+        }
         val indexes = aliases.mapValues { (_, names) -> header.indexOfFirst { it in names } }
         val required = listOf("name", "calories", "protein", "fat", "carbs")
         val missing = required.filter { (indexes[it] ?: -1) < 0 }
