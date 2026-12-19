@@ -32,7 +32,7 @@ object FoodCatalogGroups {
         return when {
             hasPrefix(
                 categoryWords, "bulka", "chleb", "pieczyw", "kajzer", "graham", "bagiet",
-                "tortilla", "pita", "croissant", "rogal", "drozdzow", "paczek"
+                "tortilla", "pita", "croissant", "rogal", "drozdzow", "paczek", "chalka", "obwarzan"
             ) || normalized.contains("bulka tarta") -> FoodCatalogGroup.BREAD
 
             normalized.contains("maslo orzechowe") -> FoodCatalogGroup.OTHER
