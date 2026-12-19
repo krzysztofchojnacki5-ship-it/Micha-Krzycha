@@ -84,6 +84,14 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun exactBarcodeQueryRanksMatchingProductFirst() {
+        val wrong = FoodProduct("wrong", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0, barcode = "5901234123457")
+        val match = FoodProduct("match", "Napój owocowy", 45.0, 0.2, 0.1, 11.0, barcode = "4006381333931")
+        assertEquals(listOf(match, wrong),
+            FoodProductSearchRanking.rank(listOf(wrong, match), "4006381333931"))
+    }
+
+    @Test
     fun resultLimitIsAppliedAndClamped() {
         val products = (1..12).map { product("id-$it", "Produkt $it") }
         assertEquals(5, FoodProductSearchRanking.rank(products, "produkt", 5).size)
