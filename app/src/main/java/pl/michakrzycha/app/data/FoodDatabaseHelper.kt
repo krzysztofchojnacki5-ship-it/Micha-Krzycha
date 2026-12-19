@@ -249,33 +249,58 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
-    /** Searches by product name or exact barcode and lets SQLite handle sorting/filtering. */
-    fun searchProducts(query: String, favoritesOnly: Boolean = false, sortMode: String = "NAME"): List<FoodProduct> {
-        val normalized = query.trim().take(120)
-        val whereSearch = if (normalized.isBlank()) "1 = 1" else "(name LIKE ? COLLATE NOCASE OR barcode = ?)"
-        val selection = if (favoritesOnly) "favorite = 1 AND $whereSearch" else whereSearch
-        val args = if (normalized.isBlank()) null else arrayOf("%$normalized%", normalized)
-        val order = when (sortMode) {
-            "CALORIES_ASC" -> "calories ASC, name COLLATE NOCASE ASC"
-            "PROTEIN_DESC" -> "protein DESC, name COLLATE NOCASE ASC"
-            else -> "favorite DESC, name COLLATE NOCASE ASC"
+    /** Searches normalized name tokens in any order, supports exact barcodes and optional unit filtering. */
+    fun searchProducts(
+        query: String,
+        favoritesOnly: Boolean = false,
+        sortMode: String = "NAME",
+        basisFilter: String = "ALL"
+    ): List<FoodProduct> {
+        val tokens = normalizeProductName(query).split(" ").filter(String::isNotBlank).take(12)
+        val selectionParts = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (favoritesOnly) selectionParts += "favorite = 1"
+        if (basisFilter == "GRAMS" || basisFilter == "MILLILITERS") {
+            selectionParts += "nutrition_basis = ?"
+            args += basisFilter
         }
-        return readableDatabase.query(TABLE_PRODUCTS,
-            arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml"),
-            selection, args, null, null, order
+        val selection = selectionParts.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
+        val products = readableDatabase.query(
+            TABLE_PRODUCTS,
+            arrayOf("id", "name", "calories", "protein", "fat", "carbohydrates", "unit_weight_grams", "barcode", "nutrition_basis", "density_grams_per_ml", "favorite"),
+            selection, args.toTypedArray().takeIf { args.isNotEmpty() }, null, null, null
         ).use { cursor ->
             buildList {
-                while (cursor.moveToNext()) add(FoodProduct(
-                    id = cursor.getString(0), name = cursor.getString(1),
-                    caloriesPer100 = cursor.getDouble(2), proteinPer100 = cursor.getDouble(3),
-                    fatPer100 = cursor.getDouble(4), carbohydratesPer100 = cursor.getDouble(5),
-                    unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
-                    barcode = cursor.getString(7),
-                    nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }.getOrDefault(NutritionBasis.GRAMS),
-                    densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9)
-                ))
+                while (cursor.moveToNext()) {
+                    val product = FoodProduct(
+                        id = cursor.getString(0), name = cursor.getString(1),
+                        caloriesPer100 = cursor.getDouble(2), proteinPer100 = cursor.getDouble(3),
+                        fatPer100 = cursor.getDouble(4), carbohydratesPer100 = cursor.getDouble(5),
+                        unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                        barcode = cursor.getString(7),
+                        nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }.getOrDefault(NutritionBasis.GRAMS),
+                        densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9)
+                    )
+                    val favorite = cursor.getInt(10) == 1
+                    add(product to favorite)
+                }
             }
         }
+        val normalizedQuery = normalizeProductName(query)
+        val exactBarcode = query.trim().filter(Char::isDigit)
+        return products.filter { (product, _) ->
+            normalizedQuery.isBlank() ||
+                (exactBarcode.length >= 8 && product.barcode == exactBarcode) ||
+                tokens.all { token -> normalizeProductName(product.name).split(" ").contains(token) }
+        }.sortedWith(
+            compareByDescending<Pair<FoodProduct, Boolean>> { it.second }.thenBy {
+                when (sortMode) {
+                    "CALORIES_ASC" -> it.first.caloriesPer100
+                    "PROTEIN_DESC" -> -it.first.proteinPer100
+                    else -> 0.0
+                }
+            }.thenBy { it.first.name.lowercase(Locale.ROOT) }
+        ).map { it.first }
     }
     /**
      * Imports a catalogue batch atomically. Matches by barcode first, then normalized name.
