@@ -51,6 +51,7 @@ import pl.michakrzycha.app.data.FoodCatalogSeeder
 import pl.michakrzycha.app.data.FoodDatabaseHelper
 import pl.michakrzycha.app.data.FoodEntry
 import pl.michakrzycha.app.data.FoodProduct
+import pl.michakrzycha.app.data.FoodPortionCalculator
 import pl.michakrzycha.app.data.MealType
 import pl.michakrzycha.app.data.NutritionTotals
 import pl.michakrzycha.app.data.NutritionHistoryCalculator
@@ -614,6 +615,8 @@ private fun FoodCatalog(
 ) {
     var search by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("100") }
+    var amountMode by remember { mutableStateOf("g") }
+    var unitWeight by remember { mutableStateOf("") }
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
     var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
@@ -692,7 +695,7 @@ private fun FoodCatalog(
                         favorite.value = !favorite.value
                     }) { Text(if (favorite.value) "★" else "☆") }
                     OutlinedButton(onClick = { editingProduct = product }) { Text("Edytuj") }
-                    Button(onClick = { selectedProduct = product; amount = "100"; message = null }) { Text("Wybierz") }
+                    Button(onClick = { selectedProduct = product; amount = "100"; amountMode = "g"; unitWeight = product.unitWeightGrams?.toString() ?: ""; message = null }) { Text("Wybierz") }
                 }
             }
             selectedProduct?.let { product ->
@@ -702,7 +705,48 @@ private fun FoodCatalog(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text("Wybrano: ${product.name}", color = Mint, fontWeight = FontWeight.Bold)
-                OutlinedTextField(amount, { amount = it }, label = { Text("Ilość w gramach / ml") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedButton(onClick = { amountMode = "g"; amount = "100" }) { Text(if (amountMode == "g") "✓ g / ml" else "g / ml") }
+                    OutlinedButton(onClick = {
+                        amountMode = "piece"
+                        amount = "1"
+                        unitWeight = product.unitWeightGrams?.toString() ?: ""
+                    }) { Text(if (amountMode == "piece") "✓ szt. / porcje" else "szt. / porcje") }
+                }
+                OutlinedTextField(
+                    amount, { amount = it },
+                    label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość w gramach / ml") },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                if (amountMode == "piece") {
+                    OutlinedTextField(
+                        unitWeight, { unitWeight = it },
+                        label = { Text("Masa jednej sztuki (g), np. 55 dla jajka") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                    OutlinedButton(onClick = {
+                        val mass = unitWeight.toDoubleOrNullFlexible()
+                        if (mass != null && mass in 0.1..5000.0) {
+                            val updated = product.copy(unitWeightGrams = mass)
+                            if (database.updateProduct(updated)) {
+                                selectedProduct = updated
+                                message = "Zapamiętano masę jednej sztuki: ${formatAmount(mass)} g."
+                            } else message = "Nie udało się zapisać masy sztuki."
+                        } else message = "Podaj prawidłową masę jednej sztuki."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz masę sztuki dla tego produktu") }
+                }
+                val enteredAmount = amount.toDoubleOrNullFlexible()
+                val grams = if (amountMode == "piece") {
+                    val mass = unitWeight.toDoubleOrNullFlexible()
+                    if (enteredAmount != null && mass != null) FoodPortionCalculator.gramsForPieces(enteredAmount, mass) else null
+                } else enteredAmount
+                if (amountMode == "piece" && grams != null) {
+                    Text("${formatAmount(enteredAmount!!)} szt. × ${formatAmount(unitWeight.toDoubleOrNullFlexible()!!)} g = ${formatAmount(grams)} g", color = Pale, fontSize = 11.sp)
+                }
                 if (savedPortions.isNotEmpty()) {
                     Text("Zapisane porcje", color = Pale, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -735,7 +779,6 @@ private fun FoodCatalog(
                         } else message = "Podaj nazwę porcji i poprawną ilość."
                     }) { Text("Zapisz") }
                 }
-                val grams = amount.replace(',', '.').toDoubleOrNull()
                 if (grams != null && grams > 0) {
                     Text(
                         "Porcja: ${(product.caloriesPer100 * grams / 100).toInt()} kcal · B ${formatAmount(product.proteinPer100 * grams / 100)} g · T ${formatAmount(product.fatPer100 * grams / 100)} g · W ${formatAmount(product.carbohydratesPer100 * grams / 100)} g",
@@ -773,6 +816,8 @@ private fun FoodCatalog(
                         onProductsChanged()
                         selectedProduct = product
                         amount = "100"
+                        amountMode = "g"
+                        unitWeight = product.unitWeightGrams?.toString() ?: ""
                         showAddForm = false
                         message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
                     } else message = "Produkt o tej nazwie już istnieje. Wyszukaj go w bazie i wybierz."
@@ -803,6 +848,7 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
     var protein by remember(initialProduct?.id) { mutableStateOf(initialProduct?.proteinPer100?.toString() ?: "") }
     var fat by remember(initialProduct?.id) { mutableStateOf(initialProduct?.fatPer100?.toString() ?: "") }
     var carbs by remember(initialProduct?.id) { mutableStateOf(initialProduct?.carbohydratesPer100?.toString() ?: "") }
+    var unitWeight by remember(initialProduct?.id) { mutableStateOf(initialProduct?.unitWeightGrams?.toString() ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -812,16 +858,20 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
         NumericField("Białko (g)", protein) { protein = it }
         NumericField("Tłuszcze (g)", fat) { fat = it }
         NumericField("Węglowodany (g)", carbs) { carbs = it }
+        NumericField("Masa 1 sztuki (g) · opcjonalnie", unitWeight) { unitWeight = it }
+        Text("Ustaw masę jednej sztuki, jeśli produkt będzie liczony na sztuki (np. jajko, banan).", color = Pale, fontSize = 10.sp)
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
         Button(onClick = {
             val c = calories.toDoubleOrNullFlexible()
             val p = protein.toDoubleOrNullFlexible()
             val f = fat.toDoubleOrNullFlexible()
             val h = carbs.toDoubleOrNullFlexible()
+            val unitMass = unitWeight.toDoubleOrNullFlexible()
             if (name.isBlank() || c == null || p == null || f == null || h == null ||
-                c < 0 || p < 0 || f < 0 || h < 0
-            ) error = "Uzupełnij nazwę i poprawne wartości nieujemne."
-            else onSave(FoodProduct(initialProduct?.id ?: UUID.randomUUID().toString(), name.trim(), c, p, f, h))
+                c < 0 || p < 0 || f < 0 || h < 0 ||
+                (unitWeight.isNotBlank() && (unitMass == null || unitMass !in 0.1..5000.0))
+            ) error = "Uzupełnij nazwę, poprawne wartości odżywcze i prawidłową masę sztuki."
+            else onSave(FoodProduct(initialProduct?.id ?: UUID.randomUUID().toString(), name.trim(), c, p, f, h, unitMass))
         }, modifier = Modifier.fillMaxWidth()) { Text(if (initialProduct == null) "Zapisz produkt" else "Zapisz zmiany") }
     }
 }
