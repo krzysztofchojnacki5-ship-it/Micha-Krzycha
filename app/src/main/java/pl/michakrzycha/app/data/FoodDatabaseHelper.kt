@@ -106,9 +106,13 @@ class FoodDatabaseHelper(context: Context) :
             put("fat", product.fatPer100)
             put("carbohydrates", product.carbohydratesPer100)
         }
-        return writableDatabase.insertWithOnConflict(
-            TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE
-        ) != -1L
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_PRODUCTS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
     }
 
     /** Updates catalogue values only; journal snapshots remain unchanged. */
@@ -150,9 +154,13 @@ class FoodDatabaseHelper(context: Context) :
             put("name", name.trim())
             put("amount", amount)
         }
-        return writableDatabase.insertWithOnConflict(
-            TABLE_PORTIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE
-        ) != -1L
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_PORTIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
     }
 
     fun getPortions(productId: String): List<SavedFoodPortion> =
@@ -390,9 +398,13 @@ class FoodDatabaseHelper(context: Context) :
             put("carbohydrates_per_100", product.carbohydratesPer100)
             put("amount", entry.amountGrams)
         }
-        return writableDatabase.insertWithOnConflict(
-            TABLE_ENTRIES, null, values, SQLiteDatabase.CONFLICT_ABORT
-        ) != -1L
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_ENTRIES, null, values, SQLiteDatabase.CONFLICT_ABORT
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
     }
 
     fun getEntriesForDate(date: String): List<FoodEntry> =
