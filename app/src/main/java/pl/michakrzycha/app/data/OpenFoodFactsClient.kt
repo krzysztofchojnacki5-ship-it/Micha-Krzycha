@@ -42,7 +42,7 @@ object OpenFoodFactsClient {
     suspend fun lookupBarcode(rawBarcode: String): FoodProduct? = withContext(Dispatchers.IO) {
         val barcode = FoodBarcodeValidator.normalize(rawBarcode)
             ?: throw IllegalArgumentException("Kod musi mieć 8, 12, 13 lub 14 cyfr i poprawną sumę kontrolną.")
-        val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
+        val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
@@ -72,7 +72,7 @@ object OpenFoodFactsClient {
         require(normalizedTag.matches(Regex("[a-z0-9-]{2,80}"))) { "Nieprawidłowa kategoria." }
         require(page in 1..10000) { "Nieprawidłowy numer strony." }
         val safeLimit = limit.coerceIn(1, 100)
-        val fields = URLEncoder.encode("code,product_name,brands,nutriments", "UTF-8")
+        val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$page&page_size=$safeLimit&fields=$fields")
         retryTransient {
