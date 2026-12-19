@@ -390,14 +390,32 @@ class FoodDatabaseHelper(context: Context) :
         var updated = 0
         db.beginTransaction()
         try {
-            val existing = mutableListOf<Triple<String, String, String?>>()
-            db.query(TABLE_PRODUCTS, arrayOf("id", "name", "barcode"), null, null, null, null, null).use { c ->
-                while (c.moveToNext()) existing += Triple(c.getString(0), c.getString(1), c.getString(2))
+            data class ExistingProduct(
+                val id: String,
+                val name: String,
+                val barcode: String?,
+                val brand: String?,
+                val stores: String?
+            )
+            val existing = mutableListOf<ExistingProduct>()
+            db.query(
+                TABLE_PRODUCTS, arrayOf("id", "name", "barcode", "brand", "stores"),
+                null, null, null, null, null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    existing += ExistingProduct(
+                        cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                        cursor.getString(3), cursor.getString(4)
+                    )
+                }
             }
-            val byBarcode = existing.mapNotNull { row -> row.third?.takeIf { it.isNotBlank() }?.let { it to row.first } }.toMap().toMutableMap()
-            // Name matching is only safe when normalization leaves searchable characters.
+            val existingById = existing.associateBy { it.id }.toMutableMap()
+            val byBarcode = existing.mapNotNull { row ->
+                row.barcode?.takeIf { it.isNotBlank() }?.let { it to row.id }
+            }.toMap().toMutableMap()
+            // Without a barcode, a name is only an identity together with its brand and retailer.
             val byName = existing.mapNotNull { row ->
-                normalizeProductName(row.second).takeIf { it.isNotBlank() }?.let { it to row.first }
+                FoodImportPolicy.nameIdentityKey(row.name, row.brand, row.stores)?.let { it to row.id }
             }.toMap().toMutableMap()
 
             val seenBatchKeys = mutableSetOf<String>()
@@ -414,8 +432,9 @@ class FoodDatabaseHelper(context: Context) :
                     duplicates++
                     return@forEach
                 }
+                val nameIdentity = FoodImportPolicy.nameIdentityKey(cleanName, product.brand, product.stores)
                 val matchedId = barcode?.let(byBarcode::get)
-                    ?: normalizedName.takeIf { it.isNotBlank() }?.let(byName::get)
+                    ?: nameIdentity?.let(byName::get)
                 val values = ContentValues().apply {
                     put("name", cleanName)
                     put("calories", product.caloriesPer100)
@@ -440,8 +459,15 @@ class FoodDatabaseHelper(context: Context) :
                                 updated++
                                 byName.entries.removeAll { it.value == matchedId }
                                 byBarcode.entries.removeAll { it.value == matchedId }
-                                if (normalizedName.isNotBlank()) byName[normalizedName] = matchedId
-                                product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = matchedId }
+                                val previous = existingById[matchedId]
+                                val effectiveBarcode = barcode ?: previous?.barcode
+                                val effectiveBrand = product.brand?.takeIf { it.isNotBlank() } ?: previous?.brand
+                                val effectiveStores = product.stores?.takeIf { it.isNotBlank() } ?: previous?.stores
+                                val updatedRow = ExistingProduct(matchedId, cleanName, effectiveBarcode, effectiveBrand, effectiveStores)
+                                existingById[matchedId] = updatedRow
+                                FoodImportPolicy.nameIdentityKey(cleanName, effectiveBrand, effectiveStores)
+                                    ?.let { byName[it] = matchedId }
+                                effectiveBarcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = matchedId }
                             } else duplicates++
                         } catch (_: android.database.sqlite.SQLiteConstraintException) {
                             duplicates++
@@ -455,8 +481,11 @@ class FoodDatabaseHelper(context: Context) :
                         } else {
                             inserted++
                             val id = values.getAsString("id")
-                            if (normalizedName.isNotBlank()) byName[normalizedName] = id
-                            product.barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = id }
+                            val insertedRow = ExistingProduct(id, cleanName, barcode, product.brand, product.stores)
+                            existingById[id] = insertedRow
+                            FoodImportPolicy.nameIdentityKey(cleanName, product.brand, product.stores)
+                                ?.let { byName[it] = id }
+                            barcode?.takeIf { it.isNotBlank() }?.let { byBarcode[it] = id }
                         }
                     } catch (_: android.database.sqlite.SQLiteException) {
                         duplicates++
