@@ -1427,7 +1427,7 @@ private fun FoodCatalog(
         try {
             val results = OpenFoodFactsClient.search(query)
             if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
-            onlineProducts = results
+            onlineProducts = FoodProductSearchRanking.rank(results, query)
             FoodSearchCache.put(query, results)
             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
         } catch (error: CancellationException) {
@@ -1783,7 +1783,7 @@ private fun FoodCatalog(
                         try {
                             val results = OpenFoodFactsClient.search(query)
                             if (requestId != onlineRequestId || search.trim() != query) return@launch
-                            onlineProducts = results
+                            onlineProducts = FoodProductSearchRanking.rank(results, query)
                             FoodSearchCache.put(query, results)
                             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
                         } catch (error: CancellationException) {
