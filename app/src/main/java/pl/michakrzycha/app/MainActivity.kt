@@ -568,17 +568,22 @@ private fun FoodCatalog(
                         Text("${remote.caloriesPer100.toInt()} kcal · B ${remote.proteinPer100} g · T ${remote.fatPer100} g · W ${remote.carbohydratesPer100} g / 100 g", color = Pale, fontSize = 10.sp)
                     }
                     Button(onClick = {
-                        database.insertProduct(remote)
+                        val inserted = database.insertProduct(remote)
                         onProductsChanged()
                         selectedProduct = remote
                         amount = "100"
-                        message = "Wybrano produkt online. Zapisano go lokalnie, jeśli nie było duplikatu."
+                        message = if (inserted) {
+                            "Produkt online zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
+                        } else {
+                            "Produkt wybrany. Taki produkt może już istnieć w bazie; możesz od razu dodać porcję do dziennika."
+                        }
                     }) { Text("Wybierz") }
                 }
             }
             if (onlineProducts.isNotEmpty()) {
                 Text("Dane pochodzą z Open Food Facts. Sprawdź etykietę produktu, bo wpisy społeczności mogą zawierać błędy.", color = Pale, fontSize = 10.sp)
             }
+            Text("Dodawanie krok po kroku: wybierz produkt (lub zapisz własny), ustaw ilość i naciśnij „Dodaj porcję do dziennika”. Samo wyszukiwanie online nie dodaje jeszcze wpisu do dziennika.", color = Pale, fontSize = 11.sp)
             Text("Dodaj do posiłku:", color = Pale, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 MealType.values().forEach { meal ->
@@ -678,9 +683,11 @@ private fun FoodCatalog(
                 onSave = { product ->
                     if (database.insertProduct(product)) {
                         onProductsChanged()
+                        selectedProduct = product
+                        amount = "100"
                         showAddForm = false
-                        message = "Produkt zapisany w Twojej bazie."
-                    } else message = "Produkt o tej nazwie już istnieje."
+                        message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
+                    } else message = "Produkt o tej nazwie już istnieje. Wyszukaj go w bazie i wybierz."
                 }
             )
             editingProduct?.let { product ->
