@@ -1,0 +1,44 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class FoodProductSearchRankingTest {
+    private fun product(id: String, name: String) = FoodProduct(
+        id = id, name = name, caloriesPer100 = 100.0,
+        proteinPer100 = 5.0, fatPer100 = 3.0, carbohydratesPer100 = 10.0
+    )
+
+    @Test
+    fun exactNameRanksAheadOfPartialMatches() {
+        val exact = product("1", "Jogurt naturalny")
+        val partial = product("2", "Jogurt naturalny pitny")
+        val unrelated = product("3", "Deser mleczny")
+        assertEquals(listOf(exact, partial, unrelated),
+            FoodProductSearchRanking.rank(listOf(unrelated, partial, exact), "jogurt naturalny"))
+    }
+
+    @Test
+    fun rankingIgnoresPolishDiacriticsAndCase() {
+        assertEquals("zolty ser", FoodProductSearchRanking.normalize("  ŻÓŁTY   SER "))
+    }
+
+    @Test
+    fun duplicateIdsAreRemovedWithoutChangingStableOrder() {
+        val first = product("1", "Banan")
+        val duplicate = product("1", "Banan inny")
+        val second = product("2", "Banan suszony")
+        val result = FoodProductSearchRanking.rank(listOf(first, duplicate, second), "banan")
+        assertEquals(2, result.size)
+        assertNotEquals("Banan inny", result.first().name)
+    }
+
+    @Test
+    fun unrelatedProductsKeepTheirInputOrder() {
+        val first = product("1", "Mleko")
+        val second = product("2", "Chleb")
+        assertEquals(listOf(first, second),
+            FoodProductSearchRanking.rank(listOf(first, second), "awokado"))
+    }
+}
