@@ -14,7 +14,9 @@ class FoodSearchCacheTest {
         caloriesPer100 = 100.0,
         proteinPer100 = 10.0,
         fatPer100 = 2.0,
-        carbohydratesPer100 = 12.0
+        carbohydratesPer100 = 12.0,
+        brand = "Pilos",
+        stores = "Lidl"
     )
 
     @Test
