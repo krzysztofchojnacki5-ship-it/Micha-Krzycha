@@ -132,6 +132,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
     var templateName by remember { mutableStateOf("") }
     var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
+    var templatePendingRename by remember { mutableStateOf<SavedMealTemplate?>(null) }
+    var templateRenameInput by remember { mutableStateOf("") }
+    var templateRenameMessage by remember { mutableStateOf<String?>(null) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
     var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
     var recentlyDeletedEntry by remember { mutableStateOf<Pair<FoodEntry, LocalDate>?>(null) }
@@ -561,10 +564,50 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                 historyRefresh++
                             }
                         }) { Text("Dodaj") }
+                        TextButton(onClick = {
+                            templateRenameInput = template.name
+                            templateRenameMessage = null
+                            templatePendingRename = template
+                        }) { Text("Nazwa") }
                         OutlinedButton(onClick = {
                             if (database.deleteMealTemplate(template.id)) mealTemplates = database.getMealTemplates()
                         }) { Text("Usuń") }
                     }
+                }
+                templatePendingRename?.let { template ->
+                    AlertDialog(
+                        onDismissRequest = { templatePendingRename = null },
+                        title = { Text("Zmień nazwę szablonu") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(
+                                    value = templateRenameInput,
+                                    onValueChange = { templateRenameInput = it.take(100) },
+                                    label = { Text("Nazwa szablonu") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                templateRenameMessage?.let { Text(it, color = Color(0xFFFFB36B), fontSize = 11.sp) }
+                                Text("${templateRenameInput.length}/100 znaków", color = Pale, fontSize = 10.sp)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    if (database.renameMealTemplate(template.id, templateRenameInput)) {
+                                        mealTemplates = database.getMealTemplates()
+                                        templatePendingRename = null
+                                    } else {
+                                        templateRenameMessage = "Nazwa jest pusta, za długa lub już zajęta."
+                                    }
+                                },
+                                enabled = templateRenameInput.trim().isNotBlank()
+                            ) { Text("Zapisz") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { templatePendingRename = null }) { Text("Anuluj") }
+                        }
+                    )
                 }
                 if (mealTemplates.isEmpty()) Text("Nie masz jeszcze zapisanych szablonów.", color = Pale, fontSize = 11.sp)
             }
