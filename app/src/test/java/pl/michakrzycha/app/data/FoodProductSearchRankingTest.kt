@@ -64,6 +64,12 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun unrelatedCandidatesAreNotPresentedAsMatches() {
+        val candidates = listOf(product("1", "Mleko"), product("2", "Chleb"))
+        assertEquals(emptyList<FoodProduct>(), FoodProductSearchRanking.rank(candidates, "awokado"))
+    }
+
+    @Test
     fun unrelatedProductsKeepTheirInputOrder() {
         val first = product("1", "Produkt mleko")
         val second = product("2", "Produkt chleb")
