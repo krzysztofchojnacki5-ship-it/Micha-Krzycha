@@ -131,6 +131,17 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
     }
 
+    // Dedicated launcher for the body-weight export; keep its payload separate from journal CSV.
+    val bodyWeightExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
+                    writer.write(pendingBodyWeightCsv)
+                } ?: error("Nie udało się zapisać historii masy ciała.")
+            }
+        }
+    }
+
 
 
     LaunchedEffect(historyDays, goals, historyRefresh) {
