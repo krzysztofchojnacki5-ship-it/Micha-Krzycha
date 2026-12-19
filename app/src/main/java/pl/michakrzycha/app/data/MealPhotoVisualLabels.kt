@@ -12,7 +12,7 @@ data class MealPhotoVisualLabel(
 
     /** Broad labels such as "Food" are not useful catalogue search terms. */
     val isUsefulSearchHint: Boolean
-        get() = displayName.lowercase(Locale.ROOT) !in setOf("jedzenie", "potrawa", "składnik", "kuchnia", "przepis", "produkt spożywczy", "cuisine", "recipe", "food product")
+        get() = displayName.lowercase(Locale.ROOT) !in setOf("jedzenie", "potrawa", "składnik", "kuchnia", "przepis", "produkt spożywczy", "cuisine", "recipe", "food product", "meal", "plate", "bowl", "tableware")
 
     val confidenceDescription: String
         get() = when {
