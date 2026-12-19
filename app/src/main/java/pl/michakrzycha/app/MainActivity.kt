@@ -1551,7 +1551,7 @@ private fun FoodCatalog(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            "Szukaj: ${label.displayName} · ${(label.confidence * 100).toInt()}%",
+                                            "Szukaj: ${label.displayName} · ${(label.confidence * 100).toInt()}% · ${label.confidenceDescription}",
                                             fontSize = 11.sp
                                         )
                                     }
