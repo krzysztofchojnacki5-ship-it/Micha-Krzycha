@@ -1563,6 +1563,11 @@ private fun FoodCatalog(
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(remote.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Text("${remote.caloriesPer100.toInt()} kcal · B ${formatAmount(remote.proteinPer100)} g · T ${formatAmount(remote.fatPer100)} g · W ${formatAmount(remote.carbohydratesPer100)} g / 100 ${if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                            Text(
+                                "Mikroskładniki: ${remote.nutrientProfile.availableNutrientCount}/11 (${remote.nutrientProfile.nutrientCoveragePercent}%)" +
+                                    (remote.nutrientProfile.availableNutrientLabels.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " · $it" } ?: " · brak danych"),
+                                color = Pale, fontSize = 9.sp
+                            )
                             FoodBenefitCategories.categoriesFor(remote).takeIf { it.isNotEmpty() }?.let { categories ->
                                 Text("Kategorie składu: " + categories.joinToString(" · ") { it.title }, color = Mint, fontSize = 10.sp)
                             }
@@ -1710,6 +1715,11 @@ private fun FoodCatalog(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(product.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Text("${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                                Text(
+                                    "Mikroskładniki: ${product.nutrientProfile.availableNutrientCount}/11 (${product.nutrientProfile.nutrientCoveragePercent}%)" +
+                                        (product.nutrientProfile.availableNutrientLabels.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " · $it" } ?: " · brak danych"),
+                                    color = Pale, fontSize = 9.sp
+                                )
                                 FoodBenefitCategories.categoriesFor(product).takeIf { it.isNotEmpty() }?.let { categories ->
                                     Text("Kategorie składu: " + categories.joinToString(" · ") { it.title }, color = Mint, fontSize = 10.sp)
                                 }
