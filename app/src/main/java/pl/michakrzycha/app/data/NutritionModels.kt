@@ -272,4 +272,32 @@ object FoodPortionCalculator {
         val converted = if (from == NutritionBasis.GRAMS) amount / density else amount * density
         return converted.takeIf { it.isFinite() && it in 0.000001..100000.0 }
     }
+
+    /**
+     * Calculates macros for an explicitly measured serving (e.g. 1 piece = 65 g,
+     * or 150 ml). Cross-basis conversion requires a real density; no water-density
+     * assumption is made. The result is expressed in the product's nutrition basis.
+     */
+    fun nutritionForMeasure(
+        product: FoodProduct,
+        quantity: Double,
+        amountPerMeasure: Double,
+        measureBasis: NutritionBasis,
+        densityGramsPerMl: Double? = product.densityGramsPerMl
+    ): NutritionTotals? {
+        val amount = amountForMeasure(
+            quantity = quantity,
+            amountPerMeasure = amountPerMeasure,
+            measureBasis = measureBasis,
+            productBasis = product.nutritionBasis,
+            densityGramsPerMl = densityGramsPerMl
+        ) ?: return null
+        val factor = amount / 100.0
+        return NutritionTotals(
+            caloriesKcal = product.caloriesPer100 * factor,
+            proteinGrams = product.proteinPer100 * factor,
+            fatGrams = product.fatPer100 * factor,
+            carbohydratesGrams = product.carbohydratesPer100 * factor
+        )
+    }
 }
