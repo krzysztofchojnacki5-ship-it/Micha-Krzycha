@@ -72,6 +72,8 @@ import pl.michakrzycha.app.data.ActivityLevel
 import pl.michakrzycha.app.data.NutritionGoal
 import java.util.UUID
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 private val Forest = Color(0xFF17251F)
@@ -109,6 +111,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), LocalDate.now().toString())) }
     var pendingBodyWeightCsv by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var previousDayEntriesCount by remember { mutableIntStateOf(0) }
+    var copyDayMessage by remember { mutableStateOf<String?>(null) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var showFoodCatalog by remember { mutableStateOf(false) }
     var products by remember { mutableStateOf(database.getAllProducts()) }
@@ -192,6 +196,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     LaunchedEffect(selectedDate) {
         entries.clear()
         entries.addAll(database.getEntriesForDate(selectedDate.toString()))
+        previousDayEntriesCount = database.getEntriesForDate(selectedDate.minusDays(1).toString()).size
+        copyDayMessage = null
     }
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
@@ -216,20 +222,36 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     OutlinedButton(onClick = { selectedDate = selectedDate.minusDays(1) }) { Text("‹ Wstecz") }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (selectedDate == LocalDate.now()) "DZISIAJ" else selectedDate.toString(), color = Color.White, fontWeight = FontWeight.Bold)
-                        if (selectedDate != LocalDate.now()) TextButton(onClick = { selectedDate = LocalDate.now() }) { Text("Wróć do dziś") }
+                        val today = LocalDate.now()
+                        val polishDate = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl", "PL")))
+                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl", "PL")) else it.toString() }
+                        Text(
+                            when (selectedDate) {
+                                today -> "DZISIAJ"
+                                today.minusDays(1) -> "WCZORAJ"
+                                else -> polishDate
+                            },
+                            color = Color.White, fontWeight = FontWeight.Bold
+                        )
+                        if (selectedDate != today) TextButton(onClick = { selectedDate = today }) { Text("Wróć do dziś") }
                     }
-                    OutlinedButton(onClick = { selectedDate = selectedDate.plusDays(1) }) { Text("Dalej ›") }
+                    OutlinedButton(
+                        onClick = { selectedDate = selectedDate.plusDays(1) },
+                        enabled = selectedDate.isBefore(LocalDate.now())
+                    ) { Text("Dalej ›") }
                 }
                 OutlinedButton(
                     onClick = {
-                        database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
+                        val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
                         entries.clear()
                         entries.addAll(database.getEntriesForDate(selectedDate.toString()))
                         historyRefresh++
+                        copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
                     },
+                    enabled = previousDayEntriesCount > 0,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("⧉  Kopiuj posiłki z poprzedniego dnia") }
+                ) { Text(if (previousDayEntriesCount > 0) "⧉  Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)" else "Brak posiłków do skopiowania") }
+                copyDayMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
             }
         }
 
