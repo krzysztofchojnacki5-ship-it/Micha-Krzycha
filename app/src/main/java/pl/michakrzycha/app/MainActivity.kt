@@ -1660,7 +1660,14 @@ private fun FoodCatalog(
                                         onProductsChanged()
                                         bulkImportMessage = "$label: znaleziono ${remote.size}, dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}."
                                     } catch (error: Exception) {
-                                        bulkImportMessage = error.message ?: "Nie udało się pobrać kategorii."
+                                        val stale = FoodSearchCache.getStale(categoryCacheKey)
+                                        if (!stale.isNullOrEmpty()) {
+                                            val result = withContext(Dispatchers.IO) { database.importProducts(stale, updateExistingProducts) }
+                                            onProductsChanged()
+                                            bulkImportMessage = "$label: serwer niedostępny. Wczytano zapisane wyniki (${stale.size}); dodano ${result.inserted}, zaktualizowano ${result.updated}, pominięto ${result.duplicates}. Dane mogą być nieaktualne."
+                                        } else {
+                                            bulkImportMessage = error.message ?: "Nie udało się pobrać kategorii."
+                                        }
                                     } finally {
                                         importingCategory = null
                                     }
@@ -1690,7 +1697,15 @@ private fun FoodCatalog(
                                         onlineProducts = listOfNotNull(product)
                                         message = if (product == null) "Nie znaleziono produktu z kodem " + scanned + " w Open Food Facts." else "Znaleziono: " + product.name
                                     } catch (error: Exception) {
-                                        message = error.message ?: "Nie udało się odczytać produktu."
+                                        val cacheKey = "ean:" + scanned.trim()
+                                        val stale = FoodSearchCache.getStale(cacheKey)
+                                        if (!stale.isNullOrEmpty()) {
+                                            onlineSearchTerm = "kod: " + scanned
+                                            onlineProducts = stale
+                                            message = "Serwer niedostępny. Pokazuję zapisany wynik; dane mogą być nieaktualne."
+                                        } else {
+                                            message = error.message ?: "Nie udało się odczytać produktu."
+                                        }
                                     } finally {
                                         barcodeLoading = false
                                     }
