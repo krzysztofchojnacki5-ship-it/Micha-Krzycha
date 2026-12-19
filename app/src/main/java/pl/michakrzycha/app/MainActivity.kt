@@ -961,6 +961,9 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
     var fat by remember(initialProduct?.id) { mutableStateOf(initialProduct?.fatPer100?.toString() ?: "") }
     var carbs by remember(initialProduct?.id) { mutableStateOf(initialProduct?.carbohydratesPer100?.toString() ?: "") }
     var unitWeight by remember(initialProduct?.id) { mutableStateOf(initialProduct?.unitWeightGrams?.toString() ?: "") }
+    var barcode by remember(initialProduct?.id) { mutableStateOf(initialProduct?.barcode.orEmpty()) }
+    var basis by remember(initialProduct?.id) { mutableStateOf(initialProduct?.nutritionBasis ?: NutritionBasis.GRAMS) }
+    var density by remember(initialProduct?.id) { mutableStateOf(initialProduct?.densityGramsPerMl?.toString() ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -970,7 +973,17 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
         NumericField("Białko (g)", protein) { protein = it }
         NumericField("Tłuszcze (g)", fat) { fat = it }
         NumericField("Węglowodany (g)", carbs) { carbs = it }
+        Text("Wartości odżywcze dotyczą:", color = Pale, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            OutlinedButton(onClick = { basis = NutritionBasis.GRAMS }) { Text(if (basis == NutritionBasis.GRAMS) "✓ na 100 g" else "na 100 g") }
+            OutlinedButton(onClick = { basis = NutritionBasis.MILLILITERS }) { Text(if (basis == NutritionBasis.MILLILITERS) "✓ na 100 ml" else "na 100 ml") }
+        }
         NumericField("Masa 1 sztuki (g) · opcjonalnie", unitWeight) { unitWeight = it }
+        OutlinedTextField(barcode, { barcode = it.filter(Char::isDigit).take(32) }, label = { Text("Kod kreskowy EAN · opcjonalnie") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        if (basis == NutritionBasis.MILLILITERS) {
+            NumericField("Gęstość (g/ml) · potrzebna do przeliczania sztuk", density) { density = it }
+            Text("Nie zakładamy, że każdy płyn waży tyle samo co woda. Wpisz gęstość z wiarygodnego źródła, jeśli chcesz liczyć sztuki lub przeliczać g↔ml.", color = Pale, fontSize = 10.sp)
+        }
         Text("Ustaw masę jednej sztuki, jeśli produkt będzie liczony na sztuki (np. jajko, banan).", color = Pale, fontSize = 10.sp)
         error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
         Button(onClick = {
@@ -979,11 +992,21 @@ private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodPro
             val f = fat.toDoubleOrNullFlexible()
             val h = carbs.toDoubleOrNullFlexible()
             val unitMass = unitWeight.toDoubleOrNullFlexible()
+            val densityValue = density.toDoubleOrNullFlexible()
             if (name.isBlank() || c == null || p == null || f == null || h == null ||
                 c < 0 || p < 0 || f < 0 || h < 0 ||
-                (unitWeight.isNotBlank() && (unitMass == null || unitMass !in 0.1..5000.0))
-            ) error = "Uzupełnij nazwę, poprawne wartości odżywcze i prawidłową masę sztuki."
-            else onSave(FoodProduct(initialProduct?.id ?: UUID.randomUUID().toString(), name.trim(), c, p, f, h, unitMass))
+                (unitWeight.isNotBlank() && (unitMass == null || unitMass !in 0.1..5000.0)) ||
+                (barcode.isNotBlank() && barcode.length !in 8..32) ||
+                (basis == NutritionBasis.MILLILITERS && density.isNotBlank() && (densityValue == null || densityValue !in 0.01..20.0)) ||
+                (basis == NutritionBasis.MILLILITERS && unitMass != null && densityValue == null)
+            ) error = "Sprawdź wartości, kod EAN i gęstość. Dla sztuk produktu na ml wymagana jest gęstość."
+            else onSave(FoodProduct(
+                id = initialProduct?.id ?: UUID.randomUUID().toString(),
+                name = name.trim(), caloriesPer100 = c, proteinPer100 = p, fatPer100 = f,
+                carbohydratesPer100 = h, unitWeightGrams = unitMass,
+                barcode = barcode.takeIf { it.isNotBlank() }, nutritionBasis = basis,
+                densityGramsPerMl = densityValue
+            ))
         }, modifier = Modifier.fillMaxWidth()) { Text(if (initialProduct == null) "Zapisz produkt" else "Zapisz zmiany") }
     }
 }
