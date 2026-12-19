@@ -27,6 +27,6 @@ internal object FoodImportPolicy {
     fun batchKey(product: FoodProduct): String {
         val barcode = product.barcode?.trim()?.takeIf { it.isNotEmpty() }
         return barcode?.let { "ean:$it" }
-            ?: "name:" + product.name.trim().lowercase(java.util.Locale.ROOT)
+            ?: "name:" + FoodProductSearchRanking.normalize(product.name)
     }
 }
