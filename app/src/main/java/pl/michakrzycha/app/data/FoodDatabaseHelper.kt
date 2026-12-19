@@ -18,6 +18,7 @@ class FoodDatabaseHelper(context: Context) :
         createJournalTable(db)
         createGoalsTable(db)
         createPortionsTable(db)
+        createMealTemplatesTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -26,6 +27,7 @@ class FoodDatabaseHelper(context: Context) :
             createGoalsTable(db)
         }
         if (oldVersion < 3) createPortionsTable(db)
+        if (oldVersion < 4) createMealTemplatesTables(db)
     }
 
     private fun createProductsTable(db: SQLiteDatabase) {
@@ -202,6 +204,105 @@ class FoodDatabaseHelper(context: Context) :
         return copied
     }
 
+
+    private fun createMealTemplatesTables(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_MEAL_TEMPLATES (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            meal TEXT NOT NULL
+        )""".trimIndent())
+        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_MEAL_TEMPLATE_ITEMS (
+            id TEXT PRIMARY KEY NOT NULL,
+            template_id TEXT NOT NULL,
+            product_id TEXT NOT NULL,
+            product_name TEXT NOT NULL,
+            calories_per_100 REAL NOT NULL,
+            protein_per_100 REAL NOT NULL,
+            fat_per_100 REAL NOT NULL,
+            carbohydrates_per_100 REAL NOT NULL,
+            amount REAL NOT NULL CHECK(amount > 0)
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_meal_template_items_parent ON $TABLE_MEAL_TEMPLATE_ITEMS(template_id)")
+    }
+
+    fun saveMealTemplate(name: String, meal: MealType, entries: List<FoodEntry>): Boolean {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || entries.isEmpty() || entries.any { !it.amountGrams.isFinite() || it.amountGrams <= 0.0 }) return false
+        val db = writableDatabase
+        val templateId = UUID.randomUUID().toString()
+        db.beginTransaction()
+        try {
+            val header = ContentValues().apply { put("id", templateId); put("name", cleanName); put("meal", meal.name) }
+            if (db.insertWithOnConflict(TABLE_MEAL_TEMPLATES, null, header, SQLiteDatabase.CONFLICT_IGNORE) == -1L) return false
+            entries.forEach { entry ->
+                val item = ContentValues().apply {
+                    put("id", UUID.randomUUID().toString()); put("template_id", templateId)
+                    put("product_id", entry.product.id); put("product_name", entry.product.name)
+                    put("calories_per_100", entry.product.caloriesPer100); put("protein_per_100", entry.product.proteinPer100)
+                    put("fat_per_100", entry.product.fatPer100); put("carbohydrates_per_100", entry.product.carbohydratesPer100)
+                    put("amount", entry.amountGrams)
+                }
+                db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, item)
+            }
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun getMealTemplates(): List<SavedMealTemplate> {
+        val result = mutableListOf<SavedMealTemplate>()
+        readableDatabase.query(TABLE_MEAL_TEMPLATES, arrayOf("id", "name", "meal"), null, null, null, null, "name COLLATE NOCASE ASC").use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val meal = runCatching { MealType.valueOf(c.getString(2)) }.getOrDefault(MealType.SNACK)
+                val items = mutableListOf<SavedMealTemplateItem>()
+                readableDatabase.query(TABLE_MEAL_TEMPLATE_ITEMS,
+                    arrayOf("product_id", "product_name", "calories_per_100", "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount"),
+                    "template_id = ?", arrayOf(id), null, null, "rowid ASC").use { rows ->
+                    while (rows.moveToNext()) {
+                        val product = FoodProduct(rows.getString(0), rows.getString(1), rows.getDouble(2), rows.getDouble(3), rows.getDouble(4), rows.getDouble(5))
+                        items.add(SavedMealTemplateItem(product, rows.getDouble(6)))
+                    }
+                }
+                result.add(SavedMealTemplate(id, c.getString(1), meal, items))
+            }
+        }
+        return result
+    }
+
+    fun deleteMealTemplate(templateId: String): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(TABLE_MEAL_TEMPLATE_ITEMS, "template_id = ?", arrayOf(templateId))
+            val deleted = db.delete(TABLE_MEAL_TEMPLATES, "id = ?", arrayOf(templateId)) == 1
+            db.setTransactionSuccessful()
+            return deleted
+        } finally { db.endTransaction() }
+    }
+
+    fun applyMealTemplate(template: SavedMealTemplate, date: String): Int {
+        if (template.items.isEmpty()) return 0
+        val db = writableDatabase
+        var inserted = 0
+        db.beginTransaction()
+        try {
+            template.items.forEach { item ->
+                val values = ContentValues().apply {
+                    put("id", UUID.randomUUID().toString()); put("entry_date", date); put("meal", template.meal.name)
+                    put("product_id", item.product.id); put("product_name", item.product.name)
+                    put("calories_per_100", item.product.caloriesPer100); put("protein_per_100", item.product.proteinPer100)
+                    put("fat_per_100", item.product.fatPer100); put("carbohydrates_per_100", item.product.carbohydratesPer100)
+                    put("amount", item.amountGrams)
+                }
+                db.insertOrThrow(TABLE_ENTRIES, null, values)
+                inserted++
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return inserted
+    }
+
     fun setFavorite(productId: String, favorite: Boolean) {
         val values = ContentValues().apply { put("favorite", if (favorite) 1 else 0) }
         writableDatabase.update(TABLE_PRODUCTS, values, "id = ?", arrayOf(productId))
@@ -333,10 +434,12 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
         private const val TABLE_PORTIONS = "saved_portions"
+        private const val TABLE_MEAL_TEMPLATES = "meal_templates"
+        private const val TABLE_MEAL_TEMPLATE_ITEMS = "meal_template_items"
     }
 }
