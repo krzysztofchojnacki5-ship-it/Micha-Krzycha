@@ -1557,7 +1557,7 @@ private fun FoodCatalog(
                                     }
                                 } else {
                                     Text(
-                                        "${label.displayName} · ${(label.confidence * 100).toInt()}%",
+                                        "${label.displayName} · ${(label.confidence * 100).toInt()}% · ${label.confidenceDescription}",
                                         color = Pale,
                                         fontSize = 12.sp
                                     )
