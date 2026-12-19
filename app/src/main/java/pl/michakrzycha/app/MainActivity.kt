@@ -1896,9 +1896,7 @@ private fun FoodCatalog(
                                     val cacheKey = "ean:" + normalizedBarcode
                                     try {
                                         val localProduct = withContext(Dispatchers.IO) {
-                                            database.searchProducts(normalizedBarcode).firstOrNull {
-                                                FoodBarcodeValidator.normalize(it.barcode.orEmpty()) == normalizedBarcode
-                                            }
+                                            database.findProductByBarcode(normalizedBarcode)
                                         }
                                         val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
                                         val product = when {
@@ -1957,7 +1955,7 @@ private fun FoodCatalog(
                             val cacheKey = "ean:" + barcodeQuery.trim()
                             try {
                                 val localProduct = withContext(Dispatchers.IO) {
-                                    database.searchProducts(barcodeQuery).firstOrNull { it.barcode == barcodeQuery.trim() }
+                                    database.findProductByBarcode(barcodeQuery)
                                 }
                                 val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
                                 val results = when {
