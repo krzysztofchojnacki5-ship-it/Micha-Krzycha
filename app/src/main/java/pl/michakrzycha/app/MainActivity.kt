@@ -336,6 +336,20 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Text("v${BuildConfig.VERSION_NAME}", color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
+        if (isInitialDataLoading) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = Mint,
+                    strokeWidth = 2.dp
+                )
+                Text("  Wczytywanie danych…", color = Pale, fontSize = 11.sp)
+            }
+        }
         val navigationTabs = listOf(
             "DZIENNIK" to "📒 Dziennik",
             "PRODUKTY" to "🍎 Produkty",
