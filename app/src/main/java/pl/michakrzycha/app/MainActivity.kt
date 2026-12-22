@@ -669,6 +669,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                 products = withContext(Dispatchers.IO) { database.getAllProducts() }
                                 val mealCalories = mealEntries.sumOf { it.caloriesKcal }.toInt()
                                 foodAddFeedback = "Dodano danie (${mealEntries.size} składników): +$mealCalories kcal."
+                                // Return to the diary immediately so the user can see the updated daily balance.
+                                selectedTab = "DZIENNIK"
                             } else {
                                 foodAddFeedback = "Nie udało się zapisać dania. Żaden składnik nie został dodany."
                             }
