@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.QuickAddAmountResolver
+import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
 import pl.michakrzycha.app.data.DailyMineralCalculator
@@ -1779,6 +1780,7 @@ private fun FoodCatalog(
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
+    var unitLabel by remember { mutableStateOf("szt.") }
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
     var showCatalogTools by rememberSaveable { mutableStateOf(false) }
@@ -3129,6 +3131,9 @@ private fun FoodCatalog(
                 }
             }
             selectedProduct?.let { product ->
+                val householdMeasures = remember(product.id, product.name, product.unitWeightGrams) {
+                    HouseholdMeasureCatalog.forProduct(product)
+                }
                 LaunchedEffect(product.id) {
                     val portions = withContext(Dispatchers.IO) { database.getPortions(product.id) }
                     if (selectedProduct?.id == product.id) {
@@ -3173,7 +3178,7 @@ private fun FoodCatalog(
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("ILE DODAJESZ?", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Produkt: ${product.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Jednostka: ${if (amountMode == "piece") "sztuki / porcje" else if (product.nutritionBasis == NutritionBasis.MILLILITERS) "mililitry (ml)" else "gramy (g)"}", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Jednostka: ${if (amountMode == "piece") unitLabel else if (product.nutritionBasis == NutritionBasis.MILLILITERS) "mililitry (ml)" else "gramy (g)"}", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Text("Wpisz ilość poniżej. Aplikacja pokaże przeliczenie na wartości odżywcze.", color = Pale, fontSize = 12.sp)
                             }
                         }
@@ -3195,6 +3200,7 @@ private fun FoodCatalog(
                     OutlinedButton(onClick = {
                         amountMode = "piece"
                         amount = "1"
+                        unitLabel = "szt."
                         unitWeight = product.unitWeightGrams?.toString() ?: ""
                     }) { Text(if (amountMode == "piece") "✓ szt. / porcje" else "szt. / porcje") }
                 }
@@ -3207,7 +3213,7 @@ private fun FoodCatalog(
                     singleLine = true
                 )
                 Text(
-                    if (amountMode == "piece") "Ilość: ${amount.ifBlank { "0" }} szt. · masa 1 szt.: ${unitWeight.ifBlank { "—" }} g"
+                    if (amountMode == "piece") "Ilość: ${amount.ifBlank { "0" }} × ${unitLabel} · masa miary: ${unitWeight.ifBlank { "—" }} g"
                     else "Dodawana ilość: ${amount.ifBlank { "0" }} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
                     color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
@@ -3233,13 +3239,32 @@ private fun FoodCatalog(
                         ) { Text("${preset}${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp) }
                     }
                 }
+                if (householdMeasures.isNotEmpty()) {
+                    Text("ŚCIĄGA MIAR · WARTOŚCI ORIENTACYJNE", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        householdMeasures.forEach { measure ->
+                            OutlinedButton(onClick = {
+                                amountMode = "piece"
+                                amount = "1"
+                                unitWeight = formatAmount(measure.grams)
+                                unitLabel = measure.label
+                            }) {
+                                Text("${measure.label} · ${formatAmount(measure.grams)} g", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    Text("Wybierz miarę, a potem zmień ilość, np. 2 łyżeczki. Waga jest średnia — dokładna zależy od produktu i wielkości porcji.", color = Pale, fontSize = 10.sp)
+                }
                 if (amountMode == "piece" && product.nutritionBasis == NutritionBasis.MILLILITERS && product.densityGramsPerMl == null) {
                     Text("Brak gęstości produktu. Nie przeliczę sztuk na ml w ciemno — uzupełnij gęstość w edycji produktu.", color = Mint, fontSize = 10.sp)
                 }
                 if (amountMode == "piece") {
                     OutlinedTextField(
                         unitWeight, { unitWeight = it },
-                        label = { Text("Masa jednej sztuki (g), np. 55 dla jajka") },
+                        label = { Text("Masa jednej miary (g) · ${unitLabel}") },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
@@ -3256,7 +3281,7 @@ private fun FoodCatalog(
                                 } else message = "Nie udało się zapisać masy sztuki."
                             }
                         } else message = "Podaj prawidłową masę jednej sztuki."
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz masę sztuki dla tego produktu") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz masę miary dla tego produktu") }
                 }
                 val enteredAmount = amount.toDoubleOrNullFlexible()
                 val nutritionAmount = if (amountMode == "piece") {
@@ -3266,7 +3291,7 @@ private fun FoodCatalog(
                     ) else null
                 } else enteredAmount
                 if (amountMode == "piece" && nutritionAmount != null) {
-                    Text("${formatAmount(enteredAmount!!)} szt. × ${formatAmount(unitWeight.toDoubleOrNullFlexible()!!)} g = ${formatAmount(nutritionAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 11.sp)
+                    Text("${formatAmount(enteredAmount!!)} × ${unitLabel} (${formatAmount(unitWeight.toDoubleOrNullFlexible()!!)} g) = ${formatAmount(nutritionAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 11.sp)
                 }
                 if (savedPortions.isNotEmpty()) {
                     Text("SZYBKIE PORCJE", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
