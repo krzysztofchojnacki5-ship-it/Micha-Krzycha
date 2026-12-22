@@ -1493,12 +1493,13 @@ private fun FoodCatalog(
         }
     }
     LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
-        visibleProducts = withContext(Dispatchers.IO) {
+        // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
+        if (search.isNotBlank()) delay(120)
+        visibleProducts = withContext(Dispatchers.Default) {
             val ingredientAliases = suggestedIngredientName?.let(MealIngredientSuggestionEngine::searchTermsForIngredient).orEmpty()
             val source = if (ingredientAliases.isNotEmpty()) {
                 ingredientAliases.flatMap { alias ->
-                    val matches = database.searchProducts(alias, false, "NAME", "ALL")
-                    FoodProductSearchRanking.rank(matches, alias, 50)
+                    FoodProductSearchRanking.rank(products, alias, 50)
                 }.distinctBy { it.id }.take(50)
             } else if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
@@ -1506,7 +1507,12 @@ private fun FoodCatalog(
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
             } else {
-                database.searchProducts(search, favoritesOnly, "NAME", basisFilter)
+                // The parent already supplies the complete local catalogue; rank it in memory
+                // instead of reopening SQLite and decoding every row on each character.
+                FoodProductSearchRanking.rank(products, search, 80).filter { product ->
+                    (!favoritesOnly || database.isFavorite(product.id)) &&
+                        (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
+                }
             }
             val filtered = source.filter { FoodBenefitCategories.matches(it, benefitCategory) }
                 .filter { FoodCatalogGroups.matches(it, catalogGroup) }
