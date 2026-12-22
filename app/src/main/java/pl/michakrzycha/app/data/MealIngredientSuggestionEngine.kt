@@ -148,6 +148,7 @@ object MealIngredientSuggestionEngine {
     private fun normalize(value: String): String =
         Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
+            .replace('ł', 'l')
             .replace(Regex("[^a-z0-9]+"), " ")
             .trim()
             .replace(Regex("\\s+"), " ")
