@@ -19,6 +19,8 @@ object FoodCatalogSeeder {
         food("bread", "Chleb pełnoziarnisty", 247.0, 9.0, 3.5, 41.0, 35.0),
         food("skyr", "Skyr naturalny", 63.0, 11.0, 0.2, 4.0),
         food("whey", "Odżywka białkowa WPC", 400.0, 80.0, 6.0, 7.0),
+        // Czyste WPC 80 bez aromatów i substancji słodzących — wartości orientacyjne.
+        food("wpc80-natural-clean", "WPC 80 naturalne bez dodatków (czyste)", 400.0, 80.0, 6.0, 7.0),
         food("olive-oil", "Oliwa z oliwek", 884.0, 0.0, 100.0, 0.0),
         food("potato", "Ziemniaki gotowane", 87.0, 1.9, 0.1, 20.1),
         food("apple", "Jabłko", 52.0, 0.3, 0.2, 13.8, 180.0),
