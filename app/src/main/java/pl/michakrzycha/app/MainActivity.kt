@@ -1343,10 +1343,15 @@ private fun FoodCatalog(
     var catalogGroup by remember { mutableStateOf(FoodCatalogGroup.ALL) }
     var selectedRetailer by rememberSaveable { mutableStateOf(FoodRetailer.ANY) }
     var visibleProducts by remember { mutableStateOf(products) }
-    val recentAmounts = remember(products, visibleProducts, suggestedProducts, selectedProduct?.id, lastUsedAmountsRefresh) {
-        database.getLastUsedAmounts(
-            (suggestedProducts + visibleProducts.take(10) + listOfNotNull(selectedProduct)).map { it.id }
-        )
+    val recentAmountProductIds = remember(products, visibleProducts, suggestedProducts, selectedProduct?.id) {
+        (suggestedProducts + visibleProducts.take(10) + listOfNotNull(selectedProduct))
+            .map { it.id }.distinct()
+    }
+    var recentAmounts by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    LaunchedEffect(recentAmountProductIds, lastUsedAmountsRefresh) {
+        recentAmounts = withContext(Dispatchers.IO) {
+            database.getLastUsedAmounts(recentAmountProductIds)
+        }
     }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
     val localProductIdentityKeys = remember(products) {
@@ -2436,9 +2441,14 @@ private fun FoodCatalog(
             }
             selectedProduct?.let { product ->
                 LaunchedEffect(product.id) {
-                    savedPortions = database.getPortions(product.id)
+                    val portions = withContext(Dispatchers.IO) { database.getPortions(product.id) }
+                    if (selectedProduct?.id == product.id) {
+                        savedPortions = portions
+                        portionName = ""
+                    }
+                }
+                LaunchedEffect(product.id, recentAmounts[product.id]) {
                     lastUsedAmount = recentAmounts[product.id]
-                    portionName = ""
                 }
                 AlertDialog(
                     onDismissRequest = { if (!isAddingEntry) selectedProduct = null },

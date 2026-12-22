@@ -44,6 +44,9 @@ class FoodDatabaseHelper(context: Context) :
             db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 180.0 WHERE id = 'seed-apple' AND unit_weight_grams IS NULL")
             db.execSQL("UPDATE $TABLE_PRODUCTS SET unit_weight_grams = 35.0 WHERE id = 'seed-bread' AND unit_weight_grams IS NULL")
         }
+        if (oldVersion < 14) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_product_latest ON $TABLE_ENTRIES(product_id, entry_date)")
+        }
         if (oldVersion < 8) {
             ensureColumn(db, TABLE_PRODUCTS, "barcode", "TEXT")
             ensureColumn(db, TABLE_PRODUCTS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
@@ -255,6 +258,7 @@ class FoodDatabaseHelper(context: Context) :
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_date ON $TABLE_ENTRIES(entry_date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_product_latest ON $TABLE_ENTRIES(product_id, entry_date)")
     }
 
     private fun createGoalsTable(db: SQLiteDatabase) {
@@ -1105,7 +1109,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 13
+        private const val DATABASE_VERSION = 14
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
