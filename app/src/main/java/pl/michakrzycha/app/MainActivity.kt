@@ -1665,7 +1665,7 @@ private fun FoodCatalog(
         onMealChange(meal)
         draftMealEntries = draftMealEntries.map { it.copy(meal = meal) }
     }
-    fun loadMealTemplate(template: MealIngredientSuggestionEngine.MealTemplate) {
+    fun loadMealTemplate(template: pl.michakrzycha.app.data.MealSuggestionTemplate) {
         if (isLoadingMealTemplate) return
         scope.launch {
             isLoadingMealTemplate = true
