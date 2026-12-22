@@ -7,9 +7,15 @@ package pl.michakrzycha.app.data
 internal object FoodImportPolicy {
     fun isImportable(product: FoodProduct): Boolean {
         val name = product.name.trim()
-        return name.isNotEmpty() &&
+        val id = product.id.trim()
+        val brand = product.brand
+        val stores = product.stores
+        return id.isNotEmpty() && id.length <= 180 && id.none { it.isISOControl() } &&
+            name.isNotEmpty() &&
             name.length <= 180 &&
             name.none { it.isISOControl() } &&
+            validSourceText(brand, 120) &&
+            validSourceText(stores, 240) &&
             product.hasPlausibleMacroTotal &&
             barcodeIsValid(product.barcode) &&
             product.caloriesPer100.isFinite() &&
@@ -17,6 +23,9 @@ internal object FoodImportPolicy {
             product.fatPer100.isFinite() &&
             product.carbohydratesPer100.isFinite()
     }
+
+    private fun validSourceText(raw: String?, maxLength: Int): Boolean =
+        raw == null || (raw.length <= maxLength && raw.none { it.isISOControl() })
 
     private fun barcodeIsValid(raw: String?): Boolean {
         val barcode = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return true
