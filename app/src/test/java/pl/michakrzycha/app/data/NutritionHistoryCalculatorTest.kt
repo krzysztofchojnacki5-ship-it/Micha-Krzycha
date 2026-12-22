@@ -75,4 +75,22 @@ class NutritionHistoryCalculatorTest {
         assertEquals(0, summary.daysWithEntries)
         assertNull(summary.bestCalorieDay)
     }
+    @Test
+    fun roundsGoalAdherencePercentagesToNearestWholeNumber() {
+        val first = LocalDate.of(2026, 12, 1)
+        val summary = NutritionHistoryCalculator.summarize(
+            entriesByDate = mapOf(
+                first to listOf(entry("one", 250.0)),
+                first.plusDays(1) to listOf(entry("two", 250.0)),
+                first.plusDays(2) to listOf(entry("three", 100.0))
+            ),
+            from = first,
+            through = first.plusDays(2),
+            goals = DailyGoals(200, 10.0, 70.0, 250.0)
+        )
+
+        assertEquals(67, summary.calorieGoalHitPercentOfRecordedDays)
+        assertEquals(67, summary.proteinGoalHitPercentOfRecordedDays)
+    }
+
 }
