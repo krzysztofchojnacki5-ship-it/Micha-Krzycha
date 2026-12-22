@@ -3157,7 +3157,7 @@ private fun FoodCatalog(
                                 val rememberedAmount = withContext(Dispatchers.IO) {
                                     database.getLastUsedAmount(product.id)
                                 }
-                                if (selectedProduct?.id == product.id && amountMode != "piece") {
+                                if (selectedProduct?.id == product.id) {
                                     amount = rememberedAmount?.let(::formatAmount) ?: "100"
                                 }
                             }
