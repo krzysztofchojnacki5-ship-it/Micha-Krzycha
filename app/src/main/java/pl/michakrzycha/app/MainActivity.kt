@@ -1297,6 +1297,7 @@ private fun FoodCatalog(
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
     var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
     var suggestionServings by rememberSaveable { mutableIntStateOf(1) }
+    var skippedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1522,9 +1523,9 @@ private fun FoodCatalog(
             ) {
                 MealIngredientSuggestionEngine.templates.forEach { template ->
                     if (selectedIngredientTemplate == template.id) {
-                        Button(onClick = { selectedIngredientTemplate = null }) { Text("✓ ${template.title}", fontSize = 10.sp) }
+                        Button(onClick = { selectedIngredientTemplate = null; skippedSuggestedIngredients = emptySet(); suggestionServings = 1 }) { Text("✓ ${template.title}", fontSize = 10.sp) }
                     } else {
-                        OutlinedButton(onClick = { selectedIngredientTemplate = template.id }) { Text(template.title, fontSize = 10.sp) }
+                        OutlinedButton(onClick = { selectedIngredientTemplate = template.id; skippedSuggestedIngredients = emptySet(); suggestionServings = 1 }) { Text(template.title, fontSize = 10.sp) }
                     }
                 }
             }
@@ -1539,22 +1540,33 @@ private fun FoodCatalog(
                     Text("Ilości są orientacyjne i pozostają edytowalne przy dodawaniu produktu.", color = Pale, fontSize = 10.sp)
                     val scaledIngredients = MealIngredientSuggestionEngine.scaledIngredients(template.title, suggestionServings)
                     scaledIngredients.forEach { ingredient ->
-                        OutlinedButton(
-                            onClick = {
-                                search = ingredient.ingredientName
-                                suggestedIngredientName = ingredient.ingredientName
-                                suggestedAmountForSelection = ingredient.amountGrams
-                                favoritesOnly = false
-                                basisFilter = "ALL"
-                                benefitCategory = FoodBenefitCategory.ALL
-                                catalogGroup = FoodCatalogGroup.ALL
-                                sortMode = "NAME"
-                                onlineProducts = emptyList()
-                                onlineSearchTerm = null
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("${ingredient.ingredientName} · ${formatAmount(ingredient.amountGrams)} g · ${ingredient.role}", fontSize = 11.sp)
+                        val skipped = ingredient.ingredientName in skippedSuggestedIngredients
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    skippedSuggestedIngredients = if (skipped) skippedSuggestedIngredients - ingredient.ingredientName
+                                        else skippedSuggestedIngredients + ingredient.ingredientName
+                                },
+                                modifier = Modifier.weight(0.9f)
+                            ) { Text(if (skipped) "Pominięty" else "Uwzględnij", fontSize = 10.sp) }
+                            OutlinedButton(
+                                enabled = !skipped,
+                                onClick = {
+                                    search = ingredient.ingredientName
+                                    suggestedIngredientName = ingredient.ingredientName
+                                    suggestedAmountForSelection = ingredient.amountGrams
+                                    favoritesOnly = false
+                                    basisFilter = "ALL"
+                                    benefitCategory = FoodBenefitCategory.ALL
+                                    catalogGroup = FoodCatalogGroup.ALL
+                                    sortMode = "NAME"
+                                    onlineProducts = emptyList()
+                                    onlineSearchTerm = null
+                                },
+                                modifier = Modifier.weight(2.2f)
+                            ) {
+                                Text("${ingredient.ingredientName} · ${formatAmount(ingredient.amountGrams)} g · ${ingredient.role}", fontSize = 11.sp)
+                            }
                         }
                     }
                 }
