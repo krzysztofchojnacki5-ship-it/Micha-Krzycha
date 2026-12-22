@@ -47,6 +47,7 @@ class FoodDatabaseHelper(context: Context) :
         if (oldVersion < 14) {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_product_latest ON $TABLE_ENTRIES(product_id, entry_date)")
         }
+        if (oldVersion < 15) ensureColumn(db, TABLE_ENTRIES, "nutrient_profile_json", "TEXT")
         if (oldVersion < 8) {
             ensureColumn(db, TABLE_PRODUCTS, "barcode", "TEXT")
             ensureColumn(db, TABLE_PRODUCTS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
@@ -254,7 +255,8 @@ class FoodDatabaseHelper(context: Context) :
                 carbohydrates_per_100 REAL NOT NULL,
                 amount REAL NOT NULL CHECK(amount > 0),
                 nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS',
-                density_grams_per_ml REAL
+                density_grams_per_ml REAL,
+                nutrient_profile_json TEXT
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_date ON $TABLE_ENTRIES(entry_date)")
@@ -634,6 +636,7 @@ class FoodDatabaseHelper(context: Context) :
             if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
             encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
             product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
             product.stores?.takeIf { it.isNotBlank() }?.let { put("stores", it) }
@@ -660,6 +663,7 @@ class FoodDatabaseHelper(context: Context) :
             if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
             val nutrientJson = encodeNutrientProfile(product.nutrientProfile)
             if (nutrientJson == null) putNull("nutrient_profile_json") else put("nutrient_profile_json", nutrientJson)
             product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
@@ -751,6 +755,7 @@ class FoodDatabaseHelper(context: Context) :
                     put("amount", entry.amountGrams)
                     put("nutrition_basis", entry.product.nutritionBasis.name)
                     if (entry.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", entry.product.densityGramsPerMl)
+                    encodeNutrientProfile(entry.product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 if (db.insertOrThrow(TABLE_ENTRIES, null, values) != -1L) copied++
             }
@@ -802,6 +807,7 @@ class FoodDatabaseHelper(context: Context) :
                     put("amount", entry.amountGrams)
                     put("nutrition_basis", entry.product.nutritionBasis.name)
                     if (entry.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", entry.product.densityGramsPerMl)
+                    encodeNutrientProfile(entry.product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, item)
             }
@@ -941,6 +947,7 @@ class FoodDatabaseHelper(context: Context) :
                     put("amount", item.amountGrams * servings)
                     put("nutrition_basis", item.product.nutritionBasis.name)
                     if (item.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", item.product.densityGramsPerMl)
+                    encodeNutrientProfile(item.product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 db.insertOrThrow(TABLE_ENTRIES, null, values)
                 inserted++
@@ -986,6 +993,7 @@ class FoodDatabaseHelper(context: Context) :
             put("amount", entry.amountGrams)
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
         }
         return try {
             writableDatabase.insertWithOnConflict(
@@ -1018,6 +1026,7 @@ class FoodDatabaseHelper(context: Context) :
                         put("amount", entry.amountGrams)
                         put("nutrition_basis", product.nutritionBasis.name)
                         if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                     }
                     check(db.insertWithOnConflict(TABLE_ENTRIES, null, values, SQLiteDatabase.CONFLICT_ABORT) != -1L) {
                         "Nie udało się zapisać wszystkich składników dania."
@@ -1041,7 +1050,7 @@ class FoodDatabaseHelper(context: Context) :
             arrayOf(
                 "id", "meal", "product_id", "product_name", "calories_per_100",
                 "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml",
-                "(SELECT nutrient_profile_json FROM food_products WHERE food_products.id = food_entries.product_id)"
+                "nutrient_profile_json"
             ),
             "entry_date = ?", arrayOf(date), null, null, "rowid ASC"
         ).use { cursor ->
@@ -1090,7 +1099,7 @@ class FoodDatabaseHelper(context: Context) :
             arrayOf(
                 "entry_date", "id", "meal", "product_id", "product_name",
                 "calories_per_100", "protein_per_100", "fat_per_100",
-                "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml"
+                "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml", "nutrient_profile_json"
             ),
             "entry_date >= ? AND entry_date <= ?",
             arrayOf(fromDate, throughDate),
@@ -1108,7 +1117,8 @@ class FoodDatabaseHelper(context: Context) :
                     fatPer100 = cursor.getDouble(7),
                     carbohydratesPer100 = cursor.getDouble(8),
                     nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(10)) }.getOrDefault(NutritionBasis.GRAMS),
-                    densityGramsPerMl = if (cursor.isNull(11)) null else cursor.getDouble(11)
+                    densityGramsPerMl = if (cursor.isNull(11)) null else cursor.getDouble(11),
+                    nutrientProfile = decodeNutrientProfile(cursor.getString(12))
                 )
                 val entry = FoodEntry(cursor.getString(1), product, cursor.getDouble(9), meal)
                 grouped.getOrPut(date) { mutableListOf() }.add(entry)
@@ -1153,7 +1163,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 14
+        private const val DATABASE_VERSION = 15
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
