@@ -119,7 +119,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         FoodSearchCache.attach(applicationContext)
         foodDatabase = FoodDatabaseHelper(this)
-        FoodCatalogSeeder.seedIfEmpty(foodDatabase)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = Forest) {
@@ -172,6 +171,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         try {
             // Load the four startup data groups away from the Compose/UI thread.
             val initialData = withContext(Dispatchers.IO) {
+                // Seeding performs a transactional catalogue import. Never run it in onCreate
+                // on the Android main thread: larger catalogues can trigger an ANR dialog.
+                FoodCatalogSeeder.seedIfEmpty(database)
                 val profile = database.getUserProfile()
                 InitialScreenData(
                     goals = database.getDailyGoals(),
