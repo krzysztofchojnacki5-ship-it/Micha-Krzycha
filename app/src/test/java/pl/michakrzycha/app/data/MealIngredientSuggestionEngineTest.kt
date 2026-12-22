@@ -238,4 +238,19 @@ class MealIngredientSuggestionEngineTest {
         first[0] = first[0].copy(amountGrams = 1.0)
         assertEquals(70.0, MealIngredientSuggestionEngine.editableIngredients("kanapka").first().amountGrams, 0.0)
     }
+    @Test
+    fun plainButterDoesNotMatchPeanutButterAndChickenDoesNotMatchSauce() {
+        assertTrue(!MealIngredientSuggestionEngine.matchesIngredientProduct("Masło", "Masło orzechowe kremowe"))
+        assertTrue(!MealIngredientSuggestionEngine.matchesIngredientProduct("Pierś z kurczaka", "Kostka bulionowa drobiowa"))
+        assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Masło", "Masło ekstra 82%"))
+    }
+
+    @Test
+    fun dairyAndProteinIngredientsExposeUsefulCatalogSearchAliases() {
+        assertTrue(MealIngredientSuggestionEngine.searchTermsForIngredient("Serek wiejski").contains("twarozek ziarnisty"))
+        assertTrue(MealIngredientSuggestionEngine.searchTermsForIngredient("Jogurt naturalny").contains("jogurt naturalny"))
+        assertTrue(MealIngredientSuggestionEngine.searchTermsForIngredient("Maślanka").contains("maslanka naturalna"))
+        assertTrue(MealIngredientSuggestionEngine.searchTermsForIngredient("Białko WPC 80").contains("wpc 80"))
+    }
+
 }
