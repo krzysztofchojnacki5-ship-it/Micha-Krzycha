@@ -1549,7 +1549,7 @@ private fun FoodCatalog(
                                         else skippedSuggestedIngredients + ingredient.ingredientName
                                 },
                                 modifier = Modifier.weight(0.9f)
-                            ) { Text(if (skipped) "Pominięty" else "Uwzględnij", fontSize = 10.sp) }
+                            ) { Text(if (skipped) "Przywróć" else "Pomiń", fontSize = 10.sp) }
                             OutlinedButton(
                                 enabled = !skipped,
                                 onClick = {
