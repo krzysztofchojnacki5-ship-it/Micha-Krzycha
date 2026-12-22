@@ -26,7 +26,7 @@ class MealIngredientSuggestionEngineTest {
     @Test
     fun chickenWithoutBreadingUsesButterAndSeasonings() {
         val ingredients = MealIngredientSuggestionEngine.editableIngredients("filet z kurczaka")
-        assertEquals(200.0, ingredients.first { it.ingredientName == "Pierś z kurczaka smażona bez panierki (bez tłuszczu)" }.amountGrams, 0.0)
+        assertEquals(150.0, ingredients.first { it.ingredientName == "Pierś z kurczaka smażona bez panierki (bez tłuszczu)" }.amountGrams, 0.0)
         assertEquals(30.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
         assertTrue(ingredients.any { it.ingredientName == "Papryka słodka" })
         assertTrue(ingredients.none { it.ingredientName == "Bułka tarta" || it.ingredientName == "Jajko" })
@@ -143,7 +143,7 @@ class MealIngredientSuggestionEngineTest {
     @Test
     fun scrambledEggsSuggestionUsesTwoEggsAndSmallButterPortion() {
         val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajecznica z cebulą")
-        assertEquals(110.0, ingredients.first { it.ingredientName == "Jajecznica bez dodatku tłuszczu" }.amountGrams, 0.0)
+        assertEquals(100.0, ingredients.first { it.ingredientName == "Jajecznica bez dodatku tłuszczu" }.amountGrams, 0.0)
         assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
         assertEquals(20.0, ingredients.first { it.ingredientName == "Cebula" }.amountGrams, 0.0)
     }
@@ -184,7 +184,7 @@ class MealIngredientSuggestionEngineTest {
     fun friedEggOnButterHasSeparateEditableEggAndButterAmounts() {
         val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajko sadzone na maśle")
         assertEquals(3, ingredients.size)
-        assertEquals(60.0, ingredients.first { it.ingredientName == "Jajecznica bez dodatku tłuszczu" }.amountGrams, 0.0)
+        assertEquals(55.0, ingredients.first { it.ingredientName == "Jajko sadzone bez dodatku tłuszczu" }.amountGrams, 0.0)
         assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
         assertEquals("smażenie", ingredients.first { it.ingredientName == "Masło" }.role)
     }
