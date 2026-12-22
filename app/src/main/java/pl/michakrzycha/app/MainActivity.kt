@@ -1661,6 +1661,7 @@ private fun FoodCatalog(
     var portionName by remember { mutableStateOf("") }
     var isAddingEntry by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     fun changeDraftMeal(meal: MealType) {
         onMealChange(meal)
         draftMealEntries = draftMealEntries.map { it.copy(meal = meal) }
@@ -1761,7 +1762,6 @@ private fun FoodCatalog(
                 online.barcode?.takeIf { it.isNotBlank() }?.let { "ean:" + it in localProductIdentityKeys } == true ||
                 "name:" + FoodProductSearchRanking.normalize(online.name) in localProductIdentityKeys
         }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
     var preparedMealPhoto by remember { mutableStateOf<PreparedMealPhoto?>(null) }
