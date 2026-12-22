@@ -64,7 +64,7 @@ class OpenFoodFactsClientTest {
     @Test
     fun removesControlCharactersAndCollapsesWhitespaceFromProviderText() {
         val root = JSONObject(
-            """{"products":[{"code":"5901234123457","product_name":"Jogurt\\u0000   naturalny","brands":"Pilos\\n Premium","stores":"Lidl\\t Polska","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
+            """{"products":[{"code":"5901234123457","product_name":"Jogurt\u0000   naturalny","brands":"Pilos\n Premium","stores":"Lidl\t Polska","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
         )
         val product = OpenFoodFactsClient.parseProducts(root).single()
         assertEquals("Jogurt naturalny", product.name)
