@@ -153,6 +153,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var historyDays by remember { mutableIntStateOf(7) }
     var historyRefresh by remember { mutableIntStateOf(0) }
     var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
+    var foodAddFeedback by remember { mutableStateOf<String?>(null) }
     var templateName by remember { mutableStateOf("") }
     var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
     var templatePendingRename by remember { mutableStateOf<SavedMealTemplate?>(null) }
@@ -276,7 +277,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val totals = summary.totals
 
     var selectedTab by rememberSaveable { mutableStateOf("DZIENNIK") }
-    var foodAddFeedback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(foodAddFeedback) {
         if (foodAddFeedback != null) {
