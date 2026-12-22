@@ -1294,6 +1294,7 @@ private fun FoodCatalog(
 ) {
     var search by remember { mutableStateOf("") }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
+    var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1527,6 +1528,7 @@ private fun FoodCatalog(
                         OutlinedButton(
                             onClick = {
                                 search = ingredient.ingredientName
+                                suggestedAmountForSelection = ingredient.amountGrams
                                 favoritesOnly = false
                                 basisFilter = "ALL"
                                 benefitCategory = FoodBenefitCategory.ALL
@@ -2261,7 +2263,8 @@ private fun FoodCatalog(
                             Button(
                                 onClick = {
                                     selectedProduct = product
-                                    amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100"
+                                    amount = (suggestedAmountForSelection ?: database.getLastUsedAmount(product.id) ?: 100.0).let(::formatAmount)
+                                    suggestedAmountForSelection = null
                                     amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     unitWeight = product.unitWeightGrams?.toString() ?: ""
                                     message = null
