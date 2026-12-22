@@ -2010,14 +2010,16 @@ private fun FoodCatalog(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        "${draftEntry.product.name} · ${formatAmount(draftEntry.amountGrams)} g · ${draftEntry.caloriesKcal.toInt()} kcal",
+                                        "${draftEntry.product.name} · ${formatAmount(draftEntry.amountGrams)} ${if (draftEntry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${draftEntry.caloriesKcal.toInt()} kcal",
                                         color = Pale,
                                         fontSize = 10.sp,
                                         modifier = Modifier.weight(1f)
                                     )
                                     TextButton(onClick = {
                                         draftMealEntries = draftMealEntries.filterNot { it.id == draftEntry.id }
-                                        completedSuggestedIngredients = completedSuggestedIngredients - draftEntry.product.name
+                                        completedSuggestedIngredients = completedSuggestedIngredients.filterNot { ingredientName ->
+                                            MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, draftEntry.product.name)
+                                        }.toSet()
                                     }) { Text("Usuń") }
                                 }
                             }
