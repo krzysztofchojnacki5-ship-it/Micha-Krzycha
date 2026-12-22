@@ -636,7 +636,6 @@ class FoodDatabaseHelper(context: Context) :
             if (product.barcode == null) putNull("barcode") else put("barcode", product.barcode)
             put("nutrition_basis", product.nutritionBasis.name)
             if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
-                    encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
             encodeNutrientProfile(product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
             product.brand?.takeIf { it.isNotBlank() }?.let { put("brand", it) }
             product.stores?.takeIf { it.isNotBlank() }?.let { put("stores", it) }
@@ -807,7 +806,6 @@ class FoodDatabaseHelper(context: Context) :
                     put("amount", entry.amountGrams)
                     put("nutrition_basis", entry.product.nutritionBasis.name)
                     if (entry.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", entry.product.densityGramsPerMl)
-                    encodeNutrientProfile(entry.product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, item)
             }
