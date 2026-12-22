@@ -341,7 +341,10 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     fun adjustEntryAmount(entry: FoodEntry, delta: Double) {
         if (updatingEntryAmountId != null) return
         val nextAmount = entry.amountGrams + delta
-        if (nextAmount <= 0.0) return
+        if (!nextAmount.isFinite() || nextAmount !in 0.000001..100000.0) {
+            foodAddFeedback = "Ilość musi mieścić się w zakresie 0,000001–100 000 ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+            return
+        }
         val targetDate = selectedDate
         updatingEntryAmountId = entry.id
         templateScope.launch {
@@ -1161,8 +1164,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             confirmButton = {
                 TextButton(onClick = {
                     val amount = editAmount.toDoubleOrNullFlexible()
-                    if (amount == null || !amount.isFinite() || amount <= 0.0) {
-                        editAmountError = "Podaj prawidłową ilość większą od zera."
+                    if (amount == null || !amount.isFinite() || amount !in 0.000001..100000.0) {
+                        editAmountError = "Podaj ilość od 0,000001 do 100 000 ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                     } else if (!isSavingEntryEdit) {
                         isSavingEntryEdit = true
                         templateScope.launch {
