@@ -16,7 +16,7 @@ object DraftMealOperations {
         if (existingIndex < 0) return entries + incoming
         val existing = entries[existingIndex]
         val combined = existing.amountGrams + incoming.amountGrams
-        if (!combined.isFinite() || combined !in 0.000001..100000.0) return entries + incoming
+        if (!combined.isFinite() || combined !in 0.000001..100000.0) return entries
         return entries.toMutableList().also { it[existingIndex] = existing.copy(amountGrams = combined) }
     }
 
@@ -57,6 +57,15 @@ object DraftMealOperations {
                 !it.fatGrams.isFinite() || it.fatGrams < 0.0 ||
                 !it.carbohydratesGrams.isFinite() || it.carbohydratesGrams < 0.0
         }) return "Dane odżywcze jednego ze składników są nieprawidłowe. Sprawdź produkt w bazie."
+        val totals = listOf(
+            entries.sumOf { it.caloriesKcal },
+            entries.sumOf { it.proteinGrams },
+            entries.sumOf { it.fatGrams },
+            entries.sumOf { it.carbohydratesGrams }
+        )
+        if (totals.any { !it.isFinite() }) {
+            return "Suma wartości odżywczych przekracza bezpieczny zakres. Zmniejsz ilości składników."
+        }
         return null
     }
 }
