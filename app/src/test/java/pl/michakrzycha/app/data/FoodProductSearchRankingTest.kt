@@ -122,4 +122,12 @@ class FoodProductSearchRankingTest {
         assertEquals(listOf(first, second),
             FoodProductSearchRanking.rank(listOf(first, second), "produkt"))
     }
+
+    @Test
+    fun barcodeLookupIgnoresCommonSeparatorsInScannedOrTypedCode() {
+        val match = FoodProduct("match", "Napój", 45.0, 0.2, 0.1, 11.0, barcode = "4006381333931")
+        val unrelated = product("other", "Napój 4006381333931")
+        assertEquals(listOf(match), FoodProductSearchRanking.rank(listOf(unrelated, match), "400 638 133 3931"))
+        assertEquals(listOf(match), FoodProductSearchRanking.rank(listOf(unrelated, match), "400-638-133-3931"))
+    }
 }
