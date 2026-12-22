@@ -36,8 +36,8 @@ class DailyNutritionCalculatorTest {
     @Test
     fun roundsDailyPercentagesInsteadOfAlwaysTruncatingThem() {
         val summary = DailyNutritionCalculator.calculate(
-            listOf(FoodEntry("almost", FoodProduct("almost", "Produkt", 1999.0, 0.0, 0.0, 0.0), 100.0, MealType.BREAKFAST)),
-            DailyGoals(2000, 100.0, 100.0, 100.0)
+            listOf(FoodEntry("almost", FoodProduct("almost", "Produkt", 999.0, 0.0, 0.0, 0.0), 100.0, MealType.BREAKFAST)),
+            DailyGoals(1000, 100.0, 100.0, 100.0)
         )
 
         assertEquals(100, summary.calories.consumedPercent)
