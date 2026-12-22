@@ -47,7 +47,7 @@ object MealIngredientSuggestionEngine {
         MealSuggestionTemplate(
             id = "breaded_chicken",
             title = "Pierś z kurczaka w panierce",
-            aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy"),
+            aliases = setOf("kurczak w panierce", "piers panierowana", "piers z kurczaka", "kotlet drobiowy"),
             ingredients = listOf(
                 item("Pierś z kurczaka", 150.0, "mięso"),
                 item("Jajko", 25.0, "panierka"),
@@ -85,7 +85,7 @@ object MealIngredientSuggestionEngine {
         if (normalized.isBlank()) return null
         return templates.firstOrNull { template ->
             normalize(template.title) == normalized ||
-                template.aliases.any { normalize(it) == normalized }
+                template.aliases.any { alias ->\n                    val normalizedAlias = normalize(alias)\n                    normalized == normalizedAlias || normalized.startsWith("$normalizedAlias ") ||\n                        normalized.contains(" $normalizedAlias ")\n                }
         }
     }
 
