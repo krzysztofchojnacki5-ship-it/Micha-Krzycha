@@ -16,6 +16,28 @@ class FoodPortionCalculatorTest {
     }
 
     @Test
+    fun usesConfiguredProductUnitWeightForPieceAndFractionalPieceEntries() {
+        val banana = FoodProduct("banana", "Banan", 89.0, 1.1, 0.3, 22.8, unitWeightGrams = 120.0)
+        assertEquals(120.0, FoodPortionCalculator.amountForProductUnits(banana, 1.0)!!, 0.0001)
+        assertEquals(60.0, FoodPortionCalculator.amountForProductUnits(banana, 0.5)!!, 0.0001)
+        val nutrition = FoodPortionCalculator.nutritionForProductUnits(banana, 0.5)!!
+        assertEquals(53.4, nutrition.caloriesKcal, 0.0001)
+        assertNull(FoodPortionCalculator.amountForProductUnits(banana.copy(unitWeightGrams = null), 1.0))
+    }
+
+    @Test
+    fun convertsConfiguredProductUnitsToMlOnlyWhenDensityIsKnown() {
+        val milk = FoodProduct(
+            "milk", "Mleko", 50.0, 3.4, 2.0, 4.8,
+            unitWeightGrams = 30.0,
+            nutritionBasis = NutritionBasis.MILLILITERS,
+            densityGramsPerMl = 1.03
+        )
+        assertEquals(30.0 / 1.03, FoodPortionCalculator.amountForProductUnits(milk, 1.0)!!, 0.0001)
+        assertNull(FoodPortionCalculator.amountForProductUnits(milk.copy(densityGramsPerMl = null), 1.0))
+    }
+
+    @Test
     fun convertsMassBasedPiecesToMillilitersUsingExplicitDensity() {
         val volume = FoodPortionCalculator.nutritionAmountForPieces(
             pieces = 1.0,
