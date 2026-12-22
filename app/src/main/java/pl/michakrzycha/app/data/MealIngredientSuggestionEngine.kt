@@ -85,7 +85,11 @@ object MealIngredientSuggestionEngine {
         if (normalized.isBlank()) return null
         return templates.firstOrNull { template ->
             normalize(template.title) == normalized ||
-                template.aliases.any { alias ->\n                    val normalizedAlias = normalize(alias)\n                    normalized == normalizedAlias || normalized.startsWith("$normalizedAlias ") ||\n                        normalized.contains(" $normalizedAlias ")\n                }
+                template.aliases.any { alias ->
+                    val normalizedAlias = normalize(alias)
+                    normalized == normalizedAlias || normalized.startsWith("$normalizedAlias ") ||
+                        normalized.contains(" $normalizedAlias ")
+                }
         }
     }
 
