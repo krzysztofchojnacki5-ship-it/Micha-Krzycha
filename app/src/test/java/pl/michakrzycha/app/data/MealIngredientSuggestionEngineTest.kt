@@ -53,7 +53,7 @@ class MealIngredientSuggestionEngineTest {
             .first { it.ingredientName == "Chleb" }.amountGrams.toInt() / 70)
         assertEquals(listOf("piers z kurczaka", "filet z kurczaka"),
             MealIngredientSuggestionEngine.searchTermsForIngredient("Pierś z kurczaka"))
-        assertEquals(listOf("bulka tarta"),
+        assertEquals(listOf("bulka tarta", "tarta bulka"),
             MealIngredientSuggestionEngine.searchTermsForIngredient("Bułka tarta"))
     }
 
