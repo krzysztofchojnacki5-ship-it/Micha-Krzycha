@@ -1580,6 +1580,11 @@ private fun FoodCatalog(
                                 val saved = onAddMeal(mealEntries)
                                 if (saved) {
                                     completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
+                                    search = ""
+                                    searchSuggestionsDismissed = false
+                                    suggestedIngredientName = null
+                                    onlineProducts = emptyList()
+                                    onlineSearchTerm = null
                                     message = "Dodano całe danie: ${template.title} (${mealEntries.size} składników)."
                                 } else {
                                     completedSuggestedIngredients = emptySet()
@@ -1877,19 +1882,51 @@ private fun FoodCatalog(
                 }
             }
             if (search.isBlank() && suggestedProducts.isNotEmpty()) {
-                Text("OSTATNIO I NAJCZĘŚCIEJ WYBIERANE", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                suggestedProducts.forEach { suggestion ->
-                    OutlinedButton(
-                        onClick = {
-                            selectedProduct = suggestion
-                            amount = database.getLastUsedAmount(suggestion.id)?.let(::formatAmount) ?: "100"
-                            amountMode = if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                            unitWeight = suggestion.unitWeightGrams?.toString() ?: ""
-                            message = null
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(suggestion.name, maxLines = 1)
+                Text("OSTATNIO I NAJCZĘŚCIEJ WYBIERANE · SZYBKI DOSTĘP", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    suggestedProducts.take(10).forEach { suggestion ->
+                        val previousAmount = database.getLastUsedAmount(suggestion.id) ?: 100.0
+                        Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
+                            Column(
+                                Modifier.widthIn(min = 132.dp, max = 180.dp).padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(suggestion.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                Text(
+                                    "${suggestion.caloriesPer100.toInt()} kcal/100 · ostatnio ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
+                                    color = Pale, fontSize = 9.sp, maxLines = 2
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        selectedProduct = suggestion
+                                        amount = formatAmount(previousAmount)
+                                        amountMode = if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                        unitWeight = suggestion.unitWeightGrams?.toString() ?: ""
+                                        message = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Zmień porcję", fontSize = 10.sp) }
+                                Button(
+                                    onClick = {
+                                        val now = android.os.SystemClock.elapsedRealtime()
+                                        if (!isAddingEntry && now - lastAddAttemptAt >= 900L) {
+                                            lastAddAttemptAt = now
+                                            isAddingEntry = true
+                                            val added = onAddEntry(suggestion, previousAmount, false)
+                                            message = if (added) {
+                                                "Szybko dodano: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                            } else "Nie udało się dodać produktu. Spróbuj ponownie."
+                                            isAddingEntry = false
+                                        }
+                                    },
+                                    enabled = !isAddingEntry,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Dodaj od razu", fontSize = 10.sp) }
+                            }
+                        }
                     }
                 }
             }
@@ -2426,6 +2463,17 @@ private fun FoodCatalog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
+                lastUsedAmount?.let { previous ->
+                    OutlinedButton(
+                        onClick = {
+                            amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                            amount = formatAmount(previous)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("↶ Przywróć ostatnią porcję · ${formatAmount(previous)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}")
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(50, 100, 150, 200).forEach { preset ->
                         OutlinedButton(
@@ -2540,6 +2588,12 @@ private fun FoodCatalog(
                             if (saved) {
                                 lastUsedAmount = nutritionAmount
                                 selectedProduct = null
+                                search = ""
+                                searchSuggestionsDismissed = false
+                                suggestedIngredientName = null
+                                suggestedAmountForSelection = null
+                                onlineProducts = emptyList()
+                                onlineSearchTerm = null
                                 if (keepBuildingMeal) {
                                     pendingSuggestedIngredient?.takeIf { ingredientName ->
                                         MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, product.name)
