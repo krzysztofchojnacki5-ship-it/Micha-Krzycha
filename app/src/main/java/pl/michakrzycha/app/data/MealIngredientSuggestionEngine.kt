@@ -81,6 +81,28 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
+            id = "potatoes_with_chicken",
+            title = "Ziemniaki z kurczakiem",
+            aliases = setOf("kurczak z ziemniakami", "ziemniaki i kurczak"),
+            ingredients = listOf(
+                item("Ziemniaki", 250.0, "dodatek skrobiowy"),
+                item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
+                item("Olej rzepakowy", 5.0, "smażenie"),
+                item("Surówka", 100.0, "warzywa")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "potatoes_with_pork",
+            title = "Ziemniaki ze schabem",
+            aliases = setOf("schab z ziemniakami", "ziemniaki i schab"),
+            ingredients = listOf(
+                item("Ziemniaki", 250.0, "dodatek skrobiowy"),
+                item("Schab wieprzowy", 160.0, "mięso — masa surowa"),
+                item("Olej rzepakowy", 5.0, "smażenie"),
+                item("Surówka", 100.0, "warzywa")
+            )
+        ),
+        MealSuggestionTemplate(
             id = "fried_egg_butter",
             title = "Jajko sadzone na maśle",
             aliases = setOf("jajko sadzone", "jajka sadzone", "sadzone na masle", "jajko na masle"),
@@ -150,6 +172,12 @@ object MealIngredientSuggestionEngine {
             "ser zolty" -> listOf("ser zolty", "ser gouda", "ser edamski")
             "piers z kurczaka" -> listOf("piers z kurczaka", "filet z kurczaka")
             "bulka tarta" -> listOf("bulka tarta", "tarta bulka")
+            "maka pszenna" -> listOf("maka pszenna", "maka")
+            "papryka slodka" -> listOf("papryka slodka", "papryka mielona")
+            "pieprz" -> listOf("pieprz", "pieprz czarny")
+            "koperek" -> listOf("koperek", "koper")
+            "surowka" -> listOf("surowka", "surowka warzywna")
+            "olej rzepakowy" -> listOf("olej rzepakowy", "olej")
             "maslo" -> listOf("maslo")
             "ziemniaki" -> listOf("ziemniaki", "kartofle")
             "ogorek" -> listOf("ogorek", "ogorki")

@@ -41,6 +41,22 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun potatoMealsOfferExplicitChickenAndPorkVariants() {
+        val chicken = MealIngredientSuggestionEngine.editableIngredients("kurczak z ziemniakami")
+        assertEquals(180.0, chicken.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams, 0.0)
+        assertTrue(chicken.any { it.ingredientName == "Surówka" })
+        val pork = MealIngredientSuggestionEngine.editableIngredients("schab z ziemniakami")
+        assertEquals(160.0, pork.first { it.ingredientName == "Schab wieprzowy" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun commonSeasoningAndSideDishNamesHaveSafeSearchAliases() {
+        assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Papryka słodka", "Papryka słodka mielona"))
+        assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Surówka", "Surówka warzywna bez sosu"))
+        assertTrue(!MealIngredientSuggestionEngine.matchesIngredientProduct("Olej rzepakowy", "Olej silnikowy"))
+    }
+
+    @Test
     fun friedEggOnButterHasSeparateEditableEggAndButterAmounts() {
         val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajko sadzone na maśle")
         assertEquals(3, ingredients.size)

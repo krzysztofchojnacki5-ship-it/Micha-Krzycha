@@ -45,6 +45,16 @@ class FoodCatalogSeederTest {
     }
 
     @Test
+    fun mealSuggestionStaplesAreAvailableOffline() {
+        val names = FoodCatalogSeeder.starterProducts.map { it.name }
+        listOf("Mąka pszenna", "Sól kuchenna", "Pieprz czarny mielony",
+            "Papryka słodka mielona", "Koperek świeży", "Olej rzepakowy",
+            "Surówka warzywna bez sosu").forEach { expected ->
+            assertTrue("Brak produktu: $expected", names.any { it == expected })
+        }
+    }
+
+    @Test
     fun milkUsesMillilitersAndExplicitDensity() {
         val milk = FoodCatalogSeeder.starterProducts.single { it.id == "seed-milk" }
         assertEquals(NutritionBasis.MILLILITERS, milk.nutritionBasis)
