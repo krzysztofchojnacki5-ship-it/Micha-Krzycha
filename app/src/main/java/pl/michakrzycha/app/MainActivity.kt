@@ -1495,6 +1495,9 @@ private fun FoodCatalog(
     LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
         // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
         if (search.isNotBlank()) delay(120)
+        val favoriteIds = if (favoritesOnly) withContext(Dispatchers.IO) {
+            database.getFavoriteProductIds()
+        } else emptySet()
         visibleProducts = withContext(Dispatchers.Default) {
             val ingredientAliases = suggestedIngredientName?.let(MealIngredientSuggestionEngine::searchTermsForIngredient).orEmpty()
             val source = if (ingredientAliases.isNotEmpty()) {
@@ -1503,7 +1506,7 @@ private fun FoodCatalog(
                 }.distinctBy { it.id }.take(50)
             } else if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
-                    (!favoritesOnly || database.isFavorite(product.id)) &&
+                    (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
             } else {
