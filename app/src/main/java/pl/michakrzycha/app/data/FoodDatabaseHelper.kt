@@ -818,7 +818,7 @@ class FoodDatabaseHelper(context: Context) :
     }
 
     fun getMealTemplates(): List<SavedMealTemplate> {
-        val grouped = linkedMapOf<String, Pair<String, MutableList<SavedMealTemplateItem>>>()
+        val grouped = linkedMapOf<String, Triple<String, String, MutableList<SavedMealTemplateItem>>>()
         readableDatabase.rawQuery(
             """SELECT t.id, t.name, t.meal, i.product_id, i.product_name,
                 i.calories_per_100, i.protein_per_100, i.fat_per_100,
@@ -833,8 +833,8 @@ class FoodDatabaseHelper(context: Context) :
                 val id = rows.getString(0)
                 val mealName = rows.getString(2)
                 val target = grouped.getOrPut(id) {
-                    mealName to mutableListOf()
-                }.second
+                    Triple(rows.getString(1), mealName, mutableListOf())
+                }.third
                 if (!rows.isNull(3)) {
                     val product = FoodProduct(
                         id = rows.getString(3),
@@ -853,12 +853,8 @@ class FoodDatabaseHelper(context: Context) :
             }
         }
         return grouped.map { (id, data) ->
-            val meal = runCatching { MealType.valueOf(data.first) }.getOrDefault(MealType.SNACK)
-            val name = readableDatabase.query(
-                TABLE_MEAL_TEMPLATES, arrayOf("name"), "id = ?", arrayOf(id),
-                null, null, null
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else "" }
-            SavedMealTemplate(id, name, meal, data.second)
+            val meal = runCatching { MealType.valueOf(data.second) }.getOrDefault(MealType.SNACK)
+            SavedMealTemplate(id, data.first, meal, data.third)
         }
     }
 
