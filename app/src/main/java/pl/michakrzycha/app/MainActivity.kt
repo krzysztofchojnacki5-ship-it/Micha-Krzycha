@@ -1295,6 +1295,7 @@ private fun FoodCatalog(
     var search by remember { mutableStateOf("") }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
+    var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1487,7 +1488,12 @@ private fun FoodCatalog(
     }
     LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
         visibleProducts = withContext(Dispatchers.IO) {
-            val source = if (search.isBlank() && !showAllProducts) {
+            val ingredientAliases = suggestedIngredientName?.let(MealIngredientSuggestionEngine::searchTermsForIngredient).orEmpty()
+            val source = if (ingredientAliases.isNotEmpty()) {
+                ingredientAliases.flatMap { alias -> database.searchProducts(alias, false, "NAME", "ALL") }
+                    .distinctBy { it.id }
+                    .let { FoodProductSearchRanking.rank(it, suggestedIngredientName.orEmpty(), 50) }
+            } else if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
                     (!favoritesOnly || database.isFavorite(product.id)) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
@@ -1528,6 +1534,7 @@ private fun FoodCatalog(
                         OutlinedButton(
                             onClick = {
                                 search = ingredient.ingredientName
+                                suggestedIngredientName = ingredient.ingredientName
                                 suggestedAmountForSelection = ingredient.amountGrams
                                 favoritesOnly = false
                                 basisFilter = "ALL"
@@ -1548,6 +1555,7 @@ private fun FoodCatalog(
                 value = search,
                 onValueChange = {
                     search = it.take(100)
+                    suggestedIngredientName = null
                     // A product search should not silently inherit filters from category browsing.
                     if (it.isNotBlank()) {
                         favoritesOnly = false
@@ -1561,7 +1569,7 @@ private fun FoodCatalog(
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
                     if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
+                        TextButton(onClick = { search = ""; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
