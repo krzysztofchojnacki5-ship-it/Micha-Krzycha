@@ -19,6 +19,8 @@ class DailyMineralCalculatorTest {
         assertEquals(20.0, result.sodiumMg!!, 0.001)
         assertEquals(0.05, result.saltEquivalentGrams!!, 0.001)
         assertEquals(40.0, result.potassiumToSodiumMassRatio!!, 0.001)
+        val expectedMolarRatio = (20.0 / 22.989769) / (800.0 / 39.0983)
+        assertEquals(expectedMolarRatio, result.sodiumToPotassiumMolarRatio!!, 0.000001)
     }
 
     @Test
@@ -31,6 +33,7 @@ class DailyMineralCalculatorTest {
         assertNull(result.sodiumMg)
         assertNull(result.saltEquivalentGrams)
         assertNull(result.potassiumToSodiumMassRatio)
+        assertNull(result.sodiumToPotassiumMolarRatio)
         assertEquals(0, result.potassiumCoveragePercent)
         assertEquals(0, result.sodiumCoveragePercent)
     }
