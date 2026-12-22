@@ -1305,6 +1305,7 @@ private fun FoodCatalog(
     onAddMeal: (List<FoodEntry>) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
+    var searchSuggestionsDismissed by remember { mutableStateOf(false) }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
     var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
@@ -1342,16 +1343,23 @@ private fun FoodCatalog(
     var selectedRetailer by rememberSaveable { mutableStateOf(FoodRetailer.ANY) }
     var visibleProducts by remember { mutableStateOf(products) }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
+    val localProductIdentityKeys = remember(products) {
+        buildSet {
+            products.forEach { product ->
+                add("id:" + product.id)
+                product.barcode?.takeIf { it.isNotBlank() }?.let { add("ean:" + it) }
+                add("name:" + FoodProductSearchRanking.normalize(product.name))
+            }
+        }
+    }
     val visibleOnlineProducts = onlineProducts
         .filter { FoodBenefitCategories.matches(it, benefitCategory) }
         .filter { FoodCatalogGroups.matches(it, catalogGroup) }
         .filter { selectedRetailer.matches(it) }
         .filterNot { online ->
-            products.any { local ->
-                local.id == online.id ||
-                    (!local.barcode.isNullOrBlank() && local.barcode == online.barcode) ||
-                    FoodProductSearchRanking.normalize(local.name) == FoodProductSearchRanking.normalize(online.name)
-            }
+            "id:" + online.id in localProductIdentityKeys ||
+                online.barcode?.takeIf { it.isNotBlank() }?.let { "ean:" + it in localProductIdentityKeys } == true ||
+                "name:" + FoodProductSearchRanking.normalize(online.name) in localProductIdentityKeys
         }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1513,17 +1521,19 @@ private fun FoodCatalog(
             val source = if (ingredientAliases.isNotEmpty()) {
                 ingredientAliases.flatMap { alias ->
                     FoodProductSearchRanking.rank(products, alias, 50)
-                }.distinctBy { it.id }.take(50)
+                }.distinctBy { it.id }.filter { product ->
+                    (!favoritesOnly || product.id in favoriteIds) &&
+                        (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
+                }.take(50)
             } else if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
             } else {
-                // The parent already supplies the complete local catalogue; rank it in memory
-                // instead of reopening SQLite and decoding every row on each character.
+                // Use the bulk favourite snapshot: no SQLite query per result row.
                 FoodProductSearchRanking.rank(products, search, 80).filter { product ->
-                    (!favoritesOnly || database.isFavorite(product.id)) &&
+                    (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
             }
@@ -1638,6 +1648,7 @@ private fun FoodCatalog(
                 value = search,
                 onValueChange = {
                     search = it.take(100)
+                    searchSuggestionsDismissed = false
                     suggestedIngredientName = null
                     suggestedAmountForSelection = null
                     pendingSuggestedIngredient = null
@@ -1654,7 +1665,7 @@ private fun FoodCatalog(
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
                     if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
+                        TextButton(onClick = { search = ""; searchSuggestionsDismissed = false; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -1675,11 +1686,11 @@ private fun FoodCatalog(
                 }
             }
             DropdownMenu(
-                expanded = search.trim().length >= 2 && visibleProducts.isNotEmpty() && selectedProduct == null,
-                onDismissRequest = { },
-                modifier = Modifier.heightIn(max = 280.dp)
+                expanded = search.trim().isNotEmpty() && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
+                onDismissRequest = { searchSuggestionsDismissed = true },
+                modifier = Modifier.heightIn(max = 320.dp)
             ) {
-                visibleProducts.take(8).forEach { local ->
+                visibleProducts.take(10).forEach { local ->
                     DropdownMenuItem(
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1688,6 +1699,7 @@ private fun FoodCatalog(
                             }
                         },
                         onClick = {
+                            searchSuggestionsDismissed = true
                             selectedProduct = local
                             amount = database.getLastUsedAmount(local.id)?.let(::formatAmount) ?: "100"
                             amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
