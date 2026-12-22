@@ -115,7 +115,8 @@ object FoodProductSearchRanking {
 
         score += nameExactMatches * 125
         score += namePrefixMatches * 85
-        score += metadataExactMatches * 35
+        // Exact brand/store matches should beat incidental prefixes inside unrelated product names.
+        score += metadataExactMatches * 300
         score += metadataPrefixMatches * 20
         if (terms.isNotEmpty() && nameCoverage == terms.size) score += 240
         if (terms.isNotEmpty() && totalCoverage == terms.size) score += 120
