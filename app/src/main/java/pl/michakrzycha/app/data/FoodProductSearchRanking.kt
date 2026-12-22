@@ -73,9 +73,11 @@ object FoodProductSearchRanking {
         if (barcode.isNotEmpty() && query.filter(Char::isDigit) == barcode) return 1200
         val searchable = normalize(listOfNotNull(product.name, product.brand, product.stores).joinToString(" "))
         if (searchable.isBlank()) return Int.MIN_VALUE
-        val words = searchable.split(' ')
+        val nameWords = name.split(' ')
         val brand = normalize(product.brand.orEmpty())
         val retailer = normalize(product.stores.orEmpty())
+        val brandWords = brand.split(' ').filter(String::isNotBlank)
+        val retailerWords = retailer.split(' ').filter(String::isNotBlank)
         val brandExact = brand == query
         val retailerExact = retailer == query
         var score = when {
@@ -88,14 +90,36 @@ object FoodProductSearchRanking {
             retailer.startsWith(query) -> 720
             else -> 0
         }
-        val matched = terms.count { term -> words.any { it == term } }
-        val metadataMatched = terms.count { term ->
-            brand.split(" ").contains(term) || retailer.split(" ").contains(term)
+
+        // Score name tokens separately from metadata: a real product-name match must
+        // outrank an incidental brand/store match with the same words.
+        val nameExactMatches = terms.count { term -> nameWords.any { it == term } }
+        val namePrefixMatches = terms.count { term ->
+            term.length >= 2 && nameWords.any { it.startsWith(term) && it != term }
         }
-        score += matched * 100
-        score += metadataMatched * 45
-        if (terms.isNotEmpty() && matched + metadataMatched == terms.size) score += 180
-        if (terms.any { term -> words.any { it.startsWith(term) } }) score += 40
+        val metadataExactMatches = terms.count { term ->
+            brandWords.contains(term) || retailerWords.contains(term)
+        }
+        val metadataPrefixMatches = terms.count { term ->
+            term.length >= 2 && (
+                brandWords.any { it.startsWith(term) && it != term } ||
+                    retailerWords.any { it.startsWith(term) && it != term }
+                )
+        }
+        val nameCoverage = nameExactMatches + namePrefixMatches
+        val totalCoverage = terms.count { term ->
+            nameWords.any { it == term || (term.length >= 2 && it.startsWith(term)) } ||
+                brandWords.any { it == term || (term.length >= 2 && it.startsWith(term)) } ||
+                retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) }
+        }
+
+        score += nameExactMatches * 125
+        score += namePrefixMatches * 85
+        score += metadataExactMatches * 35
+        score += metadataPrefixMatches * 20
+        if (terms.isNotEmpty() && nameCoverage == terms.size) score += 240
+        if (terms.isNotEmpty() && totalCoverage == terms.size) score += 120
+        if (terms.size > 1 && name.contains(query)) score += 90
         return score
     }
 }
