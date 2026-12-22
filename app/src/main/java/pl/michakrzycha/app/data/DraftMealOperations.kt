@@ -8,6 +8,8 @@ import pl.michakrzycha.app.data.FoodEntry
  */
 object DraftMealOperations {
     fun add(entries: List<FoodEntry>, incoming: FoodEntry): List<FoodEntry> {
+        if (incoming.id.isBlank() || entries.any { it.id == incoming.id }) return entries
+        if (!isEntryValid(incoming)) return entries
         val existingIndex = entries.indexOfFirst {
             it.product.id == incoming.product.id && it.meal == incoming.meal
         }
@@ -33,6 +35,13 @@ object DraftMealOperations {
 
     fun remove(entries: List<FoodEntry>, entryId: String): List<FoodEntry> =
         entries.filterNot { it.id == entryId }
+
+    private fun isEntryValid(entry: FoodEntry): Boolean =
+        entry.id.isNotBlank() && entry.amountGrams.isFinite() && entry.amountGrams in 0.000001..100000.0 &&
+            entry.caloriesKcal.isFinite() && entry.caloriesKcal >= 0.0 &&
+            entry.proteinGrams.isFinite() && entry.proteinGrams >= 0.0 &&
+            entry.fatGrams.isFinite() && entry.fatGrams >= 0.0 &&
+            entry.carbohydratesGrams.isFinite() && entry.carbohydratesGrams >= 0.0
 
     /** Returns a user-facing reason when a draft must not be persisted. */
     fun validationError(entries: List<FoodEntry>): String? {
