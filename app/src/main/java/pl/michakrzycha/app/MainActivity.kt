@@ -691,7 +691,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         database = database,
                         selectedMeal = selectedMeal,
                         onMealChange = { selectedMeal = it },
-                        onProductsChanged = { products = database.getAllProducts() },
+                        onProductsChanged = { refreshedProducts -> products = refreshedProducts },
                         onAddEntry = { product, amount, keepCatalogOpen ->
                             val targetDate = selectedDate
                             val targetMeal = selectedMeal
@@ -1728,7 +1728,7 @@ private fun FoodCatalog(
     database: FoodDatabaseHelper,
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
-    onProductsChanged: () -> Unit,
+    onProductsChanged: suspend (List<FoodProduct>) -> Unit,
     onAddEntry: suspend (FoodProduct, Double, Boolean) -> Boolean,
     onAddMeal: suspend (List<FoodEntry>) -> Boolean
 ) {
@@ -1766,6 +1766,7 @@ private fun FoodCatalog(
     var lastUsedAmount by remember { mutableStateOf<Double?>(null) }
     var portionName by remember { mutableStateOf("") }
     var isAddingEntry by remember { mutableStateOf(false) }
+    var isSelectingOnlineProduct by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     fun changeDraftMeal(meal: MealType) {
@@ -2360,26 +2361,44 @@ private fun FoodCatalog(
                             }
                             Button(
                                 onClick = {
-                                    // Selecting an online result must never crash the catalogue screen.
-                                    // A failed local save still allows the user to add the selected snapshot.
-                                    val saveResult = runCatching { database.insertProduct(remote) }
-                                    runCatching { onProductsChanged() }
-                                    selectedProduct = remote
-                                    amount = runCatching { database.getLastUsedAmount(remote.id) }
-                                        .getOrNull()?.let(::formatAmount) ?: "100"
-                                    amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                    unitWeight = remote.unitWeightGrams?.toString() ?: ""
-                                    message = when {
-                                        saveResult.getOrDefault(false) ->
-                                            "Produkt zapisany w telefonie. Ustaw porcję i dodaj ją do posiłku."
-                                        saveResult.isFailure ->
-                                            "Nie udało się zapisać produktu lokalnie, ale możesz użyć znalezionych danych w tym posiłku."
-                                        else ->
-                                            "Produkt już istnieje w bazie. Możesz ustawić porcję i dodać go do posiłku."
+                                    if (!isSelectingOnlineProduct) {
+                                        scope.launch {
+                                            isSelectingOnlineProduct = true
+                                            try {
+                                                val localData = withContext(Dispatchers.IO) {
+                                                    val saved = runCatching { database.insertProduct(remote) }
+                                                    val lastAmount = runCatching { database.getLastUsedAmount(remote.id) }.getOrNull()
+                                                    val refreshed = runCatching { database.getAllProducts() }.getOrNull()
+                                                    Triple(saved, lastAmount, refreshed)
+                                                }
+                                                localData.third?.let { onProductsChanged(it) }
+                                                selectedProduct = remote
+                                                amount = localData.second?.let(::formatAmount) ?: "100"
+                                                amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                                unitWeight = remote.unitWeightGrams?.toString() ?: ""
+                                                message = when {
+                                                    localData.first.getOrDefault(false) ->
+                                                        "Produkt zapisany w telefonie. Ustaw porcję i dodaj ją do posiłku."
+                                                    localData.first.isFailure ->
+                                                        "Nie udało się zapisać produktu lokalnie, ale możesz użyć znalezionych danych w tym posiłku."
+                                                    else ->
+                                                        "Produkt już istnieje w bazie. Możesz ustawić porcję i dodać go do posiłku."
+                                                }
+                                            } catch (error: Exception) {
+                                                selectedProduct = remote
+                                                amount = "100"
+                                                amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                                unitWeight = remote.unitWeightGrams?.toString() ?: ""
+                                                message = "Wybrano produkt, ale nie udało się odczytać lokalnej porcji: ${error.message ?: "błąd bazy"}"
+                                            } finally {
+                                                isSelectingOnlineProduct = false
+                                            }
+                                        }
                                     }
                                 },
+                                enabled = !isSelectingOnlineProduct,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Wybierz i ustaw porcję") }
+                            ) { Text(if (isSelectingOnlineProduct) "Zapisywanie…" else "Wybierz i ustaw porcję") }
                         }
                     }
                 }
