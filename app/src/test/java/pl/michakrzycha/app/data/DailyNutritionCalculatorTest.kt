@@ -63,4 +63,21 @@ class DailyNutritionCalculatorTest {
         assertEquals(0.0, breakdown.first { it.meal == MealType.DINNER }.totals.caloriesKcal, 0.001)
     }
 
+    @Test
+    fun roundsMacroProgressAndNutrientCoverageForDisplay() {
+        val progress = NutrientProgress(consumed = 1999.0, target = 2000.0)
+        val profile = FoodNutrientProfile(
+            fiberGrams = 1.0,
+            sugarsGrams = 2.0,
+            saturatedFatGrams = 3.0,
+            sodiumMg = 4.0,
+            potassiumMg = 5.0,
+            calciumMg = 6.0
+        )
+
+        assertEquals(100, progress.consumedPercent)
+        assertEquals(0, progress.remainingPercent)
+        assertEquals(55, profile.nutrientCoveragePercent)
+    }
+
 }
