@@ -38,7 +38,7 @@ class FoodRetailerBrandResolverTest {
     fun supportsSlashAndLineBreakSeparatedBrandLists() {
         assertEquals(
             "Lidl (marka własna) · Biedronka (marka własna)",
-            FoodRetailerBrandResolver.inferStores("Pilos / Go Active\\nMleczna Dolina")
+            FoodRetailerBrandResolver.inferStores("Pilos / Go Active\nMleczna Dolina")
         )
     }
 
