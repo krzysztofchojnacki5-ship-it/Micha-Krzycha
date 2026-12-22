@@ -1492,9 +1492,10 @@ private fun FoodCatalog(
         visibleProducts = withContext(Dispatchers.IO) {
             val ingredientAliases = suggestedIngredientName?.let(MealIngredientSuggestionEngine::searchTermsForIngredient).orEmpty()
             val source = if (ingredientAliases.isNotEmpty()) {
-                ingredientAliases.flatMap { alias -> database.searchProducts(alias, false, "NAME", "ALL") }
-                    .distinctBy { it.id }
-                    .let { FoodProductSearchRanking.rank(it, suggestedIngredientName.orEmpty(), 50) }
+                ingredientAliases.flatMap { alias ->
+                    val matches = database.searchProducts(alias, false, "NAME", "ALL")
+                    FoodProductSearchRanking.rank(matches, alias, 50)
+                }.distinctBy { it.id }.take(50)
             } else if (search.isBlank() && !showAllProducts) {
                 database.getSuggestedProducts(12).filter { product ->
                     (!favoritesOnly || database.isFavorite(product.id)) &&
