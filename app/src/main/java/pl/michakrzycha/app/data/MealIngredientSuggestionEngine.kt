@@ -107,6 +107,30 @@ object MealIngredientSuggestionEngine {
     fun editableIngredients(query: String): List<MealIngredientSuggestion> =
         suggestForDish(query)?.ingredients?.map { it.copy() }.orEmpty()
 
+    /** Scales one-serving quantities while keeping every ingredient independently editable. */
+    fun scaledIngredients(query: String, servings: Int): List<MealIngredientSuggestion> {
+        val safeServings = servings.coerceIn(1, 20)
+        return editableIngredients(query).map { ingredient ->
+            ingredient.copy(amountGrams = ingredient.amountGrams * safeServings)
+        }
+    }
+
+    /** Search alternatives for common catalogue naming differences; no fuzzy guessing. */
+    fun searchTermsForIngredient(name: String): List<String> {
+        val normalized = normalize(name)
+        val alternatives = when (normalized) {
+            "jajko" -> listOf("jajko", "jaja")
+            "ser zolty" -> listOf("ser zolty", "ser gouda", "ser edamski")
+            "piers z kurczaka" -> listOf("piers z kurczaka", "filet z kurczaka")
+            "bulka tarta" -> listOf("bulka tarta", "tarta bulka")
+            "maslo" -> listOf("maslo")
+            "ziemniaki" -> listOf("ziemniaki", "kartofle")
+            "ogorek" -> listOf("ogorek", "ogorki")
+            else -> listOf(normalized)
+        }
+        return alternatives.distinct()
+    }
+
     private fun normalize(value: String): String =
         Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
