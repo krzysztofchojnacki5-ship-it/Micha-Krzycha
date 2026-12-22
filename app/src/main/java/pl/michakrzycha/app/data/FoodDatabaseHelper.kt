@@ -48,6 +48,7 @@ class FoodDatabaseHelper(context: Context) :
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_entries_product_latest ON $TABLE_ENTRIES(product_id, entry_date)")
         }
         if (oldVersion < 15) ensureColumn(db, TABLE_ENTRIES, "nutrient_profile_json", "TEXT")
+        if (oldVersion < 16) ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "nutrient_profile_json", "TEXT")
         if (oldVersion < 8) {
             ensureColumn(db, TABLE_PRODUCTS, "barcode", "TEXT")
             ensureColumn(db, TABLE_PRODUCTS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
@@ -783,7 +784,8 @@ class FoodDatabaseHelper(context: Context) :
             carbohydrates_per_100 REAL NOT NULL,
             amount REAL NOT NULL CHECK(amount > 0),
             nutrition_basis TEXT NOT NULL DEFAULT 'GRAMS',
-            density_grams_per_ml REAL
+            density_grams_per_ml REAL,
+            nutrient_profile_json TEXT
         )""".trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_meal_template_items_parent ON $TABLE_MEAL_TEMPLATE_ITEMS(template_id)")
     }
@@ -806,6 +808,7 @@ class FoodDatabaseHelper(context: Context) :
                     put("amount", entry.amountGrams)
                     put("nutrition_basis", entry.product.nutritionBasis.name)
                     if (entry.product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", entry.product.densityGramsPerMl)
+                    encodeNutrientProfile(entry.product.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                 }
                 db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, item)
             }
@@ -822,14 +825,15 @@ class FoodDatabaseHelper(context: Context) :
                 val meal = runCatching { MealType.valueOf(c.getString(2)) }.getOrDefault(MealType.SNACK)
                 val items = mutableListOf<SavedMealTemplateItem>()
                 readableDatabase.query(TABLE_MEAL_TEMPLATE_ITEMS,
-                    arrayOf("product_id", "product_name", "calories_per_100", "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml"),
+                    arrayOf("product_id", "product_name", "calories_per_100", "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml", "nutrient_profile_json"),
                     "template_id = ?", arrayOf(id), null, null, "rowid ASC").use { rows ->
                     while (rows.moveToNext()) {
                         val product = FoodProduct(
                             rows.getString(0), rows.getString(1), rows.getDouble(2), rows.getDouble(3),
                             rows.getDouble(4), rows.getDouble(5),
                             nutritionBasis = runCatching { NutritionBasis.valueOf(rows.getString(7)) }.getOrDefault(NutritionBasis.GRAMS),
-                            densityGramsPerMl = if (rows.isNull(8)) null else rows.getDouble(8)
+                            densityGramsPerMl = if (rows.isNull(8)) null else rows.getDouble(8),
+                            nutrientProfile = decodeNutrientProfile(rows.getString(9))
                         )
                         items.add(SavedMealTemplateItem(product, rows.getDouble(6)))
                     }
@@ -880,6 +884,7 @@ class FoodDatabaseHelper(context: Context) :
                             put("fat_per_100", p.fatPer100); put("carbohydrates_per_100", p.carbohydratesPer100)
                             put("amount", item.amountGrams); put("nutrition_basis", p.nutritionBasis.name)
                             if (p.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", p.densityGramsPerMl)
+                            encodeNutrientProfile(p.nutrientProfile)?.let { put("nutrient_profile_json", it) }
                         }
                         db.insertOrThrow(TABLE_MEAL_TEMPLATE_ITEMS, null, values)
                     }
@@ -1161,7 +1166,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 15
+        private const val DATABASE_VERSION = 16
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
