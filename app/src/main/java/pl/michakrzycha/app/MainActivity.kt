@@ -3134,6 +3134,9 @@ private fun FoodCatalog(
                 val householdMeasures = remember(product.id, product.name, product.unitWeightGrams) {
                     HouseholdMeasureCatalog.forProduct(product)
                 }
+                val householdVolumeMeasures = remember(product.id, product.name, product.nutritionBasis) {
+                    HouseholdMeasureCatalog.forLiquidProduct(product)
+                }
                 LaunchedEffect(product.id) {
                     val portions = withContext(Dispatchers.IO) { database.getPortions(product.id) }
                     if (selectedProduct?.id == product.id) {
@@ -3257,6 +3260,24 @@ private fun FoodCatalog(
                         }
                     }
                     Text("Wybierz miarę, a potem zmień ilość, np. 2 łyżeczki. Waga jest średnia — dokładna zależy od produktu i wielkości porcji.", color = Pale, fontSize = 10.sp)
+                }
+                if (householdVolumeMeasures.isNotEmpty()) {
+                    Text("SZYBKIE MIARY NAPOJÓW · MILILITRY", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        householdVolumeMeasures.forEach { measure ->
+                            OutlinedButton(onClick = {
+                                amountMode = "ml"
+                                amount = formatAmount(measure.milliliters)
+                                unitLabel = measure.label
+                            }) {
+                                Text("${measure.label} · ${formatAmount(measure.milliliters)} ml", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    Text("Wybierz objętość, np. puszkę piwa 330 ml lub kubek kawy 250 ml. Kalorie liczone są bezpośrednio z wartości na 100 ml — bez zgadywania gęstości.", color = Pale, fontSize = 10.sp)
                 }
                 if (amountMode == "piece" && product.nutritionBasis == NutritionBasis.MILLILITERS && product.densityGramsPerMl == null) {
                     Text("Brak gęstości produktu. Nie przeliczę sztuk na ml w ciemno — uzupełnij gęstość w edycji produktu.", color = Mint, fontSize = 10.sp)
