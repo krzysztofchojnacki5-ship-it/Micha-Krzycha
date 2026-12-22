@@ -1319,7 +1319,8 @@ private fun FoodCatalog(
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
     var showCatalogTools by rememberSaveable { mutableStateOf(false) }
-    val suggestedProducts = remember(products) { database.getSuggestedProducts(6) }
+    val suggestedProducts = remember(products) { database.getSuggestedProducts(10) }
+    var lastUsedAmountsRefresh by remember { mutableIntStateOf(0) }
     var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var savedPortions by remember { mutableStateOf<List<SavedFoodPortion>>(emptyList()) }
     var lastUsedAmount by remember { mutableStateOf<Double?>(null) }
@@ -1342,6 +1343,11 @@ private fun FoodCatalog(
     var catalogGroup by remember { mutableStateOf(FoodCatalogGroup.ALL) }
     var selectedRetailer by rememberSaveable { mutableStateOf(FoodRetailer.ANY) }
     var visibleProducts by remember { mutableStateOf(products) }
+    val recentAmounts = remember(products, visibleProducts, suggestedProducts, selectedProduct?.id, lastUsedAmountsRefresh) {
+        database.getLastUsedAmounts(
+            (suggestedProducts + visibleProducts.take(10) + listOfNotNull(selectedProduct)).map { it.id }
+        )
+    }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
     val localProductIdentityKeys = remember(products) {
         buildSet {
@@ -1580,6 +1586,7 @@ private fun FoodCatalog(
                                 val saved = onAddMeal(mealEntries)
                                 if (saved) {
                                     completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
+                                    lastUsedAmountsRefresh++
                                     search = ""
                                     searchSuggestionsDismissed = false
                                     suggestedIngredientName = null
@@ -1706,7 +1713,7 @@ private fun FoodCatalog(
                         onClick = {
                             searchSuggestionsDismissed = true
                             selectedProduct = local
-                            amount = database.getLastUsedAmount(local.id)?.let(::formatAmount) ?: "100"
+                            amount = recentAmounts[local.id]?.let(::formatAmount) ?: "100"
                             amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                             unitWeight = local.unitWeightGrams?.toString() ?: ""
                             message = "Produkt wybrany z lokalnej bazy."
@@ -1887,8 +1894,8 @@ private fun FoodCatalog(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    suggestedProducts.take(10).forEach { suggestion ->
-                        val previousAmount = database.getLastUsedAmount(suggestion.id) ?: 100.0
+                    suggestedProducts.forEach { suggestion ->
+                        val previousAmount = recentAmounts[suggestion.id] ?: 100.0
                         Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
                             Column(
                                 Modifier.widthIn(min = 132.dp, max = 180.dp).padding(8.dp),
@@ -1916,6 +1923,7 @@ private fun FoodCatalog(
                                             lastAddAttemptAt = now
                                             isAddingEntry = true
                                             val added = onAddEntry(suggestion, previousAmount, false)
+                                            if (added) lastUsedAmountsRefresh++
                                             message = if (added) {
                                                 "Szybko dodano: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                                             } else "Nie udało się dodać produktu. Spróbuj ponownie."
@@ -2429,7 +2437,7 @@ private fun FoodCatalog(
             selectedProduct?.let { product ->
                 LaunchedEffect(product.id) {
                     savedPortions = database.getPortions(product.id)
-                    lastUsedAmount = database.getLastUsedAmount(product.id)
+                    lastUsedAmount = recentAmounts[product.id]
                     portionName = ""
                 }
                 AlertDialog(
@@ -2587,6 +2595,7 @@ private fun FoodCatalog(
                             message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
                             if (saved) {
                                 lastUsedAmount = nutritionAmount
+                                lastUsedAmountsRefresh++
                                 selectedProduct = null
                                 search = ""
                                 searchSuggestionsDismissed = false

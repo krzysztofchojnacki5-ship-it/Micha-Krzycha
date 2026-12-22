@@ -356,6 +356,34 @@ class FoodDatabaseHelper(context: Context) :
             if (cursor.moveToFirst()) cursor.getDouble(0).takeIf { it.isFinite() && it > 0.0 } else null
         }
 
+    /**
+     * Reads the latest logged amount for many products in one SQLite query.
+     * The journal rowid breaks ties for entries recorded on the same date.
+     */
+    fun getLastUsedAmounts(productIds: Collection<String>): Map<String, Double> {
+        val ids = productIds.filter { it.isNotBlank() }.distinct().take(900)
+        if (ids.isEmpty()) return emptyMap()
+        val placeholders = ids.joinToString(",") { "?" }
+        val sql = """
+            SELECT entry.product_id, entry.amount
+            FROM $TABLE_ENTRIES AS entry
+            INNER JOIN (
+                SELECT product_id, MAX(rowid) AS latest_rowid
+                FROM $TABLE_ENTRIES
+                WHERE product_id IN ($placeholders)
+                GROUP BY product_id
+            ) AS latest ON latest.latest_rowid = entry.rowid
+        """.trimIndent()
+        return readableDatabase.rawQuery(sql, ids.toTypedArray()).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    val amount = cursor.getDouble(1)
+                    if (amount.isFinite() && amount > 0.0) put(cursor.getString(0), amount)
+                }
+            }
+        }
+    }
+
     /** Searches normalized name tokens in any order, supports exact barcodes and optional unit filtering. */
     fun searchProducts(
         query: String,
