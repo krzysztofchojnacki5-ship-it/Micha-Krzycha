@@ -1640,6 +1640,8 @@ private fun FoodCatalog(
     var draftEditError by remember { mutableStateOf<String?>(null) }
     var pendingSuggestedIngredient by remember { mutableStateOf<String?>(null) }
     var isAddingSuggestedIngredient by remember { mutableStateOf(false) }
+    var isLoadingMealTemplate by remember { mutableStateOf(false) }
+    var pendingMealTemplateId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1662,6 +1664,45 @@ private fun FoodCatalog(
     fun changeDraftMeal(meal: MealType) {
         onMealChange(meal)
         draftMealEntries = draftMealEntries.map { it.copy(meal = meal) }
+    }
+    fun loadMealTemplate(template: MealIngredientSuggestionEngine.MealTemplate) {
+        if (isLoadingMealTemplate) return
+        scope.launch {
+            isLoadingMealTemplate = true
+            try {
+                val resolved = withContext(Dispatchers.IO) {
+                    template.ingredients.mapNotNull { ingredient ->
+                        val match = MealIngredientSuggestionEngine.searchTermsForIngredient(ingredient.ingredientName)
+                            .asSequence()
+                            .flatMap { alias -> database.searchProducts(alias, false, "NAME", "ALL").asSequence() }
+                            .distinctBy { it.id }
+                            .firstOrNull { MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name) }
+                        match?.let { ingredient to it }
+                    }
+                }
+                val newDraft = resolved.map { (ingredient, product) ->
+                    FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
+                }
+                selectedIngredientTemplate = template.id
+                suggestionServings = 1
+                skippedSuggestedIngredients = emptySet()
+                pendingSuggestedIngredient = null
+                draftMealEntries = newDraft
+                completedSuggestedIngredients = resolved.map { it.first.ingredientName }.toSet()
+                val missing = template.ingredients.map { it.ingredientName }.filter { name -> resolved.none { it.first.ingredientName == name } }
+                message = if (missing.isEmpty()) {
+                    "Przygotowano ${template.title}. Sprawdź składniki i wartości, a następnie zapisz całe danie."
+                } else {
+                    "Przygotowano część dania. Brakujące produkty: ${missing.joinToString()}. Możesz je uzupełnić poniżej."
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                message = "Nie udało się przygotować ${template.title}: ${error.message ?: "spróbuj ponownie"}. Poprzedni skład pozostał bez zmian."
+            } finally {
+                isLoadingMealTemplate = false
+            }
+        }
     }
     fun changeSuggestionServings(nextServings: Int) {
         val next = nextServings.coerceIn(1, 20)
@@ -1915,34 +1956,31 @@ private fun FoodCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 MealIngredientSuggestionEngine.templates.forEach { template ->
-                    Button(onClick = {
-                        scope.launch {
-                            val resolved = withContext(Dispatchers.IO) {
-                                template.ingredients.mapNotNull { ingredient ->
-                                    val match = MealIngredientSuggestionEngine.searchTermsForIngredient(ingredient.ingredientName)
-                                        .asSequence()
-                                        .flatMap { alias -> database.searchProducts(alias, false, "NAME", "ALL").asSequence() }
-                                        .distinctBy { it.id }
-                                        .firstOrNull { MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name) }
-                                    match?.let { ingredient to it }
-                                }
-                            }
-                            selectedIngredientTemplate = template.id
-                            suggestionServings = 1
-                            skippedSuggestedIngredients = emptySet()
-                            pendingSuggestedIngredient = null
-                            draftMealEntries = resolved.map { (ingredient, product) ->
-                                FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
-                            }
-                            completedSuggestedIngredients = resolved.map { it.first.ingredientName }.toSet()
-                            val missing = template.ingredients.map { it.ingredientName }.filter { name -> resolved.none { it.first.ingredientName == name } }
-                            message = if (missing.isEmpty()) {
-                                "Przygotowano ${template.title}. Sprawdź składniki i wartości, a następnie zapisz całe danie."
-                            } else {
-                                "Przygotowano część dania. Brakujące produkty: ${missing.joinToString()}. Możesz je uzupełnić poniżej."
-                            }
-                        }
-                    }) { Text("＋ ${template.title}", fontSize = 10.sp) }
+                    Button(
+                        onClick = {
+                            if (draftMealEntries.isNotEmpty()) pendingMealTemplateId = template.id
+                            else loadMealTemplate(template)
+                        },
+                        enabled = !isLoadingMealTemplate && !isAddingSuggestedIngredient,
+                    ) { Text(if (isLoadingMealTemplate) "Przygotowuję…" else "＋ ${template.title}", fontSize = 10.sp) }
+                }
+                pendingMealTemplateId?.let { pendingId ->
+                    val pendingTemplate = MealIngredientSuggestionEngine.templates.firstOrNull { it.id == pendingId }
+                    if (pendingTemplate != null) {
+                        AlertDialog(
+                            onDismissRequest = { pendingMealTemplateId = null },
+                            title = { Text("Zastąpić przygotowywane danie?") },
+                            text = { Text("Masz już ${draftMealEntries.size} składników w podglądzie. Wybranie „${pendingTemplate.title}” zastąpi obecny skład. Możesz anulować i najpierw go zapisać.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    pendingMealTemplateId = null
+                                    loadMealTemplate(pendingTemplate)
+                                }) { Text("Zastąp danie") }
+                            },
+                            dismissButton = { TextButton(onClick = { pendingMealTemplateId = null }) { Text("Anuluj") } },
+                            containerColor = ForestCard
+                        )
+                    }
                 }
             }
             selectedIngredientTemplate?.let { templateId ->
@@ -2392,9 +2430,20 @@ private fun FoodCatalog(
                                             scope.launch {
                                                 isAddingEntry = true
                                                 try {
-                                                    val added = onAddEntry(suggestion, previousAmount, false)
-                                                    if (added) lastUsedAmountsRefresh++
-                                                    message = if (added) {
+                                                    val keepBuildingMeal = selectedIngredientTemplate != null
+                                                    val added = if (keepBuildingMeal) {
+                                                        draftMealEntries = draftMealEntries + FoodEntry(
+                                                            UUID.randomUUID().toString(), suggestion, previousAmount, selectedMeal
+                                                        )
+                                                        suggestedIngredientName?.takeIf { ingredientName ->
+                                                            MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
+                                                        }?.let { completedSuggestedIngredients = completedSuggestedIngredients + it }
+                                                        true
+                                                    } else onAddEntry(suggestion, previousAmount, false)
+                                                    if (added && !keepBuildingMeal) lastUsedAmountsRefresh++
+                                                    message = if (added && keepBuildingMeal) {
+                                                        "Dodano do przygotowywanego dania: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                                    } else if (added) {
                                                         "Dodano: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                                                     } else "Nie udało się zapisać produktu. Spróbuj ponownie."
                                                 } catch (error: Exception) {
@@ -2407,7 +2456,7 @@ private fun FoodCatalog(
                                     },
                                     enabled = !isAddingEntry,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text(if (isAddingEntry) "Dodawanie…" else "＋ Dodaj jednym kliknięciem", fontSize = 10.sp) }
+                                ) { Text(if (isAddingEntry) "Dodawanie…" else if (selectedIngredientTemplate != null) "＋ Dodaj do dania" else "＋ Dodaj jednym kliknięciem", fontSize = 10.sp) }
                             }
                         }
                     }
