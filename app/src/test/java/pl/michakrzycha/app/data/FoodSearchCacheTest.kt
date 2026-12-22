@@ -115,4 +115,54 @@ class FoodSearchCacheTest {
         assertFalse(FoodSearchCache.get("produkt 0", nowMillis = 4_000L).isNullOrEmpty())
         assertFalse(FoodSearchCache.put("za dużo", List(101) { product("too-$it") }, nowMillis = 5_000L))
     }
+
+    @Test
+    fun rejectsMalformedCacheTimestampsAndOversizedProductArrays() {
+        val validProducts = org.json.JSONArray().put(FoodSearchCache.encodeProduct(product()))
+        val reversedWindow = org.json.JSONObject()
+            .put("key", "jogurt").put("expires", 20_000L).put("staleUntil", 10_000L)
+            .put("products", validProducts)
+        val oversized = org.json.JSONArray().apply {
+            repeat(101) { put(FoodSearchCache.encodeProduct(product("item-${it}"))) }
+        }
+        val tooManyProducts = org.json.JSONObject()
+            .put("key", "jogurt").put("expires", 20_000L).put("staleUntil", 30_000L)
+            .put("products", oversized)
+
+        assertNull(FoodSearchCache.decodePersistedEntry(reversedWindow, nowMillis = 1_000L))
+        assertNull(FoodSearchCache.decodePersistedEntry(tooManyProducts, nowMillis = 1_000L))
+    }
+
+    @Test
+    fun rejectsInvalidCachedNutritionAndControlCharacters() {
+        val invalidMacros = org.json.JSONObject()
+            .put("id", "bad").put("name", "Jogurt")
+            .put("calories", 60.0).put("protein", 90.0).put("fat", 30.0).put("carbs", 20.0)
+            .put("unitWeight", org.json.JSONObject.NULL).put("barcode", "")
+            .put("basis", NutritionBasis.GRAMS.name).put("density", org.json.JSONObject.NULL)
+            .put("brand", "").put("stores", "").put("nutrients", org.json.JSONObject())
+        val controlName = FoodSearchCache.encodeProduct(product()).put("name", "Jogurt\\u0000 naturalny")
+
+        assertNull(FoodSearchCache.decodeProduct(invalidMacros))
+        assertNull(FoodSearchCache.decodeProduct(controlName))
+    }
+
+    @Test
+    fun cacheRejectsInvalidProductsAndDuplicateIdentities() {
+        val invalid = product().copy(caloriesPer100 = Double.NaN)
+        val sameBarcode = listOf(product("first"), product("second"))
+
+        assertFalse(FoodSearchCache.put("nieprawidlowy", listOf(invalid), nowMillis = 1_000L))
+        assertFalse(FoodSearchCache.put("duplikat", sameBarcode, nowMillis = 1_000L))
+        assertNull(FoodSearchCache.get("nieprawidlowy", nowMillis = 2_000L))
+    }
+
+    @Test
+    fun queryNormalizationDropsControlCharactersAndCollapsesWhitespace() {
+        FoodSearchCache.clear()
+        FoodSearchCache.put("  Łosoś\\u0000   wędzony  ", listOf(product()), nowMillis = 1_000L)
+
+        assertEquals(listOf(product()), FoodSearchCache.get("losos wedzony", nowMillis = 2_000L))
+        assertEquals(1, FoodSearchCache.size())
+    }
 }
