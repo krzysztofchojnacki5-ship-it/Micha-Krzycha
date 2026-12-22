@@ -33,4 +33,34 @@ class DailyNutritionCalculatorTest {
         assertEquals(100, summary.calories.remainingPercent)
         assertEquals(0, summary.calories.consumedPercent)
     }
+    @Test
+    fun roundsDailyPercentagesInsteadOfAlwaysTruncatingThem() {
+        val summary = DailyNutritionCalculator.calculate(
+            listOf(FoodEntry("almost", FoodProduct("almost", "Produkt", 1999.0, 0.0, 0.0, 0.0), 100.0, MealType.BREAKFAST)),
+            DailyGoals(2000, 100.0, 100.0, 100.0)
+        )
+
+        assertEquals(100, summary.calories.consumedPercent)
+        assertEquals(0, summary.calories.remainingPercent)
+    }
+
+    @Test
+    fun mealBreakdownKeepsAllSlotsAndUsesGroupedTotals() {
+        val breakfast = FoodEntry(
+            "breakfast", FoodProduct("b", "Śniadanie", 200.0, 10.0, 5.0, 20.0),
+            100.0, MealType.BREAKFAST
+        )
+        val lunch = FoodEntry(
+            "lunch", FoodProduct("l", "Obiad", 300.0, 20.0, 10.0, 30.0),
+            100.0, MealType.LUNCH
+        )
+
+        val breakdown = DailyNutritionCalculator.breakdownByMeal(listOf(breakfast, lunch))
+
+        assertEquals(MealType.values().toList(), breakdown.map { it.meal })
+        assertEquals(200.0, breakdown.first { it.meal == MealType.BREAKFAST }.totals.caloriesKcal, 0.001)
+        assertEquals(300.0, breakdown.first { it.meal == MealType.LUNCH }.totals.caloriesKcal, 0.001)
+        assertEquals(0.0, breakdown.first { it.meal == MealType.DINNER }.totals.caloriesKcal, 0.001)
+    }
+
 }
