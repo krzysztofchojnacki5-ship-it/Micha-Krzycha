@@ -1582,6 +1582,8 @@ private fun FoodCatalog(
                 onValueChange = {
                     search = it.take(100)
                     suggestedIngredientName = null
+                    suggestedAmountForSelection = null
+                    pendingSuggestedIngredient = null
                     // A product search should not silently inherit filters from category browsing.
                     if (it.isNotBlank()) {
                         favoritesOnly = false
@@ -2466,7 +2468,9 @@ private fun FoodCatalog(
                                 lastUsedAmount = nutritionAmount
                                 selectedProduct = null
                                 if (keepBuildingMeal) {
-                                    pendingSuggestedIngredient?.let { ingredientName ->
+                                    pendingSuggestedIngredient?.takeIf { ingredientName ->
+                                        MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, product.name)
+                                    }?.let { ingredientName ->
                                         completedSuggestedIngredients = completedSuggestedIngredients + ingredientName
                                     }
                                     pendingSuggestedIngredient = null
@@ -2488,7 +2492,7 @@ private fun FoodCatalog(
                     },
                     confirmButton = {},
                     dismissButton = {
-                        TextButton(onClick = { selectedProduct = null }, enabled = !isAddingEntry) { Text("Anuluj") }
+                        TextButton(onClick = { selectedProduct = null; suggestedAmountForSelection = null; pendingSuggestedIngredient = null }, enabled = !isAddingEntry) { Text("Anuluj") }
                     },
                     containerColor = ForestCard
                 )
