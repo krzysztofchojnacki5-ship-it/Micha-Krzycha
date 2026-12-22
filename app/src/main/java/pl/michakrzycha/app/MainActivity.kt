@@ -1635,6 +1635,9 @@ private fun FoodCatalog(
     var skippedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var draftMealEntries by remember { mutableStateOf<List<FoodEntry>>(emptyList()) }
+    var editingDraftEntry by remember { mutableStateOf<FoodEntry?>(null) }
+    var draftEditAmount by remember { mutableStateOf("") }
+    var draftEditError by remember { mutableStateOf<String?>(null) }
     var pendingSuggestedIngredient by remember { mutableStateOf<String?>(null) }
     var isAddingSuggestedIngredient by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("100") }
@@ -1657,6 +1660,19 @@ private fun FoodCatalog(
     var isAddingEntry by remember { mutableStateOf(false) }
     var lastAddAttemptAt by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
+    fun changeSuggestionServings(nextServings: Int) {
+        val next = nextServings.coerceIn(1, 20)
+        val current = suggestionServings
+        if (next == current) return
+        val factor = next.toDouble() / current.toDouble()
+        val scaled = draftMealEntries.map { entry ->
+            val nextAmount = entry.amountGrams * factor
+            if (!nextAmount.isFinite() || nextAmount !in 0.000001..100000.0) return
+            entry.copy(amountGrams = nextAmount)
+        }
+        draftMealEntries = scaled
+        suggestionServings = next
+    }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineSearchTerm by remember { mutableStateOf<String?>(null) }
     var onlineLoading by remember { mutableStateOf(false) }
@@ -1930,11 +1946,11 @@ private fun FoodCatalog(
                 MealIngredientSuggestionEngine.templates.firstOrNull { it.id == templateId }?.let { template ->
                     Text("Liczba porcji dania", color = Pale, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { suggestionServings = (suggestionServings - 1).coerceAtLeast(1) }, enabled = suggestionServings > 1) { Text("−") }
+                        OutlinedButton(onClick = { changeSuggestionServings(suggestionServings - 1) }, enabled = suggestionServings > 1) { Text("−") }
                         Text("$suggestionServings", color = Color.White, fontWeight = FontWeight.Bold)
-                        OutlinedButton(onClick = { suggestionServings = (suggestionServings + 1).coerceAtMost(20) }, enabled = suggestionServings < 20) { Text("+") }
+                        OutlinedButton(onClick = { changeSuggestionServings(suggestionServings + 1) }, enabled = suggestionServings < 20) { Text("+") }
                     }
-                    Text("Ilości są orientacyjne i pozostają edytowalne przy dodawaniu produktu.", color = Pale, fontSize = 10.sp)
+                    Text("Zmiana liczby porcji proporcjonalnie przelicza już dodane składniki. Każdą ilość możesz też poprawić ręcznie.", color = Pale, fontSize = 10.sp)
                     val scaledIngredients = MealIngredientSuggestionEngine.scaledIngredients(template.title, suggestionServings)
                     scaledIngredients.forEach { ingredient ->
                         val skipped = ingredient.ingredientName in skippedSuggestedIngredients
@@ -2001,6 +2017,15 @@ private fun FoodCatalog(
                     ) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("PODGLĄD PRZYGOTOWYWANEGO DANIA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text(
+                                when {
+                                    draftMealEntries.isEmpty() -> "Brak składników — dodaj produkty z podpowiedzi lub wyszukiwarki."
+                                    completedSuggestedIngredients.size + skippedSuggestedIngredients.size >= template.ingredients.size -> "Skład gotowy do sprawdzenia i zapisu."
+                                    else -> "Danie częściowo przygotowane — możesz uzupełnić brakujące składniki."
+                                },
+                                color = if (draftMealEntries.isEmpty()) Color(0xFFFFB36B) else Pale,
+                                fontSize = 11.sp
+                            )
                             Text("${draftMealEntries.size} składników · ${completedSuggestedIngredients.size} uzupełnionych · ${skippedSuggestedIngredients.size} pominiętych", color = Pale, fontSize = 11.sp)
                             Text("${draftCalories.toInt()} kcal · B ${formatAmount(draftProtein)} g · T ${formatAmount(draftFat)} g · W ${formatAmount(draftCarbs)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             draftMealEntries.forEach { draftEntry ->
@@ -2015,6 +2040,11 @@ private fun FoodCatalog(
                                         fontSize = 10.sp,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    TextButton(onClick = {
+                                        editingDraftEntry = draftEntry
+                                        draftEditAmount = formatAmount(draftEntry.amountGrams)
+                                        draftEditError = null
+                                    }) { Text("Edytuj") }
                                     TextButton(onClick = {
                                         draftMealEntries = draftMealEntries.filterNot { it.id == draftEntry.id }
                                         completedSuggestedIngredients = completedSuggestedIngredients.filterNot { ingredientName ->
@@ -2043,6 +2073,8 @@ private fun FoodCatalog(
                                                 } else {
                                                     message = "Nie udało się zapisać dania. Składniki pozostały w podglądzie — spróbuj ponownie."
                                                 }
+                                            } catch (error: Exception) {
+                                                message = "Błąd zapisu dania: ${error.message ?: "spróbuj ponownie"}"
                                             } finally {
                                                 isAddingSuggestedIngredient = false
                                             }
@@ -2052,6 +2084,40 @@ private fun FoodCatalog(
                                 enabled = draftMealEntries.isNotEmpty() && !isAddingSuggestedIngredient,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(if (isAddingSuggestedIngredient) "Zapisywanie…" else "Zapisz całe danie do dziennika") }
+                            editingDraftEntry?.let { draftEntry ->
+                                AlertDialog(
+                                    onDismissRequest = { editingDraftEntry = null },
+                                    title = { Text("Zmień ilość składnika") },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text(draftEntry.product.name)
+                                            OutlinedTextField(
+                                                value = draftEditAmount,
+                                                onValueChange = { draftEditAmount = normalizeDecimalInput(it); draftEditError = null },
+                                                label = { Text("Ilość (${if (draftEntry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"})") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                singleLine = true
+                                            )
+                                            draftEditError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp) }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            val amountValue = draftEditAmount.toDoubleOrNullFlexible()
+                                            if (amountValue == null || !amountValue.isFinite() || amountValue !in 0.000001..100000.0) {
+                                                draftEditError = "Wpisz ilość większą od zera (maks. 100 000)."
+                                            } else {
+                                                draftMealEntries = draftMealEntries.map { current ->
+                                                    if (current.id == draftEntry.id) current.copy(amountGrams = amountValue) else current
+                                                }
+                                                editingDraftEntry = null
+                                            }
+                                        }) { Text("Zapisz ilość") }
+                                    },
+                                    dismissButton = { TextButton(onClick = { editingDraftEntry = null }) { Text("Anuluj") } },
+                                    containerColor = ForestCard
+                                )
+                            }
                         }
                     }
                 }
