@@ -228,16 +228,42 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     LaunchedEffect(historyDays, goals, historyRefresh) {
         val through = LocalDate.now()
         val from = through.minusDays((historyDays - 1).toLong())
-        val grouped = database.getEntriesBetweenDates(from.toString(), through.toString())
-            .mapKeys { (date, _) -> LocalDate.parse(date) }
-        historySummary = NutritionHistoryCalculator.summarize(grouped, from, through, goals)
+        try {
+            // Read the journal on the IO dispatcher; aggregate the result away from the UI thread.
+            val grouped = withContext(Dispatchers.IO) {
+                database.getEntriesBetweenDates(from.toString(), through.toString())
+                    .mapKeys { (date, _) -> LocalDate.parse(date) }
+            }
+            val calculated = withContext(Dispatchers.Default) {
+                NutritionHistoryCalculator.summarize(grouped, from, through, goals)
+            }
+            historySummary = calculated
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            foodAddFeedback = "Nie udało się odświeżyć historii: ${error.message ?: "błąd odczytu"}"
+        }
     }
 
     LaunchedEffect(selectedDate) {
+        val requestedDate = selectedDate
         entries.clear()
-        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-        previousDayEntriesCount = database.getEntriesForDate(selectedDate.minusDays(1).toString()).size
         copyDayMessage = null
+        try {
+            // Both date queries run together off the main thread. LaunchedEffect cancellation
+            // prevents an older date request from replacing the currently selected day.
+            val dayData = withContext(Dispatchers.IO) {
+                database.getEntriesForDate(requestedDate.toString()) to
+                    database.getEntriesForDate(requestedDate.minusDays(1).toString()).size
+            }
+            entries.clear()
+            entries.addAll(dayData.first)
+            previousDayEntriesCount = dayData.second
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            foodAddFeedback = "Nie udało się wczytać dziennika: ${error.message ?: "błąd odczytu"}"
+        }
     }
 
     LaunchedEffect(recentlyDeletedEntry) {
