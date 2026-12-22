@@ -1040,7 +1040,8 @@ class FoodDatabaseHelper(context: Context) :
             TABLE_ENTRIES,
             arrayOf(
                 "id", "meal", "product_id", "product_name", "calories_per_100",
-                "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml"
+                "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml",
+                "(SELECT nutrient_profile_json FROM food_products WHERE food_products.id = food_entries.product_id)"
             ),
             "entry_date = ?", arrayOf(date), null, null, "rowid ASC"
         ).use { cursor ->
@@ -1056,7 +1057,8 @@ class FoodDatabaseHelper(context: Context) :
                         fatPer100 = cursor.getDouble(6),
                         carbohydratesPer100 = cursor.getDouble(7),
                         nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(9)) }.getOrDefault(NutritionBasis.GRAMS),
-                        densityGramsPerMl = if (cursor.isNull(10)) null else cursor.getDouble(10)
+                        densityGramsPerMl = if (cursor.isNull(10)) null else cursor.getDouble(10),
+                        nutrientProfile = decodeNutrientProfile(cursor.getString(11))
                     )
                     add(FoodEntry(cursor.getString(0), product, cursor.getDouble(8), meal))
                 }

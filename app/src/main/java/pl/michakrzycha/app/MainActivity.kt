@@ -332,6 +332,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
     }
     val summary = DailyNutritionCalculator.calculate(entries, goals)
+    val mineralSummary = DailyMineralCalculator.calculate(entries)
     val totals = summary.totals
 
     fun adjustEntryAmount(entry: FoodEntry, delta: Double) {
@@ -549,6 +550,29 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 MacroCard("BIAŁKO", summary.protein, Modifier.weight(1f))
                 MacroCard("TŁUSZCZE", summary.fat, Modifier.weight(1f))
                 MacroCard("WĘGLOWODANY", summary.carbohydrates, Modifier.weight(1f))
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("POTAS I SÓD", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val potassiumText = mineralSummary.potassiumMg?.let { "${it.toInt()} / 3510 mg" } ?: "Brak danych w produktach"
+                    val sodiumText = mineralSummary.sodiumMg?.let { "${it.toInt()} / 2000 mg" } ?: "Brak danych w produktach"
+                    Text("Potas: $potassiumText", color = Color.White, fontSize = 12.sp)
+                    Text("Sód: $sodiumText", color = Color.White, fontSize = 12.sp)
+                    Text(
+                        "Sól z sodu: ${mineralSummary.saltEquivalentGrams?.let { String.format(Locale("pl", "PL"), "%.2f g", it) } ?: "brak danych"} / 5 g",
+                        color = Pale, fontSize = 11.sp
+                    )
+                    Text(
+                        "Potas/sód: ${mineralSummary.potassiumToSodiumMassRatio?.let { String.format(Locale("pl", "PL"), "%.2f", it) } ?: "nie można obliczyć"}",
+                        color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Pokrycie danych: potas ${mineralSummary.potassiumCoveragePercent}% · sód ${mineralSummary.sodiumCoveragePercent}%. Brakujące wartości nie są liczone jako zero.",
+                        color = Pale, fontSize = 10.sp
+                    )
+                }
             }
         }
                     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
