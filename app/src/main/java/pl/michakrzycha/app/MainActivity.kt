@@ -3261,7 +3261,7 @@ private fun FoodCatalog(
                                 amount = formatAmount(preset)
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("${preset}${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp) }
+                        ) { Text("${formatAmount(preset)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp) }
                     }
                 }
                 if (householdMeasures.isNotEmpty()) {
