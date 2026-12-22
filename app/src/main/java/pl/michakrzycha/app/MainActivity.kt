@@ -1472,9 +1472,33 @@ private fun UserProfileCard(
                 Text("Uzupełnij dane profilu, aby obliczyć BMI i orientacyjne zapotrzebowanie.", color = Pale, fontSize = 12.sp)
             }
             if (expanded) {
-                OutlinedTextField(weight, { weight = normalizeDecimalInput(it) }, label = { Text("Waga (kg)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(age, { age = it.filter(Char::isDigit).take(3) }, label = { Text("Wiek (lata)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(height, { height = normalizeDecimalInput(it) }, label = { Text("Wzrost (cm)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = normalizeDecimalInput(it) },
+                    label = { Text("Waga (kg)", color = Pale) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = age,
+                    onValueChange = { age = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Wiek (lata)", color = Pale) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = height,
+                    onValueChange = { height = normalizeDecimalInput(it) },
+                    label = { Text("Wzrost (cm)", color = Pale) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
                 Text("Płeć używana we wzorze metabolicznym", color = Pale, fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { sex = BiologicalSex.FEMALE }) { Text(if (sex == BiologicalSex.FEMALE) "✓ Kobieta" else "Kobieta") }
@@ -2324,6 +2348,7 @@ private fun FoodCatalog(
             ) {
                 visibleProducts.take(10).forEach { local ->
                     DropdownMenuItem(
+                        modifier = Modifier.fillMaxWidth().background(ForestCard),
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
