@@ -1767,6 +1767,7 @@ private fun FoodCatalog(
     var portionName by remember { mutableStateOf("") }
     var isAddingEntry by remember { mutableStateOf(false) }
     var isSelectingOnlineProduct by remember { mutableStateOf(false) }
+    var isUpdatingEditedProduct by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     fun changeDraftMeal(meal: MealType) {
@@ -3150,7 +3151,19 @@ private fun FoodCatalog(
                         }
                         Text("USTAW ILOŚĆ", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
+                    OutlinedButton(
+                        onClick = {
+                            amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                            scope.launch {
+                                val rememberedAmount = withContext(Dispatchers.IO) {
+                                    database.getLastUsedAmount(product.id)
+                                }
+                                if (selectedProduct?.id == product.id && amountMode != "piece") {
+                                    amount = rememberedAmount?.let(::formatAmount) ?: "100"
+                                }
+                            }
+                        }
+                    ) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
                     OutlinedButton(onClick = {
                         amountMode = "piece"
                         amount = "1"
@@ -3394,16 +3407,35 @@ private fun FoodCatalog(
                             AddProductForm(
                                 initialProduct = product,
                                 onSave = { updated ->
-                                    if (database.updateProduct(updated)) {
-                                        onProductsChanged()
-                                        editingProduct = null
-                                        if (selectedProduct?.id == updated.id) {
-                                            selectedProduct = updated
-                                            amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                            amount = database.getLastUsedAmount(updated.id)?.let(::formatAmount) ?: "100"
+                                    if (!isUpdatingEditedProduct) {
+                                        scope.launch {
+                                            isUpdatingEditedProduct = true
+                                            try {
+                                                val result = withContext(Dispatchers.IO) {
+                                                    val saved = database.updateProduct(updated)
+                                                    val refreshed = if (saved) database.getAllProducts() else null
+                                                    val rememberedAmount = if (saved) database.getLastUsedAmount(updated.id) else null
+                                                    Triple(saved, refreshed, rememberedAmount)
+                                                }
+                                                if (result.first) {
+                                                    result.second?.let { onProductsChanged(it) }
+                                                    editingProduct = null
+                                                    if (selectedProduct?.id == updated.id) {
+                                                        selectedProduct = updated
+                                                        amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                                        amount = result.third?.let(::formatAmount) ?: "100"
+                                                    }
+                                                    message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
+                                                } else {
+                                                    message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
+                                                }
+                                            } catch (error: Exception) {
+                                                message = "Błąd aktualizacji produktu: ${error.message ?: "błąd bazy"}"
+                                            } finally {
+                                                isUpdatingEditedProduct = false
+                                            }
                                         }
-                                        message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
-                                    } else message = "Nie udało się zaktualizować produktu lub nazwa jest już zajęta."
+                                    }
                                 }
                             )
                         }
