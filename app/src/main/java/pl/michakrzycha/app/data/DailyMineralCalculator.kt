@@ -9,6 +9,8 @@ data class DailyMineralSummary(
     val sodiumMg: Double?,
     val saltEquivalentGrams: Double?,
     val potassiumToSodiumMassRatio: Double?,
+    /** Sodium-to-potassium ratio by amount of substance (mmol/mmol), not by mass. */
+    val sodiumToPotassiumMolarRatio: Double?,
     val entriesWithPotassium: Int,
     val entriesWithSodium: Int,
     val totalEntries: Int
@@ -23,6 +25,8 @@ object DailyMineralCalculator {
     const val POTASSIUM_REFERENCE_MG = 3510.0
     const val SODIUM_MAXIMUM_MG = 2000.0
     const val SALT_MAXIMUM_GRAMS = 5.0
+    private const val SODIUM_MOLAR_MASS_MG_PER_MMOL = 22.989769
+    private const val POTASSIUM_MOLAR_MASS_MG_PER_MMOL = 39.0983
 
     fun calculate(entries: List<FoodEntry>): DailyMineralSummary {
         var potassium = 0.0
@@ -51,6 +55,9 @@ object DailyMineralCalculator {
             saltEquivalentGrams = sodiumTotal?.let { it * 2.5 / 1000.0 },
             potassiumToSodiumMassRatio = if (potassiumTotal != null && sodiumTotal != null && sodiumTotal > 0.0)
                 potassiumTotal / sodiumTotal else null,
+            sodiumToPotassiumMolarRatio = if (potassiumTotal != null && sodiumTotal != null && potassiumTotal > 0.0)
+                (sodiumTotal / SODIUM_MOLAR_MASS_MG_PER_MMOL) /
+                    (potassiumTotal / POTASSIUM_MOLAR_MASS_MG_PER_MMOL) else null,
             entriesWithPotassium = potassiumCount,
             entriesWithSodium = sodiumCount,
             totalEntries = entries.size
