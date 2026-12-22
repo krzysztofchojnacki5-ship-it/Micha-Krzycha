@@ -2240,6 +2240,18 @@ private fun FoodCatalog(
                                     )
                                     OutlinedButton(
                                         onClick = {
+                                            draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, -1.0)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                    ) { Text("−1", fontSize = 9.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, 1.0)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                    ) { Text("+1", fontSize = 9.sp) }
+                                    OutlinedButton(
+                                        onClick = {
                                             draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, -5.0)
                                         },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
