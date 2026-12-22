@@ -2240,6 +2240,18 @@ private fun FoodCatalog(
                                     )
                                     OutlinedButton(
                                         onClick = {
+                                            draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, -5.0)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                    ) { Text("−5", fontSize = 9.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, 5.0)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                    ) { Text("+5", fontSize = 9.sp) }
+                                    OutlinedButton(
+                                        onClick = {
                                             draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, -10.0)
                                         },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 0.dp)
@@ -2268,8 +2280,9 @@ private fun FoodCatalog(
                             Button(
                                 onClick = {
                                     val entriesToSave = draftMealEntries.toList()
-                                    if (entriesToSave.isEmpty()) {
-                                        message = "Dodaj przynajmniej jeden składnik przed zapisaniem dania."
+                                    val validationError = DraftMealOperations.validationError(entriesToSave)
+                                    if (validationError != null) {
+                                        message = validationError
                                     } else {
                                         scope.launch {
                                             isAddingSuggestedIngredient = true
