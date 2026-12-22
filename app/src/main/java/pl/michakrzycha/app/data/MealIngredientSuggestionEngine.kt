@@ -49,7 +49,7 @@ object MealIngredientSuggestionEngine {
             title = "Filet z kurczaka w panierce na maśle",
             aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy", "filet panierowany", "filet w panierce", "filet z kurczaka w panierce", "piers z kurczaka panierowana"),
             ingredients = listOf(
-                item("Pierś z kurczaka", 200.0, "mięso — masa surowa"),
+                item("Pierś z kurczaka smażona bez panierki (bez tłuszczu)", 150.0, "mięso — masa po obróbce"),
                 item("Jajko", 30.0, "panierka"),
                 item("Bułka tarta", 25.0, "panierka"),
                 item("Mąka pszenna", 10.0, "panierka"),
@@ -61,7 +61,7 @@ object MealIngredientSuggestionEngine {
             title = "Filet z kurczaka bez panierki na maśle",
             aliases = setOf("filet z kurczaka", "piers z kurczaka", "kurczak bez panierki", "filet w przyprawach", "piers w przyprawach", "kurczak na masle"),
             ingredients = listOf(
-                item("Pierś z kurczaka", 200.0, "mięso — masa surowa"),
+                item("Pierś z kurczaka smażona bez panierki (bez tłuszczu)", 150.0, "mięso — masa po obróbce"),
                 item("Masło", 30.0, "smażenie"),
                 item("Papryka słodka", 1.0, "przyprawa"),
                 item("Czosnek", 2.0, "przyprawa"),
@@ -86,7 +86,7 @@ object MealIngredientSuggestionEngine {
             aliases = setOf("kurczak z ziemniakami", "ziemniaki i kurczak"),
             ingredients = listOf(
                 item("Ziemniaki", 250.0, "dodatek skrobiowy"),
-                item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
+                item("Pierś z kurczaka smażona bez panierki (bez tłuszczu)", 135.0, "mięso — masa po obróbce"),
                 item("Olej rzepakowy", 5.0, "smażenie"),
                 item("Surówka", 100.0, "warzywa")
             )
@@ -108,7 +108,7 @@ object MealIngredientSuggestionEngine {
             aliases = setOf("kurczak z ryzem", "ryz i kurczak"),
             ingredients = listOf(
                 item("Ryż", 75.0, "waga przed gotowaniem"),
-                item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
+                item("Pierś z kurczaka smażona bez panierki (bez tłuszczu)", 135.0, "mięso — masa po obróbce"),
                 item("Brokuł", 100.0, "warzywo"),
                 item("Olej rzepakowy", 5.0, "smażenie")
             )
@@ -119,7 +119,7 @@ object MealIngredientSuggestionEngine {
             aliases = setOf("kurczak z makaronem", "makaron i kurczak"),
             ingredients = listOf(
                 item("Makaron", 80.0, "waga przed gotowaniem"),
-                item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
+                item("Pierś z kurczaka smażona bez panierki (bez tłuszczu)", 135.0, "mięso — masa po obróbce"),
                 item("Pomidor", 100.0, "warzywo"),
                 item("Oliwa z oliwek", 5.0, "smażenie")
             )
@@ -150,7 +150,7 @@ object MealIngredientSuggestionEngine {
             title = "Jajecznica na maśle",
             aliases = setOf("jajecznica", "jajecznica z cebula", "jajka na jajecznice"),
             ingredients = listOf(
-                item("Jajko", 110.0, "2 jajka — masa bez skorupek"),
+                item("Jajecznica bez dodatku tłuszczu", 100.0, "2 jajka po obróbce — bez masła"),
                 item("Masło", 5.0, "smażenie"),
                 item("Cebula", 20.0, "dodatek"),
                 item("Chleb", 35.0, "pieczywo")
@@ -184,7 +184,7 @@ object MealIngredientSuggestionEngine {
             title = "Jajko sadzone na maśle",
             aliases = setOf("jajko sadzone", "jajka sadzone", "sadzone na masle", "jajko na masle"),
             ingredients = listOf(
-                item("Jajko", 60.0, "główna porcja"),
+                item("Jajko sadzone bez dodatku tłuszczu", 55.0, "jajko po obróbce — bez masła"),
                 item("Masło", 5.0, "smażenie"),
                 item("Sól", 0.3, "przyprawa")
             )

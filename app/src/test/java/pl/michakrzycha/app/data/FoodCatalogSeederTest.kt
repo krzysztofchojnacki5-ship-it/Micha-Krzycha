@@ -63,6 +63,19 @@ class FoodCatalogSeederTest {
         assertEquals(84.0, byId.getValue("seed-platki-kukurydziane").carbohydratesPer100, 0.001)
     }
 
+
+    @Test
+    fun cookedEggAndChickenVariantsAreSeparateFromRawProducts() {
+        val byId = FoodCatalogSeeder.starterProducts.associateBy { it.id }
+        assertEquals(143.0, byId.getValue("seed-egg").caloriesPer100, 0.001)
+        assertEquals(155.0, byId.getValue("seed-egg-boiled").caloriesPer100, 0.001)
+        assertEquals(196.0, byId.getValue("seed-egg-fried-no-fat").caloriesPer100, 0.001)
+        assertEquals(120.0, byId.getValue("seed-chicken").caloriesPer100, 0.001)
+        assertEquals(151.0, byId.getValue("seed-chicken-boiled").caloriesPer100, 0.001)
+        assertEquals(165.0, byId.getValue("seed-chicken-pan-cooked").caloriesPer100, 0.001)
+        assertEquals(165.0, byId.getValue("seed-chicken-baked").caloriesPer100, 0.001)
+    }
+
     @Test
     fun milkUsesMillilitersAndExplicitDensity() {
         val milk = FoodCatalogSeeder.starterProducts.single { it.id == "seed-milk" }

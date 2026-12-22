@@ -10,8 +10,14 @@ object FoodCatalogSeeder {
         FoodProduct("seed-$id", name, kcal, protein, fat, carbs, piece)
 
     val starterProducts = listOf(
-        food("egg", "Jajko całe", 143.0, 12.6, 9.5, 0.7, 55.0),
+        food("egg", "Jajko całe (surowe)", 143.0, 12.6, 9.5, 0.7, 55.0),
+        food("egg-boiled", "Jajko gotowane", 155.0, 12.6, 10.6, 1.1, 55.0),
+        food("egg-fried-no-fat", "Jajko sadzone bez dodatku tłuszczu", 196.0, 13.6, 14.8, 0.8, 60.0),
+        food("scrambled-eggs-no-fat", "Jajecznica bez dodatku tłuszczu", 149.0, 10.0, 11.0, 1.6),
         food("chicken", "Pierś z kurczaka (surowa)", 120.0, 22.5, 2.6, 0.0),
+        food("chicken-boiled", "Pierś z kurczaka gotowana", 151.0, 29.0, 3.2, 0.0),
+        food("chicken-pan-cooked", "Pierś z kurczaka smażona bez panierki (bez tłuszczu)", 165.0, 31.0, 3.6, 0.0),
+        food("chicken-baked", "Pierś z kurczaka pieczona", 165.0, 31.0, 3.6, 0.0),
         food("rice", "Ryż biały (suchy)", 360.0, 7.0, 0.7, 78.0),
         food("quark", "Twaróg półtłusty", 133.0, 18.7, 4.7, 3.7),
         food("oats", "Płatki owsiane", 366.0, 13.5, 7.0, 58.0),
