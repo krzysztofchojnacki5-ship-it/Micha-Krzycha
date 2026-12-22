@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DraftMealOperations
 import pl.michakrzycha.app.data.QuickAddAmountResolver
+import pl.michakrzycha.app.data.QuickAmountPresetCatalog
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
