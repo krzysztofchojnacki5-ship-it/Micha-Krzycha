@@ -74,17 +74,27 @@ object FoodProductSearchRanking {
         val searchable = normalize(listOfNotNull(product.name, product.brand, product.stores).joinToString(" "))
         if (searchable.isBlank()) return Int.MIN_VALUE
         val words = searchable.split(' ')
+        val brand = normalize(product.brand.orEmpty())
+        val retailer = normalize(product.stores.orEmpty())
+        val brandExact = brand == query
+        val retailerExact = retailer == query
         var score = when {
-            name == query -> 1000
-            name.startsWith(query) -> 800
-            name.contains(query) -> 650
-            normalize(product.brand.orEmpty()) == query -> 750
-            normalize(product.stores.orEmpty()).split(" ").containsAll(query.split(" ")) -> 700
+            name == query -> 1200
+            name.startsWith(query) -> 1000
+            name.contains(query) -> 850
+            brandExact -> 800
+            retailerExact -> 780
+            brand.startsWith(query) -> 740
+            retailer.startsWith(query) -> 720
             else -> 0
         }
         val matched = terms.count { term -> words.any { it == term } }
+        val metadataMatched = terms.count { term ->
+            brand.split(" ").contains(term) || retailer.split(" ").contains(term)
+        }
         score += matched * 100
-        if (terms.isNotEmpty() && matched == terms.size) score += 150
+        score += metadataMatched * 45
+        if (terms.isNotEmpty() && matched + metadataMatched == terms.size) score += 180
         if (terms.any { term -> words.any { it.startsWith(term) } }) score += 40
         return score
     }

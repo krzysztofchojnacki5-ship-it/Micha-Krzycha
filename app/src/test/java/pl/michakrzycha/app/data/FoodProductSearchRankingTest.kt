@@ -97,6 +97,22 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun exactBrandOrRetailerMatchRanksAboveIncidentalNameSubstring() {
+        val incidental = FoodProduct("incidental", "Pilosowy deser", 100.0, 5.0, 3.0, 10.0)
+        val brandMatch = FoodProduct("brand", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0, brand = "Pilos")
+        assertEquals("brand", FoodProductSearchRanking.rank(listOf(incidental, brandMatch), "Pilos").first().id)
+
+        val retailerMatch = FoodProduct("retailer", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0, stores = "Lidl")
+        assertEquals("retailer", FoodProductSearchRanking.rank(listOf(incidental, retailerMatch), "Lidl").first().id)
+    }
+
+    @Test
+    fun multiWordQueriesMatchProductTokensRegardlessOfOrder() {
+        val product = FoodProduct("p", "Jogurt naturalny wysokobiałkowy", 65.0, 10.0, 1.0, 4.0)
+        assertEquals(listOf(product), FoodProductSearchRanking.rank(listOf(product), "wysokobiałkowy jogurt"))
+    }
+
+    @Test
     fun retailerVariantsWithSameNameAndDifferentBrandsAreNotCollapsed() {
         val lidl = FoodProduct("lidl", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0, brand = "Pilos", stores = "Lidl")
         val biedronka = FoodProduct("biedronka", "Jogurt naturalny", 61.0, 4.1, 2.1, 6.1, brand = "Mleczna Dolina", stores = "Biedronka")
