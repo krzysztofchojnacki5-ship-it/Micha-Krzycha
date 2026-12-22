@@ -163,6 +163,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
     var isDeletingEntry by remember { mutableStateOf(false) }
     var recentlyDeletedEntry by remember { mutableStateOf<Pair<FoodEntry, LocalDate>?>(null) }
+    var isRestoringDeletedEntry by remember { mutableStateOf(false) }
     var editAmount by remember { mutableStateOf("") }
     var editAmountError by remember { mutableStateOf<String?>(null) }
     var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
@@ -505,15 +506,19 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                                     val duplicate = entry.copy(id = UUID.randomUUID().toString())
                                                     val targetDate = selectedDate
                                                     templateScope.launch {
-                                                        val saved = withContext(Dispatchers.IO) {
-                                                            database.insertEntry(duplicate, targetDate.toString())
-                                                        }
-                                                        if (saved) {
-                                                            if (selectedDate == targetDate) entries.add(duplicate)
-                                                            historyRefresh++
-                                                            foodAddFeedback = "Powielono ${entry.product.name}: +${duplicate.caloriesKcal.toInt()} kcal."
-                                                        } else {
-                                                            foodAddFeedback = "Nie udało się powielić ${entry.product.name}."
+                                                        try {
+                                                            val saved = withContext(Dispatchers.IO) {
+                                                                database.insertEntry(duplicate, targetDate.toString())
+                                                            }
+                                                            if (saved) {
+                                                                if (selectedDate == targetDate) entries.add(duplicate)
+                                                                historyRefresh++
+                                                                foodAddFeedback = "Powielono ${entry.product.name}: +${duplicate.caloriesKcal.toInt()} kcal."
+                                                            } else {
+                                                                foodAddFeedback = "Nie udało się powielić ${entry.product.name}."
+                                                            }
+                                                        } catch (error: Exception) {
+                                                            foodAddFeedback = "Nie udało się powielić ${entry.product.name}: ${error.message ?: "błąd zapisu"}"
                                                         }
                                                     }
                                                 },
@@ -794,20 +799,29 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Usunięto: ${deletedEntry.product.name}", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
-                        recentlyDeletedEntry = null
-                        templateScope.launch {
-                            val restored = withContext(Dispatchers.IO) {
-                                database.insertEntry(deletedEntry, deletedDate.toString())
-                            }
-                            if (restored) {
-                                if (selectedDate == deletedDate) entries.add(deletedEntry)
-                                historyRefresh++
-                                foodAddFeedback = "Przywrócono ${deletedEntry.product.name} do dziennika."
-                            } else {
-                                foodAddFeedback = "Nie udało się przywrócić wpisu. Sprawdź dziennik."
+                        if (!isRestoringDeletedEntry) {
+                            isRestoringDeletedEntry = true
+                            recentlyDeletedEntry = null
+                            templateScope.launch {
+                                try {
+                                    val restored = withContext(Dispatchers.IO) {
+                                        database.insertEntry(deletedEntry, deletedDate.toString())
+                                    }
+                                    if (restored) {
+                                        if (selectedDate == deletedDate) entries.add(deletedEntry)
+                                        historyRefresh++
+                                        foodAddFeedback = "Przywrócono ${deletedEntry.product.name} do dziennika."
+                                    } else {
+                                        foodAddFeedback = "Nie udało się przywrócić wpisu. Sprawdź dziennik."
+                                    }
+                                } catch (error: Exception) {
+                                    foodAddFeedback = "Nie udało się przywrócić wpisu: ${error.message ?: "błąd zapisu"}"
+                                } finally {
+                                    isRestoringDeletedEntry = false
+                                }
                             }
                         }
-                    }) { Text("Cofnij") }
+                    }, enabled = !isRestoringDeletedEntry) { Text(if (isRestoringDeletedEntry) "Przywracanie…" else "Cofnij") }
                 }
             }
         }
@@ -834,6 +848,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                     foodAddFeedback = "Nie udało się usunąć wpisu. Spróbuj ponownie."
                                 }
                                 entryPendingDelete = null
+                            } catch (error: Exception) {
+                                foodAddFeedback = "Nie udało się usunąć wpisu: ${error.message ?: "błąd zapisu"}"
                             } finally {
                                 isDeletingEntry = false
                             }
@@ -895,6 +911,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                 } else {
                                     editAmountError = "Nie udało się zapisać zmiany. Spróbuj ponownie."
                                 }
+                            } catch (error: Exception) {
+                                editAmountError = "Nie udało się zapisać zmiany: ${error.message ?: "błąd zapisu"}"
                             } finally {
                                 isSavingEntryEdit = false
                             }
