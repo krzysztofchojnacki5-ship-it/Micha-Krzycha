@@ -400,34 +400,37 @@ class FoodDatabaseHelper(context: Context) :
      * The journal rowid breaks ties for entries recorded on the same date.
      */
     fun getLastUsedAmounts(productIds: Collection<String>): Map<String, Double> {
-        val ids = productIds.filter { it.isNotBlank() }.distinct().take(900)
+        val ids = productIds.filter { it.isNotBlank() }.distinct()
         if (ids.isEmpty()) return emptyMap()
-        val placeholders = ids.joinToString(",") { "?" }
-        val sql = """
-            SELECT entry.product_id, entry.amount
-            FROM $TABLE_ENTRIES AS entry
-            INNER JOIN (
-                SELECT product_id, MAX(entry_date) AS latest_date
-                FROM $TABLE_ENTRIES
-                WHERE product_id IN ($placeholders)
-                GROUP BY product_id
-            ) AS latest ON latest.product_id = entry.product_id
-                AND latest.latest_date = entry.entry_date
-            WHERE entry.rowid = (
-                SELECT MAX(same_day.rowid)
-                FROM $TABLE_ENTRIES AS same_day
-                WHERE same_day.product_id = entry.product_id
-                    AND same_day.entry_date = entry.entry_date
-            )
-        """.trimIndent()
-        return readableDatabase.rawQuery(sql, ids.toTypedArray()).use { cursor ->
-            buildMap {
+        val result = linkedMapOf<String, Double>()
+        // Stay below SQLite's bind-parameter limit without silently dropping later IDs.
+        ids.chunked(900).forEach { batch ->
+            val placeholders = batch.joinToString(",") { "?" }
+            val sql = """
+                SELECT entry.product_id, entry.amount
+                FROM $TABLE_ENTRIES AS entry
+                INNER JOIN (
+                    SELECT product_id, MAX(entry_date) AS latest_date
+                    FROM $TABLE_ENTRIES
+                    WHERE product_id IN ($placeholders)
+                    GROUP BY product_id
+                ) AS latest ON latest.product_id = entry.product_id
+                    AND latest.latest_date = entry.entry_date
+                WHERE entry.rowid = (
+                    SELECT MAX(same_day.rowid)
+                    FROM $TABLE_ENTRIES AS same_day
+                    WHERE same_day.product_id = entry.product_id
+                        AND same_day.entry_date = entry.entry_date
+                )
+            """.trimIndent()
+            readableDatabase.rawQuery(sql, batch.toTypedArray()).use { cursor ->
                 while (cursor.moveToNext()) {
                     val amount = cursor.getDouble(1)
-                    if (amount.isFinite() && amount > 0.0) put(cursor.getString(0), amount)
+                    if (amount.isFinite() && amount > 0.0) result[cursor.getString(0)] = amount
                 }
             }
         }
+        return result
     }
 
     /** Searches normalized name tokens in any order, supports exact barcodes and optional unit filtering. */

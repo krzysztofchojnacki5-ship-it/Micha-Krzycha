@@ -1526,7 +1526,7 @@ private fun FoodCatalog(
             if (requestId == onlineRequestId) onlineLoading = false
         }
     }
-    LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
+    LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts, suggestedProducts) {
         // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
         if (search.isNotBlank()) delay(120)
         val favoriteIds = if (favoritesOnly) withContext(Dispatchers.IO) {
@@ -1542,7 +1542,7 @@ private fun FoodCatalog(
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }.take(50)
             } else if (search.isBlank() && !showAllProducts) {
-                database.getSuggestedProducts(12).filter { product ->
+                suggestedProducts.take(12).filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
