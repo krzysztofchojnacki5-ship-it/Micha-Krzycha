@@ -47,7 +47,7 @@ object MealIngredientSuggestionEngine {
         MealSuggestionTemplate(
             id = "breaded_chicken_butter",
             title = "Filet z kurczaka w panierce na maśle",
-            aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy", "filet panierowany", "filet w panierce"),
+            aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy", "filet panierowany", "filet w panierce", "filet z kurczaka w panierce", "piers z kurczaka panierowana"),
             ingredients = listOf(
                 item("Pierś z kurczaka", 200.0, "mięso — masa surowa"),
                 item("Jajko", 30.0, "panierka"),
@@ -122,6 +122,27 @@ object MealIngredientSuggestionEngine {
                 item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
                 item("Pomidor", 100.0, "warzywo"),
                 item("Oliwa z oliwek", 5.0, "smażenie")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "oatmeal_banana_skyr",
+            title = "Owsianka z bananem i skyrem",
+            aliases = setOf("owsianka banan skyr", "platki owsiane z bananem", "owsianka z bananem", "platki z bananem i skyrem"),
+            ingredients = listOf(
+                item("Płatki owsiane", 50.0, "waga przed przygotowaniem"),
+                item("Mleko 2%", 150.0, "płyn — mililitry"),
+                item("Banan", 60.0, "owoc — część jadalna"),
+                item("Skyr naturalny", 100.0, "źródło białka")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "quark_banana_bowl",
+            title = "Twaróg z bananem",
+            aliases = setOf("twarog z bananem", "twarog na slodko", "miska twarogu z bananem"),
+            ingredients = listOf(
+                item("Twaróg półtłusty", 150.0, "główne źródło białka"),
+                item("Banan", 80.0, "owoc — część jadalna"),
+                item("Jogurt naturalny 2%", 50.0, "dodatek — konsystencja")
             )
         ),
         MealSuggestionTemplate(
