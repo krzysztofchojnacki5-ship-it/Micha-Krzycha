@@ -146,6 +146,40 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
+            id = "scrambled_eggs_butter",
+            title = "Jajecznica na maśle",
+            aliases = setOf("jajecznica", "jajecznica z cebula", "jajka na jajecznice"),
+            ingredients = listOf(
+                item("Jajko", 110.0, "2 jajka — masa bez skorupek"),
+                item("Masło", 5.0, "smażenie"),
+                item("Cebula", 20.0, "dodatek"),
+                item("Chleb", 35.0, "pieczywo")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "tuna_salad",
+            title = "Sałatka z tuńczykiem",
+            aliases = setOf("salatka tunczyk", "salatka z tunczykiem", "tunczyk z warzywami"),
+            ingredients = listOf(
+                item("Tuńczyk w sosie własnym", 100.0, "po odsączeniu"),
+                item("Sałata", 40.0, "warzywo"),
+                item("Pomidor", 80.0, "warzywo"),
+                item("Ogórek", 80.0, "warzywo"),
+                item("Oliwa z oliwek", 5.0, "dressing")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "cottage_cheese_sandwich",
+            title = "Kanapka z serkiem wiejskim",
+            aliases = setOf("kanapka z serkiem wiejskim", "chleb z serkiem wiejskim", "serek wiejski na kanapce"),
+            ingredients = listOf(
+                item("Chleb", 70.0, "pieczywo"),
+                item("Serek wiejski", 100.0, "źródło białka"),
+                item("Pomidor", 30.0, "warzywo"),
+                item("Ogórek", 30.0, "warzywo")
+            )
+        ),
+        MealSuggestionTemplate(
             id = "fried_egg_butter",
             title = "Jajko sadzone na maśle",
             aliases = setOf("jajko sadzone", "jajka sadzone", "sadzone na masle", "jajko na masle"),

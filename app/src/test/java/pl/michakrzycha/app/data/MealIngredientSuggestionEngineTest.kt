@@ -141,6 +141,46 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun scrambledEggsSuggestionUsesTwoEggsAndSmallButterPortion() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajecznica z cebulą")
+        assertEquals(110.0, ingredients.first { it.ingredientName == "Jajko" }.amountGrams, 0.0)
+        assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
+        assertEquals(20.0, ingredients.first { it.ingredientName == "Cebula" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun tunaSaladUsesDrainedFishAndMeasuredVegetables() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("sałatka z tuńczykiem")
+        assertEquals(100.0, ingredients.first { it.ingredientName == "Tuńczyk w sosie własnym" }.amountGrams, 0.0)
+        assertEquals(80.0, ingredients.first { it.ingredientName == "Pomidor" }.amountGrams, 0.0)
+        assertEquals(5.0, ingredients.first { it.ingredientName == "Oliwa z oliwek" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun cottageCheeseSandwichUsesExistingOfflineDairyAndBread() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("kanapka z serkiem wiejskim")
+        assertEquals(100.0, ingredients.first { it.ingredientName == "Serek wiejski" }.amountGrams, 0.0)
+        assertEquals(70.0, ingredients.first { it.ingredientName == "Chleb" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun newEverydayMealsResolveAllIngredientsInOfflineCatalog() {
+        val catalog = FoodCatalogSeeder.starterProducts
+        listOf("jajecznica", "sałatka z tuńczykiem", "kanapka z serkiem wiejskim").forEach { dish ->
+            val ingredients = MealIngredientSuggestionEngine.editableIngredients(dish)
+            assertTrue("$dish powinno mieć komplet składników", ingredients.isNotEmpty())
+            ingredients.forEach { ingredient ->
+                assertTrue(
+                    "$dish: brak lokalnego produktu dla ${ingredient.ingredientName}",
+                    catalog.any { product ->
+                        MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, product.name)
+                    }
+                )
+            }
+        }
+    }
+
+    @Test
     fun friedEggOnButterHasSeparateEditableEggAndButterAmounts() {
         val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajko sadzone na maśle")
         assertEquals(3, ingredients.size)
