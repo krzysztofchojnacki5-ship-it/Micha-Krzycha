@@ -50,6 +50,23 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun newPotatoMealTemplatesResolveEveryIngredientFromOfflineCatalog() {
+        val catalog = FoodCatalogSeeder.starterProducts
+        listOf("kurczak z ziemniakami", "schab z ziemniakami").forEach { dish ->
+            val ingredients = MealIngredientSuggestionEngine.editableIngredients(dish)
+            assertTrue("$dish powinno mieć komplet składników", ingredients.isNotEmpty())
+            ingredients.forEach { ingredient ->
+                assertTrue(
+                    "$dish: brak lokalnego produktu dla ${ingredient.ingredientName}",
+                    catalog.any { product ->
+                        MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, product.name)
+                    }
+                )
+            }
+        }
+    }
+
+    @Test
     fun commonSeasoningAndSideDishNamesHaveSafeSearchAliases() {
         assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Papryka słodka", "Papryka słodka mielona"))
         assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Surówka", "Surówka warzywna bez sosu"))
