@@ -2789,11 +2789,18 @@ private fun FoodCatalog(
                                             MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, product.name)
                                         } == true
                                     }
-                                    amount = (matchedSuggestion ?: database.getLastUsedAmount(product.id) ?: 100.0).let(::formatAmount)
                                     suggestedAmountForSelection = null
                                     amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     unitWeight = product.unitWeightGrams?.toString() ?: ""
                                     message = null
+                                    scope.launch {
+                                        val rememberedAmount = withContext(Dispatchers.IO) {
+                                            database.getLastUsedAmount(product.id)
+                                        }
+                                        if (selectedProduct?.id == product.id) {
+                                            amount = (matchedSuggestion ?: rememberedAmount ?: 100.0).let(::formatAmount)
+                                        }
+                                    }
                                 },
                                 modifier = Modifier.weight(1.3f)
                             ) { Text("Wybierz do: ${selectedMeal.label}") }
