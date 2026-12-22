@@ -51,6 +51,42 @@ class HouseholdMeasureCatalogTest {
     }
 
     @Test
+    fun offersDirectMilliliterServingsForBeerAndCoffee() {
+        val beer = HouseholdMeasureCatalog.forLiquidProduct(
+            product("Piwo jasne", basis = NutritionBasis.MILLILITERS)
+        )
+        assertEquals(330.0, beer.first { it.label == "mała puszka / butelka" }.milliliters, 0.0)
+        assertEquals(500.0, beer.first { it.label == "szklanka piwa" }.milliliters, 0.0)
+
+        val coffee = HouseholdMeasureCatalog.forLiquidProduct(
+            product("Kawa czarna", basis = NutritionBasis.MILLILITERS)
+        )
+        assertEquals(150.0, coffee.first { it.label == "mała filiżanka" }.milliliters, 0.0)
+        assertEquals(250.0, coffee.first { it.label == "kubek kawy" }.milliliters, 0.0)
+    }
+
+    @Test
+    fun offersCommonMlServingsForTeaWaterAndSoftDrinks() {
+        assertEquals(250.0, HouseholdMeasureCatalog.forLiquidProduct(
+            product("Herbata", basis = NutritionBasis.MILLILITERS)
+        ).first { it.label == "kubek herbaty" }.milliliters, 0.0)
+        assertEquals(500.0, HouseholdMeasureCatalog.forLiquidProduct(
+            product("Woda mineralna", basis = NutritionBasis.MILLILITERS)
+        ).first { it.label == "mała butelka" }.milliliters, 0.0)
+        assertEquals(330.0, HouseholdMeasureCatalog.forLiquidProduct(
+            product("Napój cola", basis = NutritionBasis.MILLILITERS)
+        ).first { it.label == "puszka" }.milliliters, 0.0)
+    }
+
+    @Test
+    fun doesNotGuessDrinkVolumesForUnknownOrGramBasedProducts() {
+        assertTrue(HouseholdMeasureCatalog.forLiquidProduct(
+            product("Nieznany płyn", basis = NutritionBasis.MILLILITERS)
+        ).isEmpty())
+        assertTrue(HouseholdMeasureCatalog.forLiquidProduct(product("Kawa")).isEmpty())
+    }
+
+    @Test
     fun doesNotOfferGramMeasuresForMilliliterProductsWithoutDensityConversion() {
         assertTrue(HouseholdMeasureCatalog.forProduct(product("Oliwa", basis = NutritionBasis.MILLILITERS)).isEmpty())
     }
