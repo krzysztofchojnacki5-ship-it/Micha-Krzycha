@@ -1605,6 +1605,7 @@ private fun FoodCatalog(
                     }
                 }
             }
+            Box(Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = search,
                 onValueChange = {
@@ -1667,6 +1668,7 @@ private fun FoodCatalog(
                         }
                     )
                 }
+            }
             }
             if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
                 Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
