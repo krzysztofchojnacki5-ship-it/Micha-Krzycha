@@ -466,6 +466,15 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                 if (!keepCatalogOpen) selectedTab = "DZIENNIK"
                             }
                             saved
+                        },
+                        onAddMeal = { mealEntries ->
+                            val saved = database.insertEntriesAtomically(mealEntries, selectedDate.toString())
+                            if (saved) {
+                                entries.addAll(mealEntries)
+                                historyRefresh++
+                                products = database.getAllProducts()
+                            }
+                            saved
                         }
                     )
                 }
@@ -1292,7 +1301,8 @@ private fun FoodCatalog(
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
     onProductsChanged: () -> Unit,
-    onAddEntry: (FoodProduct, Double, Boolean) -> Boolean
+    onAddEntry: (FoodProduct, Double, Boolean) -> Boolean,
+    onAddMeal: (List<FoodEntry>) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
@@ -1554,8 +1564,17 @@ private fun FoodCatalog(
                                 skippedSuggestedIngredients = emptySet()
                                 completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
                                 pendingSuggestedIngredient = null
-                                val added = resolved.count { (ingredient, product) -> onAddEntry(product, ingredient.amountGrams, true) }
-                                message = if (added == resolved.size) "Dodano całe danie: ${template.title} (${resolved.size} składników)." else "Dodano $added z ${resolved.size} składników. Sprawdź dziennik i uzupełnij brakujące pozycje."
+                                val mealEntries = resolved.map { (ingredient, product) ->
+                                    FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
+                                }
+                                val saved = onAddMeal(mealEntries)
+                                if (saved) {
+                                    completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
+                                    message = "Dodano całe danie: ${template.title} (${mealEntries.size} składników)."
+                                } else {
+                                    completedSuggestedIngredients = emptySet()
+                                    message = "Nie udało się zapisać dania. Żaden składnik nie został dodany — spróbuj ponownie."
+                                }
                             } else {
                                 selectedIngredientTemplate = template.id
                                 skippedSuggestedIngredients = emptySet()
