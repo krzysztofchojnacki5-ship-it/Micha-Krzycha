@@ -1483,6 +1483,15 @@ private fun NutritionHistoryCard(
                     color = Pale, fontSize = 11.sp
                 )
                 Text(
+                    "Średnia w dniach z wpisami: ${summary.averageOnRecordedDays.caloriesKcal.toInt()} kcal · B ${formatAmount(summary.averageOnRecordedDays.proteinGrams)} g",
+                    color = Mint, fontSize = 11.sp
+                )
+                Text(
+                    "Cel białka osiągnięty: ${summary.daysAtOrAboveProteinTarget} dni" +
+                        (summary.proteinGoalHitPercentOfRecordedDays?.let { " · $it% zapisanych dni" } ?: ""),
+                    color = Pale, fontSize = 11.sp
+                )
+                Text(
                     "Cel kalorii osiągnięty: ${summary.daysAtOrAboveCalorieTarget} dni" +
                         (summary.calorieGoalHitPercentOfRecordedDays?.let { " · $it% zapisanych dni" } ?: ""),
                     color = Pale, fontSize = 11.sp

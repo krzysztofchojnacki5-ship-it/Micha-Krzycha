@@ -35,6 +35,35 @@ class NutritionHistoryCalculatorTest {
     }
 
     @Test
+    fun reportsProteinGoalAdherenceOnlyForRecordedDays() {
+        val first = LocalDate.of(2026, 12, 1)
+        val summary = NutritionHistoryCalculator.summarize(
+            entriesByDate = mapOf(
+                first to listOf(FoodEntry("a", FoodProduct("a", "A", 100.0, 25.0, 1.0, 2.0), 100.0, MealType.LUNCH)),
+                first.plusDays(2) to listOf(FoodEntry("b", FoodProduct("b", "B", 100.0, 15.0, 1.0, 2.0), 100.0, MealType.LUNCH))
+            ),
+            from = first,
+            through = first.plusDays(2),
+            goals = DailyGoals(200, 20.0, 70.0, 250.0)
+        )
+        assertEquals(1, summary.daysAtOrAboveProteinTarget)
+        assertEquals(50, summary.proteinGoalHitPercentOfRecordedDays)
+    }
+
+    @Test
+    fun recordedDayAverageDoesNotTreatMissingDaysAsZeroIntake() {
+        val first = LocalDate.of(2026, 12, 1)
+        val summary = NutritionHistoryCalculator.summarize(
+            entriesByDate = mapOf(first to listOf(entry("one", 300.0))),
+            from = first,
+            through = first.plusDays(2),
+            goals = DailyGoals()
+        )
+        assertEquals(100.0, summary.average.caloriesKcal, 0.001)
+        assertEquals(300.0, summary.averageOnRecordedDays.caloriesKcal, 0.001)
+    }
+
+    @Test
     fun emptyRangeHasZeroAverageAndNoBestDay() {
         val date = LocalDate.of(2026, 12, 1)
         val summary = NutritionHistoryCalculator.summarize(

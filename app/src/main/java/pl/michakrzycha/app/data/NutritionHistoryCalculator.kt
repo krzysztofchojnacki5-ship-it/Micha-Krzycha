@@ -17,8 +17,40 @@ data class NutritionHistorySummary(
     val daysAtOrAboveCalorieTarget: Int,
     val daysWithEntries: Int,
     val bestCalorieDay: DailyHistoryPoint?,
-    val calorieTargetKcal: Double = 0.0
+    val calorieTargetKcal: Double = 0.0,
+    val proteinTargetGrams: Double = 0.0
 ) {
+    /** Average intake across days that actually contain at least one journal entry. */
+    val averageOnRecordedDays: NutritionTotals
+        get() {
+            val recorded = points.filter { it.hasEntries }
+            if (recorded.isEmpty()) return NutritionTotals()
+            val sum = recorded.fold(NutritionTotals()) { acc, point ->
+                NutritionTotals(
+                    acc.caloriesKcal + point.totals.caloriesKcal,
+                    acc.proteinGrams + point.totals.proteinGrams,
+                    acc.fatGrams + point.totals.fatGrams,
+                    acc.carbohydratesGrams + point.totals.carbohydratesGrams
+                )
+            }
+            return NutritionTotals(
+                sum.caloriesKcal / recorded.size,
+                sum.proteinGrams / recorded.size,
+                sum.fatGrams / recorded.size,
+                sum.carbohydratesGrams / recorded.size
+            )
+        }
+
+    /** Number of logged days on which the protein goal was reached. */
+    val daysAtOrAboveProteinTarget: Int
+        get() = if (proteinTargetGrams <= 0.0) 0 else points.count {
+            it.hasEntries && it.totals.proteinGrams >= proteinTargetGrams
+        }
+
+    val proteinGoalHitPercentOfRecordedDays: Int?
+        get() = if (daysWithEntries == 0 || proteinTargetGrams <= 0.0) null
+        else (daysAtOrAboveProteinTarget.toDouble() / daysWithEntries * 100.0).toInt().coerceIn(0, 100)
+
     val daysWithoutEntries: Int
         get() = (points.size - daysWithEntries).coerceAtLeast(0)
 
@@ -109,7 +141,8 @@ object NutritionHistoryCalculator {
             daysAtOrAboveCalorieTarget = recorded.count { it.totals.caloriesKcal >= goals.caloriesKcal },
             daysWithEntries = recorded.size,
             bestCalorieDay = recorded.maxByOrNull { it.totals.caloriesKcal },
-            calorieTargetKcal = goals.caloriesKcal.toDouble()
+            calorieTargetKcal = goals.caloriesKcal.toDouble(),
+            proteinTargetGrams = goals.proteinGrams
         )
     }
 }
