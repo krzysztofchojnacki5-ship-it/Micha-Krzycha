@@ -31,6 +31,15 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun friedEggOnButterHasSeparateEditableEggAndButterAmounts() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajko sadzone na maśle")
+        assertEquals(3, ingredients.size)
+        assertEquals(60.0, ingredients.first { it.ingredientName == "Jajko" }.amountGrams, 0.0)
+        assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
+        assertEquals("smażenie", ingredients.first { it.ingredientName == "Masło" }.role)
+    }
+
+    @Test
     fun unknownDishDoesNotInventIngredientsAndReturnedValuesAreIndependent() {
         assertNull(MealIngredientSuggestionEngine.suggestForDish("nieznane danie"))
         val first = MealIngredientSuggestionEngine.editableIngredients("kanapka").toMutableList()
