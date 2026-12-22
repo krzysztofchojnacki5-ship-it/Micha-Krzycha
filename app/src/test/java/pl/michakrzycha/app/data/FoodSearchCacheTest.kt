@@ -149,7 +149,7 @@ class FoodSearchCacheTest {
 
     @Test
     fun cacheRejectsInvalidProductsAndDuplicateIdentities() {
-        val invalid = product().copy(caloriesPer100 = Double.NaN)
+        val invalid = product().copy(brand = "Pilos\\u0000")
         val sameBarcode = listOf(product("first"), product("second"))
 
         assertFalse(FoodSearchCache.put("nieprawidlowy", listOf(invalid), nowMillis = 1_000L))
