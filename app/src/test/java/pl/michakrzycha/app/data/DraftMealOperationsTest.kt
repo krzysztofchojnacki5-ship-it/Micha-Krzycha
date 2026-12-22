@@ -45,4 +45,37 @@ class DraftMealOperationsTest {
         assertEquals(listOf("first"), DraftMealOperations.remove(replaced, "second").map { it.id })
         assertNotEquals(listOf(first, second), replaced)
     }
+    @Test
+    fun invalidOrDuplicateIncomingRowsAreNotAdded() {
+        val first = entry("first", 100.0)
+        assertEquals(listOf(first), DraftMealOperations.add(listOf(first), entry("first", 50.0)))
+        assertEquals(listOf(first), DraftMealOperations.add(listOf(first), entry("invalid", 0.0)))
+        assertEquals(listOf(first), DraftMealOperations.add(listOf(first), entry("", 50.0)))
+    }
+
+    @Test
+    fun saveValidationRejectsEmptyInvalidAndDuplicateDrafts() {
+        assertEquals(
+            "Dodaj przynajmniej jeden składnik przed zapisaniem dania.",
+            DraftMealOperations.validationError(emptyList())
+        )
+        assertEquals(null, DraftMealOperations.validationError(listOf(entry("valid", 120.0))))
+        assertEquals(
+            "Każdy składnik musi mieć ilość większą od zera i nie większą niż 100 000 g/ml.",
+            DraftMealOperations.validationError(listOf(entry("bad", 0.0)))
+        )
+        val duplicateId = entry("same", 100.0)
+        assertEquals(
+            "Wykryto powtórzony identyfikator składnika. Usuń i dodaj pozycję ponownie.",
+            DraftMealOperations.validationError(listOf(duplicateId, duplicateId.copy(amountGrams = 150.0)))
+        )
+    }
+
+    @Test
+    fun fineAdjustmentsAllowFiveGramChanges() {
+        val first = entry("first", 20.0)
+        assertEquals(15.0, DraftMealOperations.adjust(listOf(first), "first", -5.0).single().amountGrams, 0.0001)
+        assertEquals(25.0, DraftMealOperations.adjust(listOf(first), "first", 5.0).single().amountGrams, 0.0001)
+    }
+
 }
