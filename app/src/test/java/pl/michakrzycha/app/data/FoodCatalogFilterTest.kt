@@ -62,4 +62,22 @@ class FoodCatalogFilterTest {
         assertEquals(7, FoodCatalogFilter.filter(products, maxResults = 7).size)
         assertEquals(20, FoodCatalogFilter.filter(products, maxResults = 900).size)
     }
+
+    @Test
+    fun unfilteredBrowsingAlsoDeduplicatesEquivalentProducts() {
+        val sparse = product("sparse", "Jogurt naturalny", "Pilos", "Lidl")
+        val rich = FoodProduct(
+            id = "rich", name = "Jogurt naturalny", caloriesPer100 = 60.0,
+            proteinPer100 = 4.0, fatPer100 = 2.0, carbohydratesPer100 = 6.0,
+            brand = "Pilos", stores = "Lidl",
+            nutrientProfile = FoodNutrientProfile(fiberGrams = 0.0, calciumMg = 120.0)
+        )
+        assertEquals(listOf(rich), FoodCatalogFilter.filter(listOf(sparse, rich)))
+    }
+
+    @Test
+    fun emptyQueryStillHonorsResultLimitAfterDeduplication() {
+        val products = (1..12).map { product("id-$it", "Produkt $it") }
+        assertEquals(5, FoodCatalogFilter.filter(products, query = "   ", maxResults = 5).size)
+    }
 }
