@@ -166,6 +166,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var foodAddFeedback by remember { mutableStateOf<String?>(null) }
     var templateName by remember { mutableStateOf("") }
     var mealTemplates by remember { mutableStateOf<List<SavedMealTemplate>>(emptyList()) }
+    var isSavingMealTemplate by remember { mutableStateOf(false) }
+    var isDeletingMealTemplateId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(database) {
         try {
             // Load the four startup data groups away from the Compose/UI thread.
@@ -748,12 +750,35 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 }
                 mealTemplateTransferMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
                 OutlinedTextField(templateName, { templateName = it }, label = { Text("Nazwa zestawu") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(onClick = {
-                    val mealEntries = entries.filter { it.meal == selectedMeal }
-                    val saved = database.saveMealTemplate(templateName, selectedMeal, mealEntries)
-                    if (saved) { templateName = ""; mealTemplates = database.getMealTemplates() }
-                }, enabled = templateName.isNotBlank() && entries.any { it.meal == selectedMeal }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Zapisz aktualny posiłek jako szablon")
+                Button(
+                    onClick = {
+                        val mealEntries = entries.filter { it.meal == selectedMeal }
+                        val name = templateName.trim()
+                        val meal = selectedMeal
+                        templateScope.launch {
+                            isSavingMealTemplate = true
+                            try {
+                                val saved = withContext(Dispatchers.IO) {
+                                    database.saveMealTemplate(name, meal, mealEntries)
+                                }
+                                if (saved) {
+                                    templateName = ""
+                                    mealTemplates = withContext(Dispatchers.IO) { database.getMealTemplates() }
+                                    mealTemplateTransferMessage = "Zapisano szablon „$name”."
+                                } else {
+                                    mealTemplateTransferMessage = "Nie udało się zapisać szablonu. Sprawdź nazwę i spróbuj ponownie."
+                                }
+                            } catch (error: Exception) {
+                                mealTemplateTransferMessage = "Błąd zapisu szablonu: ${error.message ?: "błąd bazy"}"
+                            } finally {
+                                isSavingMealTemplate = false
+                            }
+                        }
+                    },
+                    enabled = !isSavingMealTemplate && templateName.isNotBlank() && entries.any { it.meal == selectedMeal },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isSavingMealTemplate) "Zapisywanie…" else "Zapisz aktualny posiłek jako szablon")
                 }
                 mealTemplates.forEach { template ->
                     var servings by remember(template.id) { mutableStateOf(1.0) }
@@ -790,9 +815,29 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             templateRenameMessage = null
                             templatePendingRename = template
                         }) { Text("Nazwa") }
-                        OutlinedButton(onClick = {
-                            if (database.deleteMealTemplate(template.id)) mealTemplates = database.getMealTemplates()
-                        }) { Text("Usuń") }
+                        OutlinedButton(
+                            onClick = {
+                                templateScope.launch {
+                                    isDeletingMealTemplateId = template.id
+                                    try {
+                                        val deleted = withContext(Dispatchers.IO) {
+                                            database.deleteMealTemplate(template.id)
+                                        }
+                                        if (deleted) {
+                                            mealTemplates = withContext(Dispatchers.IO) { database.getMealTemplates() }
+                                            mealTemplateTransferMessage = "Usunięto szablon „${template.name}”."
+                                        } else {
+                                            mealTemplateTransferMessage = "Nie udało się usunąć szablonu."
+                                        }
+                                    } catch (error: Exception) {
+                                        mealTemplateTransferMessage = "Błąd usuwania szablonu: ${error.message ?: "błąd bazy"}"
+                                    } finally {
+                                        isDeletingMealTemplateId = null
+                                    }
+                                }
+                            },
+                            enabled = isDeletingMealTemplateId == null
+                        ) { Text(if (isDeletingMealTemplateId == template.id) "Usuwanie…" else "Usuń") }
                     }
                     TextButton(onClick = { showIngredients = !showIngredients }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (showIngredients) "Ukryj skład szablonu" else "Pokaż skład szablonu")
