@@ -2,6 +2,7 @@ package pl.michakrzycha.app.data
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 /** One calendar day's nutrition, including days with no journal entries. */
 data class DailyHistoryPoint(
@@ -49,7 +50,7 @@ data class NutritionHistorySummary(
 
     val proteinGoalHitPercentOfRecordedDays: Int?
         get() = if (daysWithEntries == 0 || proteinTargetGrams <= 0.0) null
-        else (daysAtOrAboveProteinTarget.toDouble() / daysWithEntries * 100.0).toInt().coerceIn(0, 100)
+        else (daysAtOrAboveProteinTarget.toDouble() / daysWithEntries * 100.0).roundToInt().coerceIn(0, 100)
 
     val daysWithoutEntries: Int
         get() = (points.size - daysWithEntries).coerceAtLeast(0)
@@ -58,7 +59,7 @@ data class NutritionHistorySummary(
     val calorieGoalHitPercentOfRecordedDays: Int?
         get() = if (daysWithEntries == 0) null
         else (daysAtOrAboveCalorieTarget.toDouble() / daysWithEntries * 100.0)
-            .toInt().coerceIn(0, 100)
+            .roundToInt().coerceIn(0, 100)
 
     /** Recorded days whose intake was within ±10% of the daily calorie target. */
     val daysNearCalorieTarget: Int
