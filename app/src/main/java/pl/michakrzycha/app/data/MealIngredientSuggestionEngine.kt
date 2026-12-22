@@ -250,13 +250,21 @@ object MealIngredientSuggestionEngine {
     fun matchesIngredientProduct(ingredientName: String, productName: String): Boolean {
         val normalizedProduct = normalize(productName)
         if (normalizedProduct.isBlank()) return false
+        val productTokens = normalizedProduct.split(' ').toSet()
+        val ingredient = normalize(ingredientName)
+        // Avoid dangerous near-matches: plain butter must not resolve to peanut butter,
+        // and chicken breast must not resolve to a stock cube or a ready-made sauce.
+        if (ingredient == "maslo" && "orzechowe" in productTokens) return false
+        if (ingredient.contains("kurczaka") && productTokens.any { it in setOf("kostka", "bulion", "sos") }) return false
         return searchTermsForIngredient(ingredientName).any { term ->
             val normalizedTerm = normalize(term)
-            normalizedTerm.isNotBlank() && (
-                normalizedProduct == normalizedTerm ||
-                    normalizedProduct.contains(normalizedTerm) ||
-                    normalizedTerm.split(' ').all { token -> token in normalizedProduct.split(' ') }
-                )
+            if (normalizedTerm.isBlank()) return@any false
+            val termTokens = normalizedTerm.split(' ')
+            normalizedProduct == normalizedTerm ||
+                normalizedProduct.startsWith("$normalizedTerm ") ||
+                normalizedProduct.endsWith(" $normalizedTerm") ||
+                normalizedProduct.contains(" $normalizedTerm ") ||
+                (termTokens.size > 1 && termTokens.all { it in productTokens })
         }
     }
 
@@ -275,6 +283,10 @@ object MealIngredientSuggestionEngine {
             "surowka" -> listOf("surowka", "surowka warzywna")
             "olej rzepakowy" -> listOf("olej rzepakowy")
             "maslo" -> listOf("maslo")
+            "serek wiejski" -> listOf("serek wiejski", "twarozek ziarnisty", "serek ziarnisty")
+            "jogurt naturalny" -> listOf("jogurt naturalny", "jogurt typu greckiego naturalny")
+            "maslanka" -> listOf("maslanka", "maslanka naturalna")
+            "bialko wpc 80" -> listOf("bialko wpc 80", "wpc 80", "koncentrat bialek serwatkowych")
             "ziemniaki" -> listOf("ziemniaki", "kartofle")
             "ogorek" -> listOf("ogorek", "ogorki")
             else -> listOf(normalized)
