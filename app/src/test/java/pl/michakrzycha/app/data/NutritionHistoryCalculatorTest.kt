@@ -82,7 +82,9 @@ class NutritionHistoryCalculatorTest {
             entriesByDate = mapOf(
                 first to listOf(entry("one", 250.0)),
                 first.plusDays(1) to listOf(entry("two", 250.0)),
-                first.plusDays(2) to listOf(entry("three", 100.0))
+                first.plusDays(2) to listOf(
+                    FoodEntry("three", FoodProduct("food-three", "Produkt three", 100.0, 5.0, 5.0, 20.0), 100.0, MealType.LUNCH)
+                )
             ),
             from = first,
             through = first.plusDays(2),
