@@ -573,11 +573,19 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         color = Pale, fontSize = 11.sp
                     )
                     Text(
-                        "Potas/sód: ${mineralSummary.potassiumToSodiumMassRatio?.let { String.format(Locale("pl", "PL"), "%.2f", it) } ?: "nie można obliczyć"}",
+                        "Potas:sód (stosunek masy): ${mineralSummary.potassiumToSodiumMassRatio?.let { String.format(Locale("pl", "PL"), "%.2f : 1", it) } ?: "nie można obliczyć"}",
                         color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Pokrycie danych: potas ${mineralSummary.potassiumCoveragePercent}% · sód ${mineralSummary.sodiumCoveragePercent}%. Brakujące wartości nie są liczone jako zero.",
+                        "Sód:potas (stosunek molowy): ${mineralSummary.sodiumToPotassiumMolarRatio?.let { String.format(Locale("pl", "PL"), "%.2f : 1", it) } ?: "nie można obliczyć"}",
+                        color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Jak czytać? Patrz jednocześnie na ilości: potas – orientacyjny cel 3510 mg, sód – maksymalnie 2000 mg (ok. 5 g soli). Sam stosunek nie jest osobnym celem ani diagnozą.",
+                        color = Pale, fontSize = 10.sp
+                    )
+                    Text(
+                        "Pokrycie danych: potas ${mineralSummary.potassiumCoveragePercent}% · sód ${mineralSummary.sodiumCoveragePercent}%. Przy niepełnych danych wynik i proporcja mogą być zaniżone; braków nie liczymy jako zero.",
                         color = Pale, fontSize = 10.sp
                     )
                 }
