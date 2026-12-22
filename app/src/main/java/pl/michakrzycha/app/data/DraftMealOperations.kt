@@ -33,4 +33,21 @@ object DraftMealOperations {
 
     fun remove(entries: List<FoodEntry>, entryId: String): List<FoodEntry> =
         entries.filterNot { it.id == entryId }
+
+    /** Returns a user-facing reason when a draft must not be persisted. */
+    fun validationError(entries: List<FoodEntry>): String? {
+        if (entries.isEmpty()) return "Dodaj przynajmniej jeden składnik przed zapisaniem dania."
+        if (entries.any { it.id.isBlank() }) return "Jeden ze składników ma nieprawidłowy identyfikator."
+        if (entries.map { it.id }.distinct().size != entries.size) return "Wykryto powtórzony identyfikator składnika. Usuń i dodaj pozycję ponownie."
+        if (entries.any { !it.amountGrams.isFinite() || it.amountGrams !in 0.000001..100000.0 }) {
+            return "Każdy składnik musi mieć ilość większą od zera i nie większą niż 100 000 g/ml."
+        }
+        if (entries.any {
+            !it.caloriesKcal.isFinite() || it.caloriesKcal < 0.0 ||
+                !it.proteinGrams.isFinite() || it.proteinGrams < 0.0 ||
+                !it.fatGrams.isFinite() || it.fatGrams < 0.0 ||
+                !it.carbohydratesGrams.isFinite() || it.carbohydratesGrams < 0.0
+        }) return "Dane odżywcze jednego ze składników są nieprawidłowe. Sprawdź produkt w bazie."
+        return null
+    }
 }
