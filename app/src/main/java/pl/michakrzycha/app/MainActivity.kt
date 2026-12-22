@@ -2835,7 +2835,7 @@ private fun FoodCatalog(
                     label = { Text(if (amountMode == "piece") "LICZBA SZTUK / PORCJI" else "ILOŚĆ W ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ML" else "GRAMACH (G)"}", fontSize = 13.sp, fontWeight = FontWeight.Bold) },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White),
                     singleLine = true
                 )
                 Text(
