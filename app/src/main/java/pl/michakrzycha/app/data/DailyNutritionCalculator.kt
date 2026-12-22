@@ -11,9 +11,9 @@ data class NutrientStatus(
     val remaining: Double get() = (target - consumed).coerceAtLeast(0.0)
     val excess: Double get() = (consumed - target).coerceAtLeast(0.0)
     val consumedPercent: Int
-        get() = if (target <= 0.0) 0 else (consumed / target * 100.0).toInt()
+        get() = if (target <= 0.0) 0 else (consumed / target * 100.0).roundToInt()
     val remainingPercent: Int
-        get() = if (target <= 0.0) 0 else (remaining / target * 100.0).toInt()
+        get() = if (target <= 0.0) 0 else (remaining / target * 100.0).roundToInt()
     val isOverTarget: Boolean get() = consumed > target
 
     fun statusText(unit: String): String =
@@ -60,15 +60,16 @@ object DailyNutritionCalculator {
     /** Returns all meal slots, including empty ones, in the stable UI order. */
     fun breakdownByMeal(entries: List<FoodEntry>): List<MealNutritionBreakdown> {
         val dailyTotals = sum(entries)
+        val totalsByMeal = entries.groupBy { it.meal }.mapValues { (_, mealEntries) -> sum(mealEntries) }
         return MealType.values().map { meal ->
-            val mealTotals = sum(entries.filter { it.meal == meal })
+            val mealTotals = totalsByMeal[meal] ?: NutritionTotals()
             MealNutritionBreakdown(
                 meal = meal,
                 totals = mealTotals,
                 calorieSharePercent = if (dailyTotals.caloriesKcal <= 0.0) 0
-                    else (mealTotals.caloriesKcal / dailyTotals.caloriesKcal * 100.0).toInt().coerceIn(0, 100),
+                    else (mealTotals.caloriesKcal / dailyTotals.caloriesKcal * 100.0).roundToInt().coerceIn(0, 100),
                 proteinSharePercent = if (dailyTotals.proteinGrams <= 0.0) 0
-                    else (mealTotals.proteinGrams / dailyTotals.proteinGrams * 100.0).toInt().coerceIn(0, 100)
+                    else (mealTotals.proteinGrams / dailyTotals.proteinGrams * 100.0).roundToInt().coerceIn(0, 100)
             )
         }
     }
