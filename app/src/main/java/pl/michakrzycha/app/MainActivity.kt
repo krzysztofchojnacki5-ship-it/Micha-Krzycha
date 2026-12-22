@@ -1597,6 +1597,7 @@ private fun FoodCatalog(
     var skippedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingSuggestedIngredient by remember { mutableStateOf<String?>(null) }
+    var isAddingSuggestedIngredient by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1929,23 +1930,48 @@ private fun FoodCatalog(
                                 modifier = Modifier.weight(0.9f)
                             ) { Text(if (completed) "Dodano ✓" else if (skipped) "Przywróć" else "Pomiń", fontSize = 10.sp) }
                             OutlinedButton(
-                                enabled = !skipped && !completed,
+                                enabled = !skipped && !completed && !isAddingSuggestedIngredient,
                                 onClick = {
-                                    search = ingredient.ingredientName
-                                    suggestedIngredientName = ingredient.ingredientName
-                                    pendingSuggestedIngredient = ingredient.ingredientName
-                                    suggestedAmountForSelection = ingredient.amountGrams
-                                    favoritesOnly = false
-                                    basisFilter = "ALL"
-                                    benefitCategory = FoodBenefitCategory.ALL
-                                    catalogGroup = FoodCatalogGroup.ALL
-                                    sortMode = "NAME"
-                                    onlineProducts = emptyList()
-                                    onlineSearchTerm = null
+                                    scope.launch {
+                                        isAddingSuggestedIngredient = true
+                                        try {
+                                            val product = withContext(Dispatchers.IO) {
+                                                database.searchProducts(ingredient.ingredientName, false, "NAME", "ALL")
+                                                    .firstOrNull { MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name) }
+                                            }
+                                            if (product != null) {
+                                                val saved = onAddEntry(product, ingredient.amountGrams, true)
+                                                if (saved) {
+                                                    completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
+                                                    lastUsedAmountsRefresh++
+                                                    message = "Dodano ${product.name}: ${formatAmount(ingredient.amountGrams)} g do ${selectedMeal.label}."
+                                                } else {
+                                                    message = "Nie udało się dodać ${ingredient.ingredientName}. Spróbuj ponownie."
+                                                }
+                                            } else {
+                                                search = ingredient.ingredientName
+                                                suggestedIngredientName = ingredient.ingredientName
+                                                pendingSuggestedIngredient = ingredient.ingredientName
+                                                suggestedAmountForSelection = ingredient.amountGrams
+                                                favoritesOnly = false
+                                                basisFilter = "ALL"
+                                                benefitCategory = FoodBenefitCategory.ALL
+                                                catalogGroup = FoodCatalogGroup.ALL
+                                                sortMode = "NAME"
+                                                onlineProducts = emptyList()
+                                                onlineSearchTerm = null
+                                                message = "Nie znaleziono dokładnego produktu w bazie. Wybierz pasujący wynik, aby dodać porcję."
+                                            }
+                                        } catch (error: Exception) {
+                                            message = error.message ?: "Nie udało się dodać składnika."
+                                        } finally {
+                                            isAddingSuggestedIngredient = false
+                                        }
+                                    }
                                 },
                                 modifier = Modifier.weight(2.2f)
                             ) {
-                                Text("${ingredient.ingredientName} · ${formatAmount(ingredient.amountGrams)} g · ${ingredient.role}", fontSize = 11.sp)
+                                Text(if (isAddingSuggestedIngredient) "Dodawanie…" else "＋ ${ingredient.ingredientName} · ${formatAmount(ingredient.amountGrams)} g · ${ingredient.role}", fontSize = 11.sp)
                             }
                         }
                     }
@@ -2774,7 +2800,19 @@ private fun FoodCatalog(
                         lastUsedAmount?.let { previousAmount ->
                             Text("Ostatnio użyta porcja: ${formatAmount(previousAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                         }
-                        Text("USTAW ILOŚĆ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF173B30)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("ILE DODAJESZ?", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Produkt: ${product.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Jednostka: ${if (amountMode == "piece") "sztuki / porcje" else if (product.nutritionBasis == NutritionBasis.MILLILITERS) "mililitry (ml)" else "gramy (g)"}", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Wpisz ilość poniżej. Aplikacja pokaże przeliczenie na wartości odżywcze.", color = Pale, fontSize = 12.sp)
+                            }
+                        }
+                        Text("USTAW ILOŚĆ", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
                     OutlinedButton(onClick = {
@@ -2785,10 +2823,16 @@ private fun FoodCatalog(
                 }
                 OutlinedTextField(
                     amount, { amount = normalizeDecimalInput(it) },
-                    label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość (${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"})") },
+                    label = { Text(if (amountMode == "piece") "LICZBA SZTUK / PORCJI" else "ILOŚĆ W ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ML" else "GRAMACH (G)"}", fontSize = 13.sp, fontWeight = FontWeight.Bold) },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White),
                     singleLine = true
+                )
+                Text(
+                    if (amountMode == "piece") "Ilość: ${amount.ifBlank { "0" }} szt. · masa 1 szt.: ${unitWeight.ifBlank { "—" }} g"
+                    else "Dodawana ilość: ${amount.ifBlank { "0" }} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
+                    color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
                 lastUsedAmount?.let { previous ->
                     OutlinedButton(
