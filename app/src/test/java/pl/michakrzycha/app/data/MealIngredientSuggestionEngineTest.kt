@@ -1,0 +1,40 @@
+package pl.michakrzycha.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MealIngredientSuggestionEngineTest {
+    @Test
+    fun suggestsRealisticEditableSandwichIngredients() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("KANAPKĘ")
+        assertEquals(listOf("Chleb", "Masło", "Szynka", "Ser żółty", "Pomidor"), ingredients.map { it.ingredientName })
+        assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
+        assertEquals(20.0, ingredients.first { it.ingredientName == "Szynka" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun breadedChickenUsesSmallSeparateBreadingAmounts() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("pierś panierowana")
+        assertEquals(15.0, ingredients.first { it.ingredientName == "Bułka tarta" }.amountGrams, 0.0)
+        assertEquals(8.0, ingredients.first { it.ingredientName == "Mąka pszenna" }.amountGrams, 0.0)
+        assertTrue(ingredients.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams > 100.0)
+    }
+
+    @Test
+    fun potatoMealAndMizeriaHaveDistinctIngredientSets() {
+        assertTrue(MealIngredientSuggestionEngine.editableIngredients("ziemniaki z mięsem").any { it.ingredientName == "Surówka" })
+        val mizeria = MealIngredientSuggestionEngine.editableIngredients("mizeria")
+        assertEquals(150.0, mizeria.first { it.ingredientName == "Ogórek" }.amountGrams, 0.0)
+        assertEquals(30.0, mizeria.first { it.ingredientName == "Śmietana" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun unknownDishDoesNotInventIngredientsAndReturnedValuesAreIndependent() {
+        assertNull(MealIngredientSuggestionEngine.suggestForDish("nieznane danie"))
+        val first = MealIngredientSuggestionEngine.editableIngredients("kanapka").toMutableList()
+        first[0] = first[0].copy(amountGrams = 1.0)
+        assertEquals(70.0, MealIngredientSuggestionEngine.editableIngredients("kanapka").first().amountGrams, 0.0)
+    }
+}
