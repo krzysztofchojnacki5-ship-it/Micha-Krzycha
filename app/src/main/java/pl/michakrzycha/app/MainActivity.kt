@@ -751,6 +751,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     } else if (database.updateEntryAmount(entry.id, amount)) {
                         val index = entries.indexOfFirst { it.id == entry.id }
                         if (index >= 0) entries[index] = entry.copy(amountGrams = amount)
+                        historyRefresh++
                         selectedEntryForEdit = null
                         editAmountError = null
                     } else {
