@@ -24,10 +24,16 @@ object FoodProductSearchRanking {
             )
             .map { it.value }
             .filter { product ->
+                val normalizedBarcode = product.barcode?.filter(Char::isDigit).orEmpty()
                 val keys = buildList {
                     add("id:" + product.id)
-                    product.barcode?.trim()?.takeIf { it.isNotEmpty() }?.let { add("ean:$it") }
-                    add("name:" + normalize(product.name) + "|brand:" + normalize(product.brand.orEmpty()) + "|stores:" + normalize(product.stores.orEmpty()))
+                    if (normalizedBarcode.isNotEmpty()) {
+                        // Different GTINs can represent real package-size or recipe variants.
+                        // Collapse only identical barcodes, not every same-name branded product.
+                        add("ean:$normalizedBarcode")
+                    } else {
+                        add("name:" + normalize(product.name) + "|brand:" + normalize(product.brand.orEmpty()) + "|stores:" + normalize(product.stores.orEmpty()))
+                    }
                 }
                 if (keys.any(seenKeys::contains)) false else {
                     seenKeys.addAll(keys)

@@ -45,6 +45,26 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun differentBarcodesKeepSameNameBrandAndRetailerVariants() {
+        val small = FoodProduct(
+            "small", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0,
+            barcode = "5901234123457", brand = "Pilos", stores = "Lidl"
+        )
+        val large = FoodProduct(
+            "large", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0,
+            barcode = "5901234123464", brand = "Pilos", stores = "Lidl"
+        )
+        assertEquals(2, FoodProductSearchRanking.rank(listOf(small, large), "jogurt").size)
+    }
+
+    @Test
+    fun sameBarcodeStillCollapsesDuplicateProviderRecords() {
+        val first = FoodProduct("first", "Jogurt", 60.0, 4.0, 2.0, 6.0, barcode = "5901234123457")
+        val duplicate = FoodProduct("duplicate", "Jogurt naturalny", 61.0, 4.1, 2.1, 6.1, barcode = "5901234123457")
+        assertEquals(1, FoodProductSearchRanking.rank(listOf(first, duplicate), "jogurt").size)
+    }
+
+    @Test
     fun richerNutritionProfileWinsWhenRelevanceIsEqual() {
         val sparse = product("sparse", "Jogurt naturalny")
         val rich = FoodProduct(
