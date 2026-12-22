@@ -2907,12 +2907,15 @@ private fun FoodCatalog(
                     )
                     OutlinedButton(onClick = {
                         val mass = unitWeight.toDoubleOrNullFlexible()
-                        if (mass != null && mass in 0.1..5000.0) {
-                            val updated = product.copy(unitWeightGrams = mass)
-                            if (database.updateProduct(updated)) {
-                                selectedProduct = updated
-                                message = "Zapamiętano masę jednej sztuki: ${formatAmount(mass)} g."
-                            } else message = "Nie udało się zapisać masy sztuki."
+                        if (mass != null && mass.isFinite() && mass in 0.1..5000.0) {
+                            scope.launch {
+                                val updated = product.copy(unitWeightGrams = mass)
+                                val saved = withContext(Dispatchers.IO) { database.updateProduct(updated) }
+                                if (saved) {
+                                    selectedProduct = updated
+                                    message = "Zapamiętano masę jednej sztuki: ${formatAmount(mass)} g."
+                                } else message = "Nie udało się zapisać masy sztuki."
+                            }
                         } else message = "Podaj prawidłową masę jednej sztuki."
                     }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz masę sztuki dla tego produktu") }
                 }
@@ -2938,10 +2941,14 @@ private fun FoodCatalog(
                                     amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     amount = formatAmount(portion.amountGrams)
                                 }) {
-                                    Text("${portion.name} · ${portion.amountGrams.toInt()} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
+                                    Text("${portion.name} · ${formatAmount(portion.amountGrams)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
                                 }
                                 TextButton(onClick = {
-                                    if (database.deletePortion(portion.id)) savedPortions = database.getPortions(product.id)
+                                    scope.launch {
+                                        val deleted = withContext(Dispatchers.IO) { database.deletePortion(portion.id) }
+                                        if (deleted) savedPortions = withContext(Dispatchers.IO) { database.getPortions(product.id) }
+                                        else message = "Nie udało się usunąć zapisanej porcji."
+                                    }
                                 }) { Text("×") }
                             }
                         }
@@ -2956,14 +2963,20 @@ private fun FoodCatalog(
                         singleLine = true
                     )
                     OutlinedButton(onClick = {
-                        val portionAmount = amount.replace(',', '.').toDoubleOrNull()
-                        if (portionName.isNotBlank() && portionAmount != null && portionAmount > 0) {
-                            if (database.savePortion(product.id, portionName, portionAmount)) {
-                                savedPortions = database.getPortions(product.id)
-                                portionName = ""
-                                message = "Zapisano własną porcję."
-                            } else message = "Nie udało się zapisać porcji."
-                        } else message = "Podaj nazwę porcji i poprawną ilość."
+                        val portionAmount = nutritionAmount
+                        val name = portionName.trim()
+                        if (name.isNotBlank() && portionAmount != null && portionAmount.isFinite() && portionAmount > 0.0) {
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    database.savePortion(product.id, name, portionAmount)
+                                }
+                                if (saved) {
+                                    savedPortions = withContext(Dispatchers.IO) { database.getPortions(product.id) }
+                                    portionName = ""
+                                    message = "Zapisano porcję: $name · ${formatAmount(portionAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                } else message = "Nie udało się zapisać porcji."
+                            }
+                        } else message = "Podaj nazwę i prawidłową ilość porcji."
                     }) { Text("Zapisz") }
                 }
                 val portionNutrition = if (amountMode == "piece") {
