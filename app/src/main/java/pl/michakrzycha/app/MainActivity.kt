@@ -178,6 +178,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var mealTemplates by remember { mutableStateOf<List<SavedMealTemplate>>(emptyList()) }
     var isSavingMealTemplate by remember { mutableStateOf(false) }
     var isDeletingMealTemplateId by remember { mutableStateOf<String?>(null) }
+    var isApplyingMealTemplateId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(database) {
         try {
             // Load the four startup data groups away from the Compose/UI thread.
@@ -869,18 +870,48 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                 OutlinedButton(onClick = { servings = (servings + 0.5).coerceAtMost(10.0) }, enabled = servings < 10.0) { Text("+") }
                             }
                         }
-                        OutlinedButton(onClick = {
-                            val inserted = database.applyMealTemplate(
-                                template,
-                                selectedDate.toString(),
-                                servings,
-                                selectedMeal
-                            )
-                            if (inserted > 0) {
-                                entries.clear(); entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                                historyRefresh++
-                            }
-                        }) { Text("Dodaj do: ${selectedMeal.label}") }
+                        OutlinedButton(
+                            onClick = {
+                                if (isApplyingMealTemplateId == null) {
+                                    val targetDate = selectedDate
+                                    val targetMeal = selectedMeal
+                                    val selectedServings = servings
+                                    templateScope.launch {
+                                        isApplyingMealTemplateId = template.id
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
+                                                val inserted = database.applyMealTemplate(
+                                                    template, targetDate.toString(), selectedServings, targetMeal
+                                                )
+                                                val refreshedEntries = if (inserted > 0) {
+                                                    database.getEntriesForDate(targetDate.toString())
+                                                } else emptyList()
+                                                inserted to refreshedEntries
+                                            }
+                                            if (result.first > 0) {
+                                                if (selectedDate == targetDate) {
+                                                    entries.clear()
+                                                    entries.addAll(result.second)
+                                                }
+                                                historyRefresh++
+                                                foodAddFeedback = "Dodano szablon „${template.name}”: ${result.first} składników. Bilans został zaktualizowany."
+                                                selectedTab = "DZIENNIK"
+                                            } else {
+                                                foodAddFeedback = "Nie udało się dodać szablonu „${template.name}”."
+                                            }
+                                        } catch (error: Exception) {
+                                            foodAddFeedback = "Błąd dodawania szablonu: ${error.message ?: "błąd zapisu"}"
+                                        } finally {
+                                            isApplyingMealTemplateId = null
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = isApplyingMealTemplateId == null,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (isApplyingMealTemplateId == template.id) "Dodawanie…" else "Dodaj do: ${selectedMeal.label}")
+                        }
                         TextButton(onClick = {
                             templateRenameInput = template.name
                             templateRenameMessage = null
@@ -2480,7 +2511,7 @@ private fun FoodCatalog(
                                                             MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
                                                         }?.let { completedSuggestedIngredients = completedSuggestedIngredients + it }
                                                         true
-                                                    } else onAddEntry(suggestion, previousAmount, false)
+                                                    } else onAddEntry(suggestion, quickAddAmount, false)
                                                     if (added && !keepBuildingMeal) lastUsedAmountsRefresh++
                                                     message = if (added && keepBuildingMeal) {
                                                         "Dodano do przygotowywanego dania: ${suggestion.name} · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
