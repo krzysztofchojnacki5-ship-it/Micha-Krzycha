@@ -40,6 +40,24 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun servingMultiplierScalesAllIngredientsWithoutMutatingBaseTemplate() {
+        val doubled = MealIngredientSuggestionEngine.scaledIngredients("Kanapka", 2)
+        assertEquals(140.0, doubled.first { it.ingredientName == "Chleb" }.amountGrams, 0.0)
+        assertEquals(10.0, doubled.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
+        assertEquals(70.0, MealIngredientSuggestionEngine.editableIngredients("Kanapka").first().amountGrams, 0.0)
+    }
+
+    @Test
+    fun servingMultiplierIsBoundedAndIngredientAliasesAreAvailable() {
+        assertEquals(20, MealIngredientSuggestionEngine.scaledIngredients("Kanapka", 99)
+            .first { it.ingredientName == "Chleb" }.amountGrams.toInt() / 70)
+        assertEquals(listOf("piers z kurczaka", "filet z kurczaka"),
+            MealIngredientSuggestionEngine.searchTermsForIngredient("Pierś z kurczaka"))
+        assertEquals(listOf("bulka tarta"),
+            MealIngredientSuggestionEngine.searchTermsForIngredient("Bułka tarta"))
+    }
+
+    @Test
     fun unknownDishDoesNotInventIngredientsAndReturnedValuesAreIndependent() {
         assertNull(MealIngredientSuggestionEngine.suggestForDish("nieznane danie"))
         val first = MealIngredientSuggestionEngine.editableIngredients("kanapka").toMutableList()
