@@ -138,6 +138,7 @@ object FoodCatalogSeeder {
         food("mozzarella", "Mozzarella", 280.0, 18.0, 21.0, 2.0),
         food("gouda", "Ser żółty typu Gouda", 356.0, 25.0, 27.0, 2.2),
         food("maslo", "Masło 82%", 744.0, 0.7, 82.0, 0.7),
+        FoodProduct("seed-coffee-black", "Kawa czarna bez dodatków", 1.0, 0.1, 0.0, 0.0, nutritionBasis = NutritionBasis.MILLILITERS, densityGramsPerMl = 1.0),
         food("smietana-18", "Śmietana 18%", 184.0, 2.6, 18.0, 3.6),
         food("tofu", "Tofu naturalne", 144.0, 17.0, 9.0, 2.8),
         food("losos", "Łosoś świeży", 208.0, 20.0, 13.0, 0.0),
@@ -162,6 +163,61 @@ object FoodCatalogSeeder {
     fun seedIfEmpty(database: FoodDatabaseHelper) {
         // Idempotent bulk import also upgrades existing installations with new built-in foods.
         database.importProducts(starterProducts, updateExisting = false)
+        seedPersonalMealTemplates(database)
+    }
+
+    /**
+     * Adds the user's everyday meals only to a brand-new template library.
+     * Ingredient weights are practical estimates; cooking fat and coating are included explicitly.
+     */
+    private fun seedPersonalMealTemplates(database: FoodDatabaseHelper) {
+        if (database.getMealTemplates().isNotEmpty()) return
+        val products = database.getAllProducts().associateBy { it.name }
+        fun save(name: String, meal: MealType, ingredients: List<Pair<String, Double>>) {
+            val selected = ingredients.mapNotNull { (productName, amount) ->
+                products[productName]?.let { product ->
+                    FoodEntry(java.util.UUID.randomUUID().toString(), product, amount, meal)
+                }
+            }
+            if (selected.size == ingredients.size && selected.isNotEmpty()) {
+                database.saveMealTemplate(name, meal, selected)
+            }
+        }
+
+        // 4 eggs (55 g each), 10 g butter and one dry 35 g bread slice.
+        save("Jajecznica + kromka", MealType.BREAKFAST, listOf(
+            "Jajko całe (surowe)" to 220.0, "Masło 82%" to 10.0, "Chleb pszenny" to 35.0
+        ))
+        // Two eggs fried in 10 g butter.
+        save("2 jajka sadzone", MealType.BREAKFAST, listOf(
+            "Jajko całe (surowe)" to 110.0, "Masło 82%" to 10.0
+        ))
+        // One 60 g roll, two cheese and ham slices, vegetables and 10 g butter.
+        save("Bułka z serem i szynką", MealType.BREAKFAST, listOf(
+            "Bułka pszenna zwykła" to 60.0, "Ser żółty typu Gouda" to 40.0,
+            "Szynka wieprzowa gotowana" to 40.0, "Pomidor" to 30.0,
+            "Papryka czerwona" to 20.0, "Ogórek" to 30.0, "Masło 82%" to 10.0
+        ))
+        // Breaded chicken: 180 g raw fillet, egg 30 g, breadcrumbs 20 g, flour 10 g,
+        // 15 g butter for frying, 250 g boiled potatoes and a simple cucumber salad.
+        save("Kurczak panierowany + mizeria", MealType.LUNCH, listOf(
+            "Pierś z kurczaka (surowa)" to 180.0, "Jajko całe (surowe)" to 30.0,
+            "Bułka tarta" to 20.0, "Mąka pszenna" to 10.0, "Masło 82%" to 15.0,
+            "Ziemniaki gotowane" to 250.0, "Ogórek" to 150.0, "Śmietana 18%" to 30.0
+        ))
+        save("Kurczak panierowany + buraczki", MealType.LUNCH, listOf(
+            "Pierś z kurczaka (surowa)" to 180.0, "Jajko całe (surowe)" to 30.0,
+            "Bułka tarta" to 20.0, "Mąka pszenna" to 10.0, "Masło 82%" to 15.0,
+            "Ziemniaki gotowane" to 250.0, "Burak gotowany" to 150.0
+        ))
+
+        // Separate one-tap portions; users can edit the amount before adding if needed.
+        save("Białko WPC 80", MealType.SNACK, listOf("WPC 80 naturalne bez dodatków (czyste)" to 30.0))
+        save("Kawa czarna", MealType.SNACK, listOf("Kawa czarna bez dodatków" to 200.0))
+        save("Mleko 2%", MealType.SNACK, listOf("Mleko 2%" to 100.0))
+        save("Jogurt naturalny", MealType.SNACK, listOf("Jogurt naturalny 2%" to 150.0))
+        save("Kefir", MealType.SNACK, listOf("Kefir naturalny 2%" to 250.0))
+        save("Serek wiejski", MealType.SNACK, listOf("Serek wiejski" to 200.0))
     }
 
     private fun driedBananaCarbs() = 88.0

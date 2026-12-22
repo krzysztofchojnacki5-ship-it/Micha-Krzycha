@@ -35,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -120,7 +121,17 @@ class MainActivity : ComponentActivity() {
         FoodSearchCache.attach(applicationContext)
         foodDatabase = FoodDatabaseHelper(this)
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Mint,
+                    onPrimary = Forest,
+                    background = Forest,
+                    surface = ForestCard,
+                    onSurface = Color.White,
+                    onSurfaceVariant = Pale,
+                    outline = Pale
+                )
+            ) {
                 Surface(Modifier.fillMaxSize(), color = Forest) {
                     MichaKrzychaHome(foodDatabase)
                 }
@@ -1097,7 +1108,7 @@ private fun BodyWeightCard(
     onDelete: (String) -> Unit,
     onExport: () -> Unit
 ) {
-    var weightInput by remember { mutableStateOf("") }
+    var weightInput by remember(entries.isEmpty()) { mutableStateOf(if (entries.isEmpty()) "86" else "") }
     var dateInput by remember { mutableStateOf(LocalDate.now().toString()) }
     var selectedRange by remember { mutableIntStateOf(30) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -2208,7 +2219,8 @@ private fun FoodCatalog(
             DropdownMenu(
                 expanded = search.trim().isNotEmpty() && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
                 onDismissRequest = { searchSuggestionsDismissed = true },
-                modifier = Modifier.heightIn(max = 320.dp)
+                modifier = Modifier.heightIn(max = 320.dp),
+                containerColor = ForestCard
             ) {
                 visibleProducts.take(10).forEach { local ->
                     DropdownMenuItem(

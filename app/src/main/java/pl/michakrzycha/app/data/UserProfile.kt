@@ -15,9 +15,9 @@ enum class NutritionGoal(val label: String, val calorieFactor: Double) {
 }
 
 data class UserProfile(
-    val weightKg: Double = 70.0,
-    val ageYears: Int = 30,
-    val heightCm: Double = 170.0,
+    val weightKg: Double = 86.0,
+    val ageYears: Int = 37,
+    val heightCm: Double = 180.0,
     val sex: BiologicalSex = BiologicalSex.MALE,
     val activity: ActivityLevel = ActivityLevel.MODERATE,
     val goal: NutritionGoal = NutritionGoal.MAINTAIN
