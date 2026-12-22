@@ -82,6 +82,7 @@ import pl.michakrzycha.app.data.DailyHistoryPoint
 import pl.michakrzycha.app.data.SavedFoodPortion
 import pl.michakrzycha.app.data.SavedMealTemplate
 import pl.michakrzycha.app.data.MealTemplateCsvTransfer
+import pl.michakrzycha.app.data.MealIngredientSuggestionEngine
 import pl.michakrzycha.app.data.OpenFoodFactsClient
 import pl.michakrzycha.app.data.FoodSearchCache
 import pl.michakrzycha.app.data.FoodBarcodeValidator
@@ -1292,6 +1293,7 @@ private fun FoodCatalog(
     onAddEntry: (FoodProduct, Double) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
+    var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1505,6 +1507,41 @@ private fun FoodCatalog(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text("Wyszukaj produkt lokalnie lub online", color = Pale, fontSize = 11.sp)
+            Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MealIngredientSuggestionEngine.templates.forEach { template ->
+                    if (selectedIngredientTemplate == template.id) {
+                        Button(onClick = { selectedIngredientTemplate = null }) { Text("✓ ${template.title}", fontSize = 10.sp) }
+                    } else {
+                        OutlinedButton(onClick = { selectedIngredientTemplate = template.id }) { Text(template.title, fontSize = 10.sp) }
+                    }
+                }
+            }
+            selectedIngredientTemplate?.let { templateId ->
+                MealIngredientSuggestionEngine.templates.firstOrNull { it.id == templateId }?.let { template ->
+                    Text("Wybierz składnik, aby znaleźć go w lokalnej bazie. Ilości są orientacyjne i ustawisz je przy dodawaniu produktu.", color = Pale, fontSize = 10.sp)
+                    template.ingredients.forEach { ingredient ->
+                        OutlinedButton(
+                            onClick = {
+                                search = ingredient.ingredientName
+                                favoritesOnly = false
+                                basisFilter = "ALL"
+                                benefitCategory = FoodBenefitCategory.ALL
+                                catalogGroup = FoodCatalogGroup.ALL
+                                sortMode = "NAME"
+                                onlineProducts = emptyList()
+                                onlineSearchTerm = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("${ingredient.ingredientName} · ${formatAmount(ingredient.amountGrams)} g · ${ingredient.role}", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = search,
                 onValueChange = {
