@@ -58,6 +58,14 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun ingredientProductMatchingAcceptsAliasesButRejectsUnrelatedProducts() {
+        assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Pierś z kurczaka", "Filet z kurczaka świeży"))
+        assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Ser żółty", "Ser Gouda plastry"))
+        assertTrue(!MealIngredientSuggestionEngine.matchesIngredientProduct("Masło", "Margaryna do pieczenia"))
+        assertTrue(!MealIngredientSuggestionEngine.matchesIngredientProduct("Jajko", "Jogurt naturalny"))
+    }
+
+    @Test
     fun unknownDishDoesNotInventIngredientsAndReturnedValuesAreIndependent() {
         assertNull(MealIngredientSuggestionEngine.suggestForDish("nieznane danie"))
         val first = MealIngredientSuggestionEngine.editableIngredients("kanapka").toMutableList()
