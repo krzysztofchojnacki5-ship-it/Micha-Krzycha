@@ -34,6 +34,23 @@ class HouseholdMeasureCatalogTest {
     }
 
     @Test
+    fun twoTablespoonsUseTheSelectedIngredientSpecificMass() {
+        val tablespoon = HouseholdMeasureCatalog.forProduct(product("Masło")).first { it.label == "1 łyżka" }
+        val converted = FoodPortionCalculator.gramsForPieces(2.0, tablespoon.grams)
+        assertEquals(28.0, converted!!, 0.0)
+    }
+
+    @Test
+    fun twoTeaspoonsOfSaltConvertToTenGramsAndScaleNutrition() {
+        val teaspoon = HouseholdMeasureCatalog.forProduct(product("Sól")).first { it.label == "1 łyżeczka" }
+        val amount = FoodPortionCalculator.gramsForPieces(2.0, teaspoon.grams)
+        assertEquals(10.0, amount!!, 0.0)
+        val saltProduct = product("Sól").copy(caloriesPer100 = 0.0, proteinPer100 = 0.0, fatPer100 = 0.0, carbohydratesPer100 = 0.0)
+        val nutrition = FoodPortionCalculator.nutritionForMeasure(saltProduct, 2.0, teaspoon.grams, NutritionBasis.GRAMS)
+        assertEquals(0.0, nutrition!!.caloriesKcal, 0.0)
+    }
+
+    @Test
     fun doesNotOfferGramMeasuresForMilliliterProductsWithoutDensityConversion() {
         assertTrue(HouseholdMeasureCatalog.forProduct(product("Oliwa", basis = NutritionBasis.MILLILITERS)).isEmpty())
     }
