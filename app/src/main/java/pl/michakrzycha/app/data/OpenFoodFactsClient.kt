@@ -31,7 +31,11 @@ object OpenFoodFactsClient {
             val connection = openJsonConnection(url)
             try {
                 requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
-                parseProducts(JSONObject(readResponseBody(connection)))
+                FoodProductSearchRanking.rank(
+                    parseProducts(JSONObject(readResponseBody(connection))),
+                    query,
+                    safeLimit
+                )
             } finally {
                 connection.disconnect()
             }
@@ -175,13 +179,19 @@ object OpenFoodFactsClient {
         }
         return output.toString(Charsets.UTF_8.name())
     }
+    private fun sanitizeSourceText(raw: String, maxLength: Int): String =
+        raw.filterNot(Char::isISOControl)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(maxLength)
+
     internal fun parseProducts(root: JSONObject): List<FoodProduct> {
         val products = root.optJSONArray("products") ?: return emptyList()
         return buildList {
             for (index in 0 until products.length()) {
                 val item = products.optJSONObject(index) ?: continue
-                val name = item.optString("product_name").trim()
-                val code = item.optString("code").trim()
+                val name = sanitizeSourceText(item.optString("product_name"), 180)
+                val code = item.optString("code").filterNot(Char::isISOControl).trim()
                 val nutrients = item.optJSONObject("nutriments") ?: continue
                 val gramCalories = firstNumber(nutrients, "energy-kcal_100g")
                     ?: firstNumber(nutrients, "energy_100g")?.div(4.184)
@@ -223,8 +233,8 @@ object OpenFoodFactsClient {
                 if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
                 // A small tolerance covers label rounding; larger macro totals are implausible.
                 if (protein + fat + carbs > 105.0) continue
-                val brand = item.optString("brands").trim().take(120)
-                val sourceStores = item.optString("stores").trim().take(240)
+                val brand = sanitizeSourceText(item.optString("brands"), 120)
+                val sourceStores = sanitizeSourceText(item.optString("stores"), 240)
                 val stores = sourceStores.takeIf { it.isNotBlank() } ?: FoodRetailerBrandResolver.inferStores(brand)
                 add(
                     FoodProduct(
