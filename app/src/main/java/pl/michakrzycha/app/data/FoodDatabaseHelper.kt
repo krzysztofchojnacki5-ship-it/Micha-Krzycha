@@ -884,6 +884,16 @@ class FoodDatabaseHelper(context: Context) :
             null, null, null
         ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 }
 
+    fun getFavoriteProductIds(): Set<String> =
+        readableDatabase.query(
+            TABLE_PRODUCTS, arrayOf("id"), "favorite = 1", null,
+            null, null, null
+        ).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(0))
+            }
+        }
+
     fun insertEntry(entry: FoodEntry, date: String): Boolean {
         val product = entry.product
         val values = ContentValues().apply {
