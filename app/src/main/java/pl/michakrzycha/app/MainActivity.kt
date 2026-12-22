@@ -1161,7 +1161,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         singleLine = true
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(50, 100, 150, 200).forEach { preset ->
+                        QuickAmountPresetCatalog.forProduct(product).forEach { preset ->
                             OutlinedButton(onClick = { editAmount = preset.toString(); editAmountError = null }, modifier = Modifier.weight(1f)) {
                                 Text("$preset ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 9.sp)
                             }
@@ -1822,13 +1822,18 @@ private fun FoodCatalog(
         scope.launch {
             isLoadingMealTemplate = true
             try {
-                val resolved = withContext(Dispatchers.IO) {
+                // The complete offline catalogue is already loaded. Resolve templates in memory
+                // instead of issuing multiple SQLite searches for every ingredient alias.
+                val resolved = withContext(Dispatchers.Default) {
                     template.ingredients.mapNotNull { ingredient ->
-                        val match = MealIngredientSuggestionEngine.searchTermsForIngredient(ingredient.ingredientName)
+                        val candidates = MealIngredientSuggestionEngine.searchTermsForIngredient(ingredient.ingredientName)
                             .asSequence()
-                            .flatMap { alias -> database.searchProducts(alias, false, "NAME", "ALL").asSequence() }
+                            .flatMap { alias -> FoodProductSearchRanking.rank(products, alias, 50).asSequence() }
                             .distinctBy { it.id }
-                            .firstOrNull { MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name) }
+                            .toList()
+                        val match = candidates.firstOrNull {
+                            MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name)
+                        }
                         match?.let { ingredient to it }
                     }
                 }
@@ -3133,7 +3138,11 @@ private fun FoodCatalog(
                                             database.getLastUsedAmount(product.id)
                                         }
                                         if (selectedProduct?.id == product.id) {
-                                            amount = (matchedSuggestion ?: rememberedAmount ?: 100.0).let(::formatAmount)
+                                            amount = QuickAddAmountResolver.resolve(
+                                                suggestedAmount = matchedSuggestion,
+                                                suggestedAmountMatches = matchedSuggestion != null,
+                                                lastUsedAmount = rememberedAmount
+                                            ).let(::formatAmount)
                                         }
                                     }
                                 },
@@ -3249,7 +3258,7 @@ private fun FoodCatalog(
                         OutlinedButton(
                             onClick = {
                                 amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                amount = preset.toString()
+                                amount = formatAmount(preset)
                             },
                             modifier = Modifier.weight(1f)
                         ) { Text("${preset}${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp) }
