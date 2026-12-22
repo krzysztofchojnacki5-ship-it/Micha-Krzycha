@@ -135,27 +135,68 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class InitialScreenData(
+    val goals: DailyGoals,
+    val profile: UserProfile,
+    val hasSavedProfile: Boolean,
+    val bodyWeightEntries: List<BodyWeightEntry>,
+    val products: List<FoodProduct>,
+    val mealTemplates: List<SavedMealTemplate>
+)
+
 @Composable
 private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
-    var goals by remember { mutableStateOf(database.getDailyGoals()) }
-    var userProfile by remember { mutableStateOf(database.getUserProfile() ?: UserProfile()) }
-    var hasSavedProfile by remember { mutableStateOf(database.getUserProfile() != null) }
-    var bodyWeightEntries by remember { mutableStateOf(database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), LocalDate.now().toString())) }
+    var goals by remember { mutableStateOf(DailyGoals()) }
+    var userProfile by remember { mutableStateOf(UserProfile()) }
+    var hasSavedProfile by remember { mutableStateOf(false) }
+    var bodyWeightEntries by remember { mutableStateOf<List<BodyWeightEntry>>(emptyList()) }
+    var isInitialDataLoading by remember { mutableStateOf(true) }
     var pendingBodyWeightCsv by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var previousDayEntriesCount by remember { mutableIntStateOf(0) }
     var copyDayMessage by remember { mutableStateOf<String?>(null) }
     var isCopyingPreviousDay by remember { mutableStateOf(false) }
     var showGoalEditor by remember { mutableStateOf(false) }
-    var products by remember { mutableStateOf(database.getAllProducts()) }
+    var products by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     val entries = remember { mutableStateListOf<FoodEntry>() }
     var selectedMeal by remember { mutableStateOf(MealType.BREAKFAST) }
     var historyDays by remember { mutableIntStateOf(7) }
     var historyRefresh by remember { mutableIntStateOf(0) }
     var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
     var foodAddFeedback by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(database) {
+        try {
+            // Load the four startup data groups away from the Compose/UI thread.
+            val initialData = withContext(Dispatchers.IO) {
+                val profile = database.getUserProfile()
+                InitialScreenData(
+                    goals = database.getDailyGoals(),
+                    profile = profile ?: UserProfile(),
+                    hasSavedProfile = profile != null,
+                    bodyWeightEntries = database.getBodyWeightEntries(
+                        LocalDate.of(1, 1, 1).toString(), LocalDate.now().toString()
+                    ),
+                    products = database.getAllProducts(),
+                    mealTemplates = database.getMealTemplates()
+                )
+            }
+            goals = initialData.goals
+            userProfile = initialData.profile
+            hasSavedProfile = initialData.hasSavedProfile
+            bodyWeightEntries = initialData.bodyWeightEntries
+            products = initialData.products
+            mealTemplates = initialData.mealTemplates
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            foodAddFeedback = "Nie udało się wczytać danych aplikacji: ${error.message ?: "błąd odczytu"}"
+        } finally {
+            isInitialDataLoading = false
+        }
+    }
+
     var templateName by remember { mutableStateOf("") }
-    var mealTemplates by remember { mutableStateOf(database.getMealTemplates()) }
+    var mealTemplates by remember { mutableStateOf<List<SavedMealTemplate>>(emptyList()) }
     var templatePendingRename by remember { mutableStateOf<SavedMealTemplate?>(null) }
     var templateRenameInput by remember { mutableStateOf("") }
     var templateRenameMessage by remember { mutableStateOf<String?>(null) }
