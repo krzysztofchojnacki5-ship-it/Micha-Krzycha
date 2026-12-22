@@ -12,6 +12,12 @@ data class HouseholdMeasure(
     enum class Kind { PIECE, SLICE, SPOON, PINCH }
 }
 
+/** A direct volume serving for products whose nutrition is stored per 100 ml. */
+data class HouseholdVolumeMeasure(
+    val label: String,
+    val milliliters: Double
+)
+
 /**
  * Product-aware household measures for fast logging.
  * Spoon weights are ingredient-specific; unknown products deliberately receive no guessed measure.
