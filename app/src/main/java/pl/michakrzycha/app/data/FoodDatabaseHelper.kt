@@ -95,6 +95,7 @@ class FoodDatabaseHelper(context: Context) :
     /** One measurement per calendar day; saving again replaces that day's value. */
     fun saveBodyWeight(date: String, weightKg: Double): Boolean {
         val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull() ?: return false
+        if (parsedDate.isAfter(LocalDate.now())) return false
         if (!weightKg.isFinite() || weightKg !in 25.0..350.0) return false
         val values = ContentValues().apply {
             put("id", "weight:$parsedDate")
@@ -544,7 +545,7 @@ class FoodDatabaseHelper(context: Context) :
             .replace(Regex("\\s+"), " ")
 
     fun insertProduct(product: FoodProduct): Boolean {
-        if (!product.hasPlausibleMacroTotal) return false
+        if (!FoodImportPolicy.isImportable(product)) return false
         val values = ContentValues().apply {
             put("id", product.id.ifBlank { UUID.randomUUID().toString() })
             put("name", product.name.trim())
@@ -571,7 +572,7 @@ class FoodDatabaseHelper(context: Context) :
 
     /** Updates catalogue values only; journal snapshots remain unchanged. */
     fun updateProduct(product: FoodProduct): Boolean {
-        if (!product.hasPlausibleMacroTotal) return false
+        if (!FoodImportPolicy.isImportable(product)) return false
         val values = ContentValues().apply {
             put("name", product.name.trim())
             put("calories", product.caloriesPer100)
@@ -947,7 +948,14 @@ class FoodDatabaseHelper(context: Context) :
 
     /** Loads journal snapshots for an inclusive ISO-8601 date range. */
     fun getEntriesBetweenDates(fromDate: String, throughDate: String): Map<String, List<FoodEntry>> {
-        require(fromDate <= throughDate) { "Start date must not be after end date." }
+        val from = runCatching { LocalDate.parse(fromDate) }.getOrNull()
+            ?: throw IllegalArgumentException("Nieprawidłowa data początkowa.")
+        val through = runCatching { LocalDate.parse(throughDate) }.getOrNull()
+            ?: throw IllegalArgumentException("Nieprawidłowa data końcowa.")
+        require(from.toString() == fromDate && through.toString() == throughDate) {
+            "Daty muszą mieć format RRRR-MM-DD."
+        }
+        require(!through.isBefore(from)) { "Start date must not be after end date." }
         val grouped = linkedMapOf<String, MutableList<FoodEntry>>()
         readableDatabase.query(
             TABLE_ENTRIES,
