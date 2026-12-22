@@ -1488,7 +1488,7 @@ private fun FoodCatalog(
             if (requestId == onlineRequestId) onlineLoading = false
         }
     }
-    LaunchedEffect(products, search, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
+    LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts) {
         visibleProducts = withContext(Dispatchers.IO) {
             val ingredientAliases = suggestedIngredientName?.let(MealIngredientSuggestionEngine::searchTermsForIngredient).orEmpty()
             val source = if (ingredientAliases.isNotEmpty()) {
