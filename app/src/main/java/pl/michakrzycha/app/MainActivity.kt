@@ -2404,6 +2404,11 @@ private fun FoodCatalog(
                 ) {
                     suggestedProducts.forEach { suggestion ->
                         val previousAmount = recentAmounts[suggestion.id] ?: 100.0
+                        val quickAddAmount = suggestedAmountForSelection?.takeIf {
+                            pendingSuggestedIngredient?.let { ingredientName ->
+                                MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
+                            } == true
+                        } ?: previousAmount
                         Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
                             Column(
                                 Modifier.widthIn(min = 132.dp, max = 180.dp).padding(8.dp),
@@ -2433,7 +2438,7 @@ private fun FoodCatalog(
                                                     val keepBuildingMeal = selectedIngredientTemplate != null
                                                     val added = if (keepBuildingMeal) {
                                                         draftMealEntries = draftMealEntries + FoodEntry(
-                                                            UUID.randomUUID().toString(), suggestion, previousAmount, selectedMeal
+                                                            UUID.randomUUID().toString(), suggestion, quickAddAmount, selectedMeal
                                                         )
                                                         suggestedIngredientName?.takeIf { ingredientName ->
                                                             MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
@@ -2442,9 +2447,9 @@ private fun FoodCatalog(
                                                     } else onAddEntry(suggestion, previousAmount, false)
                                                     if (added && !keepBuildingMeal) lastUsedAmountsRefresh++
                                                     message = if (added && keepBuildingMeal) {
-                                                        "Dodano do przygotowywanego dania: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                                        "Dodano do przygotowywanego dania: ${suggestion.name} · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                                                     } else if (added) {
-                                                        "Dodano: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                                        "Dodano: ${suggestion.name} · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                                                     } else "Nie udało się zapisać produktu. Spróbuj ponownie."
                                                 } catch (error: Exception) {
                                                     message = error.message ?: "Wystąpił błąd podczas dodawania produktu."
@@ -3180,8 +3185,10 @@ private fun FoodCatalog(
                                     }
                                     message = if (saved && keepBuildingMeal) "Dodano składnik do podglądu dania." else if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
                                     if (saved) {
-                                        lastUsedAmount = nutritionAmount
-                                        lastUsedAmountsRefresh++
+                                        if (!keepBuildingMeal) {
+                                            lastUsedAmount = nutritionAmount
+                                            lastUsedAmountsRefresh++
+                                        }
                                         selectedProduct = null
                                         search = ""
                                         searchSuggestionsDismissed = false
@@ -3208,7 +3215,7 @@ private fun FoodCatalog(
                     },
                     enabled = !isAddingEntry && nutritionAmount != null && nutritionAmount.isFinite() && nutritionAmount in 0.000001..100000.0,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (isAddingEntry) "Dodawanie…" else "Dodaj porcję do dziennika") }
+                ) { Text(if (isAddingEntry) "Dodawanie…" else if (selectedIngredientTemplate != null) "Dodaj składnik do przygotowywanego dania" else "Dodaj porcję do dziennika") }
                         }
                     }
                     },
