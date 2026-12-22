@@ -1319,7 +1319,12 @@ private fun FoodCatalog(
     var selectedProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var showAddForm by remember { mutableStateOf(false) }
     var showCatalogTools by rememberSaveable { mutableStateOf(false) }
-    val suggestedProducts = remember(products) { database.getSuggestedProducts(10) }
+    var suggestedProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
+    LaunchedEffect(products) {
+        suggestedProducts = withContext(Dispatchers.IO) {
+            database.getSuggestedProducts(10)
+        }
+    }
     var lastUsedAmountsRefresh by remember { mutableIntStateOf(0) }
     var editingProduct by remember { mutableStateOf<FoodProduct?>(null) }
     var savedPortions by remember { mutableStateOf<List<SavedFoodPortion>>(emptyList()) }

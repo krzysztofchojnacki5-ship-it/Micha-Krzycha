@@ -340,15 +340,50 @@ class FoodDatabaseHelper(context: Context) :
      */
     fun getSuggestedProducts(limit: Int = 12): List<FoodProduct> {
         val safeLimit = limit.coerceIn(1, 50)
-        val rankedIds = readableDatabase.rawQuery(
-            "SELECT product_id FROM $TABLE_ENTRIES GROUP BY product_id ORDER BY COUNT(*) DESC, MAX(entry_date) DESC LIMIT ?",
+        return readableDatabase.rawQuery(
+            """
+            SELECT p.id, p.name, p.calories, p.protein, p.fat, p.carbohydrates,
+                   p.unit_weight_grams, p.barcode, p.nutrition_basis,
+                   p.density_grams_per_ml, p.nutrient_profile_json, p.brand, p.stores
+            FROM $TABLE_PRODUCTS AS p
+            LEFT JOIN (
+                SELECT product_id, COUNT(*) AS use_count, MAX(entry_date) AS last_used
+                FROM $TABLE_ENTRIES
+                GROUP BY product_id
+            ) AS usage ON usage.product_id = p.id
+            ORDER BY
+                CASE WHEN usage.product_id IS NULL THEN 1 ELSE 0 END ASC,
+                usage.use_count DESC,
+                usage.last_used DESC,
+                p.favorite DESC,
+                p.name COLLATE NOCASE ASC
+            LIMIT ?
+            """.trimIndent(),
             arrayOf(safeLimit.toString())
         ).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        FoodProduct(
+                            id = cursor.getString(0),
+                            name = cursor.getString(1),
+                            caloriesPer100 = cursor.getDouble(2),
+                            proteinPer100 = cursor.getDouble(3),
+                            fatPer100 = cursor.getDouble(4),
+                            carbohydratesPer100 = cursor.getDouble(5),
+                            unitWeightGrams = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                            barcode = cursor.getString(7),
+                            nutritionBasis = runCatching { NutritionBasis.valueOf(cursor.getString(8)) }
+                                .getOrDefault(NutritionBasis.GRAMS),
+                            densityGramsPerMl = if (cursor.isNull(9)) null else cursor.getDouble(9),
+                            nutrientProfile = decodeNutrientProfile(cursor.getString(10)),
+                            brand = cursor.getString(11),
+                            stores = cursor.getString(12)
+                        )
+                    )
+                }
+            }
         }
-        val productsById = getAllProducts().associateBy { it.id }
-        val ranked = rankedIds.mapNotNull(productsById::get)
-        return if (ranked.isNotEmpty()) ranked else getAllProducts().take(safeLimit)
     }
 
     /** Returns the most recently logged amount for a product, in its stored g/ml basis. */
