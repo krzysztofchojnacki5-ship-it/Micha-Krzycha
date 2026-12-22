@@ -39,6 +39,16 @@ class FoodImportPolicyTest {
     }
 
     @Test
+    fun rejectsMalformedExternalIdentityAndRetailerMetadata() {
+        assertFalse(FoodImportPolicy.isImportable(product().copy(id = "  ")))
+        assertFalse(FoodImportPolicy.isImportable(product().copy(id = "off:\u0000test")))
+        assertFalse(FoodImportPolicy.isImportable(product().copy(brand = "Pilos\u0000")))
+        assertFalse(FoodImportPolicy.isImportable(product().copy(brand = "x".repeat(121))))
+        assertFalse(FoodImportPolicy.isImportable(product().copy(stores = "x".repeat(241))))
+        assertTrue(FoodImportPolicy.isImportable(product().copy(brand = "Pilos", stores = "Lidl")))
+    }
+
+    @Test
     fun equivalentPolishNamesShareOneBatchKey() {
         val accented = product(name = "Żółty ser", barcode = null)
         val plain = product(name = "Zolty   ser", barcode = null)
