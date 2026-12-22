@@ -16,5 +16,5 @@ object QuickAddAmountResolver {
     }
 
     private fun Double?.isValidAmount(): Boolean =
-        this != null && isFinite() && this in 0.000001..100000.0
+        this?.let { it.isFinite() && it in 0.000001..100000.0 } == true
 }
