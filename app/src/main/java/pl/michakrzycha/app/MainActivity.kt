@@ -31,6 +31,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -1443,7 +1445,7 @@ private fun FoodCatalog(
             onlineLoading = false
             return@LaunchedEffect
         }
-        delay(900)
+        delay(350)
         if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
         val cached = FoodSearchCache.get(query)
         onlineSearchTerm = query
@@ -1525,11 +1527,37 @@ private fun FoodCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 MealIngredientSuggestionEngine.templates.forEach { template ->
-                    if (selectedIngredientTemplate == template.id) {
-                        Button(onClick = { selectedIngredientTemplate = null; skippedSuggestedIngredients = emptySet(); completedSuggestedIngredients = emptySet(); pendingSuggestedIngredient = null; suggestionServings = 1 }) { Text("✓ ${template.title}", fontSize = 10.sp) }
-                    } else {
-                        OutlinedButton(onClick = { selectedIngredientTemplate = template.id; skippedSuggestedIngredients = emptySet(); completedSuggestedIngredients = emptySet(); pendingSuggestedIngredient = null; suggestionServings = 1 }) { Text(template.title, fontSize = 10.sp) }
-                    }
+                    Button(onClick = {
+                        scope.launch {
+                            val resolved = withContext(Dispatchers.IO) {
+                                template.ingredients.mapNotNull { ingredient ->
+                                    val match = MealIngredientSuggestionEngine.searchTermsForIngredient(ingredient.ingredientName)
+                                        .asSequence()
+                                        .flatMap { alias -> database.searchProducts(alias, false, "NAME", "ALL").asSequence() }
+                                        .distinctBy { it.id }
+                                        .firstOrNull { MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name) }
+                                    match?.let { ingredient to it }
+                                }
+                            }
+                            if (resolved.size == template.ingredients.size) {
+                                selectedIngredientTemplate = template.id
+                                suggestionServings = 1
+                                skippedSuggestedIngredients = emptySet()
+                                completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
+                                pendingSuggestedIngredient = null
+                                val added = resolved.count { (ingredient, product) -> onAddEntry(product, ingredient.amountGrams, true) }
+                                message = if (added == resolved.size) "Dodano całe danie: ${template.title} (${resolved.size} składników)." else "Dodano $added z ${resolved.size} składników. Sprawdź dziennik i uzupełnij brakujące pozycje."
+                            } else {
+                                selectedIngredientTemplate = template.id
+                                skippedSuggestedIngredients = emptySet()
+                                completedSuggestedIngredients = emptySet()
+                                pendingSuggestedIngredient = null
+                                suggestionServings = 1
+                                val missing = template.ingredients.map { it.ingredientName }.filter { name -> resolved.none { it.first.ingredientName == name } }
+                                message = "Nie dodano całego dania — brakuje produktów w lokalnej bazie: ${missing.joinToString()}. Możesz uzupełnić je poniżej."
+                            }
+                        }
+                    }) { Text("＋ ${template.title}", fontSize = 10.sp) }
                 }
             }
             selectedIngredientTemplate?.let { templateId ->
@@ -1617,24 +1645,27 @@ private fun FoodCatalog(
                     else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
                 }
             }
-            if (search.trim().isNotEmpty() && visibleProducts.isNotEmpty()) {
-                Text("ZAPISANE W TELEFONIE · ${visibleProducts.size}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                visibleProducts.take(5).forEach { local ->
-                    TextButton(
+            DropdownMenu(
+                expanded = search.trim().length >= 2 && visibleProducts.isNotEmpty() && selectedProduct == null,
+                onDismissRequest = { },
+                modifier = Modifier.heightIn(max = 280.dp)
+            ) {
+                visibleProducts.take(8).forEach { local ->
+                    DropdownMenuItem(
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("${local.caloriesPer100.toInt()} kcal · B ${formatAmount(local.proteinPer100)} g · ${local.brand.orEmpty()}", color = Pale, fontSize = 10.sp, maxLines = 1)
+                            }
+                        },
                         onClick = {
                             selectedProduct = local
                             amount = database.getLastUsedAmount(local.id)?.let(::formatAmount) ?: "100"
                             amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                             unitWeight = local.unitWeightGrams?.toString() ?: ""
                             message = "Produkt wybrany z lokalnej bazy."
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("${local.caloriesPer100.toInt()} kcal / 100 ${if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                         }
-                    }
+                    )
                 }
             }
             if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
@@ -2265,7 +2296,7 @@ private fun FoodCatalog(
                     }
                 }
             }
-            visibleProducts.forEach { product ->
+            visibleProducts.filter { search.isBlank() || search.trim().length < 2 }.forEach { product ->
                 val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Forest),
