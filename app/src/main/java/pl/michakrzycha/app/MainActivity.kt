@@ -1658,8 +1658,11 @@ private fun FoodCatalog(
     var lastUsedAmount by remember { mutableStateOf<Double?>(null) }
     var portionName by remember { mutableStateOf("") }
     var isAddingEntry by remember { mutableStateOf(false) }
-    var lastAddAttemptAt by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
+    fun changeDraftMeal(meal: MealType) {
+        onMealChange(meal)
+        draftMealEntries = draftMealEntries.map { it.copy(meal = meal) }
+    }
     fun changeSuggestionServings(nextServings: Int) {
         val next = nextServings.coerceIn(1, 20)
         val current = suggestionServings
@@ -2343,11 +2346,11 @@ private fun FoodCatalog(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         MealType.values().forEach { meal ->
                             if (selectedMeal == meal) {
-                                Button(onClick = { onMealChange(meal) }, modifier = Modifier.weight(1f)) {
+                                Button(onClick = { changeDraftMeal(meal) }, modifier = Modifier.weight(1f)) {
                                     Text("✓\n${meal.label}", fontSize = 9.sp, maxLines = 2)
                                 }
                             } else {
-                                OutlinedButton(onClick = { onMealChange(meal) }, modifier = Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { changeDraftMeal(meal) }, modifier = Modifier.weight(1f)) {
                                     Text(meal.label, fontSize = 9.sp, maxLines = 2)
                                 }
                             }
@@ -2385,9 +2388,7 @@ private fun FoodCatalog(
                                 ) { Text("Zmień porcję", fontSize = 10.sp) }
                                 Button(
                                     onClick = {
-                                        val now = android.os.SystemClock.elapsedRealtime()
-                                        if (!isAddingEntry && (lastAddAttemptAt == 0L || now - lastAddAttemptAt >= 900L)) {
-                                            lastAddAttemptAt = now
+                                        if (!isAddingEntry) {
                                             scope.launch {
                                                 isAddingEntry = true
                                                 try {
@@ -3113,21 +3114,17 @@ private fun FoodCatalog(
                 }
                 Button(
                     onClick = {
-                        val now = android.os.SystemClock.elapsedRealtime()
                         if (isAddingEntry) return@Button
-                        if (nutritionAmount == null || nutritionAmount <= 0) {
-                            message = "Podaj ilość większą od zera."
-                        } else if (lastAddAttemptAt != 0L && now - lastAddAttemptAt < 900L) {
-                            message = "Odczekaj chwilę przed kolejnym dodaniem tej porcji."
+                        if (nutritionAmount == null || !nutritionAmount.isFinite() || nutritionAmount !in 0.000001..100000.0) {
+                            message = "Podaj ilość od 0,000001 do 100 000 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                         } else {
-                            lastAddAttemptAt = now
                             val keepBuildingMeal = selectedIngredientTemplate != null
                             scope.launch {
                                 isAddingEntry = true
                                 try {
                                     val saved = if (keepBuildingMeal) {
                                         val entry = FoodEntry(UUID.randomUUID().toString(), product, nutritionAmount, selectedMeal)
-                                        draftMealEntries = draftMealEntries.filterNot { it.product.id == product.id } + entry
+                                        draftMealEntries = draftMealEntries + entry
                                         true
                                     } else {
                                         onAddEntry(product, nutritionAmount, false)
@@ -3160,7 +3157,7 @@ private fun FoodCatalog(
                             }
                         }
                     },
-                    enabled = !isAddingEntry && nutritionAmount != null && nutritionAmount > 0,
+                    enabled = !isAddingEntry && nutritionAmount != null && nutritionAmount.isFinite() && nutritionAmount in 0.000001..100000.0,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isAddingEntry) "Dodawanie…" else "Dodaj porcję do dziennika") }
                         }
