@@ -61,14 +61,16 @@ object FoodSearchCache {
             val key = normalizeQuery(item.optString("key")) ?: return@runCatching null
             val expires = item.optLong("expires", 0L)
             val staleUntil = item.optLong("staleUntil", 0L)
-            if (staleUntil <= nowMillis) return@runCatching null
+            if (expires <= 0L || staleUntil < expires || staleUntil <= nowMillis) return@runCatching null
             val productsArray = item.optJSONArray("products") ?: return@runCatching null
+            if (productsArray.length() > 100) return@runCatching null
             val products = buildList {
                 for (index in 0 until minOf(productsArray.length(), 100)) {
                     val product = decodeProduct(productsArray.optJSONObject(index) ?: continue) ?: continue
                     add(product)
                 }
             }
+            if (products.isEmpty() && staleUntil != expires) return@runCatching null
             key to Entry(products, expires, staleUntil)
         }.getOrNull()
 
@@ -76,7 +78,7 @@ object FoodSearchCache {
         val nutrients = json.optJSONObject("nutrients") ?: JSONObject()
         fun optional(key: String): Double? = if (nutrients.has(key) && !nutrients.isNull(key))
             nutrients.optDouble(key, Double.NaN).takeIf { it.isFinite() } else null
-        FoodProduct(
+        val product = FoodProduct(
             id = json.getString("id"), name = json.getString("name"),
             caloriesPer100 = json.getDouble("calories"), proteinPer100 = json.getDouble("protein"),
             fatPer100 = json.getDouble("fat"), carbohydratesPer100 = json.getDouble("carbs"),
@@ -95,6 +97,14 @@ object FoodSearchCache {
                 vitaminB12Micrograms = optional("vitB12")
             )
         )
+        product.takeIf {
+            FoodImportPolicy.isImportable(it) &&
+                it.id.isNotBlank() &&
+                it.nutrientProfile.isValid() &&
+                (it.unitWeightGrams == null || it.unitWeightGrams.isFinite() && it.unitWeightGrams in 0.1..5000.0) &&
+                (it.densityGramsPerMl == null || it.densityGramsPerMl.isFinite() && it.densityGramsPerMl in 0.01..20.0) &&
+                listOfNotNull(it.brand, it.stores).all { value -> value.none(Char::isISOControl) }
+        }
     }.getOrNull()
 
     internal fun encodeProduct(product: FoodProduct): JSONObject {
@@ -170,6 +180,11 @@ object FoodSearchCache {
     ): Boolean {
         val key = normalizeQuery(query) ?: return false
         if (products.size > 100) return false
+        if (products.any { decodeProduct(encodeProduct(it)) == null }) return false
+        val identities = products.map { product ->
+            product.barcode?.takeIf(String::isNotBlank)?.let { code -> "ean:" + code } ?: "id:" + product.id
+        }
+        if (identities.toSet().size != identities.size) return false
         val snapshot = products.toList()
         val ttl = if (snapshot.isEmpty()) EMPTY_TTL_MILLIS else RESULT_TTL_MILLIS
         val expiresAt = nowMillis + ttl
@@ -195,8 +210,11 @@ object FoodSearchCache {
 
     private fun normalizeQuery(query: String): String? {
         val normalized = Normalizer.normalize(
-            query.trim().replace('ł', 'l').replace('Ł', 'L')
-                .replace(Regex("\\s+"), " ").lowercase(Locale.ROOT),
+            query.filterNot(Char::isISOControl)
+                .trim()
+                .replace(Regex("\\s+"), " ")
+                .replace('ł', 'l').replace('Ł', 'L')
+                .lowercase(Locale.ROOT),
             Normalizer.Form.NFD
         ).replace(Regex("\\p{Mn}+"), "")
         return normalized.takeIf { it.length in 2..120 }
