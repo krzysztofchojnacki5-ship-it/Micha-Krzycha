@@ -45,6 +45,20 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
+            id = "roll_with_cheese_ham_and_vegetables",
+            title = "Bułka z serem, szynką i warzywami",
+            aliases = setOf("bulka z serem i szynka", "bulka z szynka serem pomidorem", "bulka z dodatkami"),
+            ingredients = listOf(
+                item("Bułka pszenna zwykła", 60.0, "pieczywo"),
+                item("Masło 82%", 10.0, "smarowanie"),
+                item("Szynka wieprzowa gotowana", 40.0, "2 plasterki"),
+                item("Ser żółty typu Gouda", 40.0, "2 plasterki"),
+                item("Pomidor", 30.0, "2 plasterki"),
+                item("Papryka czerwona", 20.0, "2 plasterki"),
+                item("Ogórek", 30.0, "2 plasterki")
+            )
+        ),
+        MealSuggestionTemplate(
             id = "breaded_chicken_butter",
             title = "Filet z kurczaka w panierce na maśle",
             aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy", "filet panierowany", "filet w panierce", "filet z kurczaka w panierce", "piers z kurczaka panierowana"),
@@ -148,12 +162,11 @@ object MealIngredientSuggestionEngine {
         MealSuggestionTemplate(
             id = "scrambled_eggs_butter",
             title = "Jajecznica na maśle",
-            aliases = setOf("jajecznica", "jajecznica z cebula", "jajka na jajecznice"),
+            aliases = setOf("jajecznica", "jajecznica z cebula", "jajka na jajecznice", "jajecznica z 4 jaj", "jajecznica z czterech jaj"),
             ingredients = listOf(
-                item("Jajecznica bez dodatku tłuszczu", 100.0, "2 jajka po obróbce — bez masła"),
-                item("Masło", 5.0, "smażenie"),
-                item("Cebula", 20.0, "dodatek"),
-                item("Chleb", 35.0, "pieczywo")
+                item("Jajko całe (surowe)", 220.0, "4 jajka — masa przed obróbką"),
+                item("Masło 82%", 10.0, "smażenie"),
+                item("Chleb pszenny", 35.0, "sucha kromka")
             )
         ),
         MealSuggestionTemplate(
@@ -184,9 +197,8 @@ object MealIngredientSuggestionEngine {
             title = "Jajko sadzone na maśle",
             aliases = setOf("jajko sadzone", "jajka sadzone", "sadzone na masle", "jajko na masle"),
             ingredients = listOf(
-                item("Jajko sadzone bez dodatku tłuszczu", 55.0, "jajko po obróbce — bez masła"),
-                item("Masło", 5.0, "smażenie"),
-                item("Sól", 0.3, "przyprawa")
+                item("Jajko całe (surowe)", 110.0, "2 jajka — masa przed obróbką"),
+                item("Masło 82%", 10.0, "smażenie")
             )
         ),
         MealSuggestionTemplate(
