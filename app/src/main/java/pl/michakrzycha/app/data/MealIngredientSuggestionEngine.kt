@@ -115,6 +115,20 @@ object MealIngredientSuggestionEngine {
         }
     }
 
+    /** Avoid applying a suggested gram amount to an unrelated catalogue result. */
+    fun matchesIngredientProduct(ingredientName: String, productName: String): Boolean {
+        val normalizedProduct = normalize(productName)
+        if (normalizedProduct.isBlank()) return false
+        return searchTermsForIngredient(ingredientName).any { term ->
+            val normalizedTerm = normalize(term)
+            normalizedTerm.isNotBlank() && (
+                normalizedProduct == normalizedTerm ||
+                    normalizedProduct.contains(normalizedTerm) ||
+                    normalizedTerm.split(' ').all { token -> token in normalizedProduct.split(' ') }
+                )
+        }
+    }
+
     /** Search alternatives for common catalogue naming differences; no fuzzy guessing. */
     fun searchTermsForIngredient(name: String): List<String> {
         val normalized = normalize(name)
