@@ -1296,6 +1296,7 @@ private fun FoodCatalog(
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
     var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
+    var suggestionServings by rememberSaveable { mutableIntStateOf(1) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1529,8 +1530,15 @@ private fun FoodCatalog(
             }
             selectedIngredientTemplate?.let { templateId ->
                 MealIngredientSuggestionEngine.templates.firstOrNull { it.id == templateId }?.let { template ->
-                    Text("Wybierz składnik, aby znaleźć go w lokalnej bazie. Ilości są orientacyjne i ustawisz je przy dodawaniu produktu.", color = Pale, fontSize = 10.sp)
-                    template.ingredients.forEach { ingredient ->
+                    Text("Liczba porcji dania", color = Pale, fontSize = 10.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { suggestionServings = (suggestionServings - 1).coerceAtLeast(1) }, enabled = suggestionServings > 1) { Text("−") }
+                        Text("$suggestionServings", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { suggestionServings = (suggestionServings + 1).coerceAtMost(20) }, enabled = suggestionServings < 20) { Text("+") }
+                    }
+                    Text("Ilości są orientacyjne i pozostają edytowalne przy dodawaniu produktu.", color = Pale, fontSize = 10.sp)
+                    val scaledIngredients = MealIngredientSuggestionEngine.scaledIngredients(template.title, suggestionServings)
+                    scaledIngredients.forEach { ingredient ->
                         OutlinedButton(
                             onClick = {
                                 search = ingredient.ingredientName
