@@ -3,10 +3,10 @@ package pl.michakrzycha.app.data
 enum class BiologicalSex { MALE, FEMALE }
 enum class ActivityLevel(val label: String, val factor: Double) {
     SEDENTARY("Mała · siedząca", 1.2),
-    LIGHT("Lekka · 1–3 treningi", 1.375),
-    MODERATE("Umiarkowana · 3–5 treningów", 1.55),
-    HIGH("Wysoka · 6–7 treningów", 1.725),
-    VERY_HIGH("Bardzo wysoka · ciężka praca", 1.9)
+    LIGHT("Lekka · głównie siedząco, trochę ruchu", 1.375),
+    MODERATE("Umiarkowana · spacery i 3–5 treningów", 1.55),
+    HIGH("Wysoka · aktywna praca, dużo chodzenia i treningi", 1.725),
+    VERY_HIGH("Bardzo wysoka · ciężka praca fizyczna i treningi", 1.9)
 }
 enum class NutritionGoal(val label: String, val calorieFactor: Double) {
     LOSE("Redukcja", 0.85),
@@ -19,7 +19,7 @@ data class UserProfile(
     val ageYears: Int = 37,
     val heightCm: Double = 180.0,
     val sex: BiologicalSex = BiologicalSex.MALE,
-    val activity: ActivityLevel = ActivityLevel.MODERATE,
+    val activity: ActivityLevel = ActivityLevel.HIGH,
     val goal: NutritionGoal = NutritionGoal.MAINTAIN
 ) {
     fun isValid(): Boolean =

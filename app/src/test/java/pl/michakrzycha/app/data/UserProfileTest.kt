@@ -34,6 +34,12 @@ class UserProfileTest {
     }
 
     @Test
+    fun newProfileDefaultsToActiveWorkAndTrainingLevel() {
+        assertEquals(ActivityLevel.HIGH, UserProfile().activity)
+        assertTrue(UserProfile().recommendedDailyGoals().proteinGrams in 150.0..160.0)
+    }
+
+    @Test
     fun profileRejectsImplausibleOrInvalidMeasurements() {
         assertTrue(!UserProfile(weightKg = -1.0).isValid())
         assertTrue(!UserProfile(ageYears = 0).isValid())

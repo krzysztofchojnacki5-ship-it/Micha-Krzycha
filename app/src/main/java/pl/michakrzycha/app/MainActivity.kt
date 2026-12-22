@@ -187,7 +187,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 FoodCatalogSeeder.seedIfEmpty(database)
                 val profile = database.getUserProfile()
                 InitialScreenData(
-                    goals = database.getDailyGoals(),
+                    goals = if (database.hasSavedDailyGoals()) database.getDailyGoals() else (profile ?: UserProfile()).recommendedDailyGoals(),
                     profile = profile ?: UserProfile(),
                     hasSavedProfile = profile != null,
                     bodyWeightEntries = database.getBodyWeightEntries(

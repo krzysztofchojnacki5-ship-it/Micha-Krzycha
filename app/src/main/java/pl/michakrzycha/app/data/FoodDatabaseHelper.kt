@@ -1115,6 +1115,10 @@ class FoodDatabaseHelper(context: Context) :
         return grouped
     }
 
+    fun hasSavedDailyGoals(): Boolean = readableDatabase.query(
+        TABLE_GOALS, arrayOf("id"), "id = 1", null, null, null, null
+    ).use { it.moveToFirst() }
+
     fun getDailyGoals(): DailyGoals =
         readableDatabase.query(
             TABLE_GOALS,
