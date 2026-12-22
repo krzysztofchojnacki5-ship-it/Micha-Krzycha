@@ -45,15 +45,28 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
-            id = "breaded_chicken",
-            title = "Pierś z kurczaka w panierce",
-            aliases = setOf("kurczak w panierce", "piers panierowana", "piers z kurczaka", "kotlet drobiowy"),
+            id = "breaded_chicken_butter",
+            title = "Filet z kurczaka w panierce na maśle",
+            aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy", "filet panierowany", "filet w panierce"),
             ingredients = listOf(
-                item("Pierś z kurczaka", 150.0, "mięso"),
-                item("Jajko", 25.0, "panierka"),
-                item("Bułka tarta", 15.0, "panierka"),
-                item("Mąka pszenna", 8.0, "panierka"),
-                item("Olej", 5.0, "smażenie")
+                item("Pierś z kurczaka", 200.0, "mięso — masa surowa"),
+                item("Jajko", 30.0, "panierka"),
+                item("Bułka tarta", 25.0, "panierka"),
+                item("Mąka pszenna", 10.0, "panierka"),
+                item("Masło", 30.0, "smażenie")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "chicken_butter_spices",
+            title = "Filet z kurczaka bez panierki na maśle",
+            aliases = setOf("filet z kurczaka", "piers z kurczaka", "kurczak bez panierki", "filet w przyprawach", "piers w przyprawach", "kurczak na masle"),
+            ingredients = listOf(
+                item("Pierś z kurczaka", 200.0, "mięso — masa surowa"),
+                item("Masło", 30.0, "smażenie"),
+                item("Papryka słodka", 1.0, "przyprawa"),
+                item("Czosnek", 2.0, "przyprawa"),
+                item("Sól", 0.5, "przyprawa"),
+                item("Pieprz", 0.2, "przyprawa")
             )
         ),
         MealSuggestionTemplate(

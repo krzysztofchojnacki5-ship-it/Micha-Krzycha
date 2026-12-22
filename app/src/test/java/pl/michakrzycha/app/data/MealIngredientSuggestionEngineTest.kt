@@ -16,10 +16,20 @@ class MealIngredientSuggestionEngineTest {
 
     @Test
     fun breadedChickenUsesSmallSeparateBreadingAmounts() {
-        val ingredients = MealIngredientSuggestionEngine.editableIngredients("pierś panierowana")
-        assertEquals(15.0, ingredients.first { it.ingredientName == "Bułka tarta" }.amountGrams, 0.0)
-        assertEquals(8.0, ingredients.first { it.ingredientName == "Mąka pszenna" }.amountGrams, 0.0)
-        assertTrue(ingredients.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams > 100.0)
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("filet panierowany")
+        assertEquals(25.0, ingredients.first { it.ingredientName == "Bułka tarta" }.amountGrams, 0.0)
+        assertEquals(10.0, ingredients.first { it.ingredientName == "Mąka pszenna" }.amountGrams, 0.0)
+        assertEquals(30.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
+        assertEquals(200.0, ingredients.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun chickenWithoutBreadingUsesButterAndSeasonings() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("filet z kurczaka")
+        assertEquals(200.0, ingredients.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams, 0.0)
+        assertEquals(30.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
+        assertTrue(ingredients.any { it.ingredientName == "Papryka słodka" })
+        assertTrue(ingredients.none { it.ingredientName == "Bułka tarta" || it.ingredientName == "Jajko" })
     }
 
     @Test
