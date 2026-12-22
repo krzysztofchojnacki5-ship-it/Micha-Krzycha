@@ -164,6 +164,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var historyRefresh by remember { mutableIntStateOf(0) }
     var historySummary by remember { mutableStateOf<NutritionHistorySummary?>(null) }
     var foodAddFeedback by remember { mutableStateOf<String?>(null) }
+    var templateName by remember { mutableStateOf("") }
+    var mealTemplates by remember { mutableStateOf<List<SavedMealTemplate>>(emptyList()) }
     LaunchedEffect(database) {
         try {
             // Load the four startup data groups away from the Compose/UI thread.
@@ -195,8 +197,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
         }
     }
 
-    var templateName by remember { mutableStateOf("") }
-    var mealTemplates by remember { mutableStateOf<List<SavedMealTemplate>>(emptyList()) }
     var templatePendingRename by remember { mutableStateOf<SavedMealTemplate?>(null) }
     var templateRenameInput by remember { mutableStateOf("") }
     var templateRenameMessage by remember { mutableStateOf<String?>(null) }
