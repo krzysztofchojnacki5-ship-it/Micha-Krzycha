@@ -171,16 +171,17 @@ object FoodCatalogSeeder {
      * Ingredient weights are practical estimates; cooking fat and coating are included explicitly.
      */
     private fun seedPersonalMealTemplates(database: FoodDatabaseHelper) {
-        if (database.getMealTemplates().isNotEmpty()) return
+        val existingNames = database.getMealTemplates().mapTo(mutableSetOf()) { it.name }
         val products = database.getAllProducts().associateBy { it.name }
         fun save(name: String, meal: MealType, ingredients: List<Pair<String, Double>>) {
+            if (name in existingNames) return
             val selected = ingredients.mapNotNull { (productName, amount) ->
                 products[productName]?.let { product ->
                     FoodEntry(java.util.UUID.randomUUID().toString(), product, amount, meal)
                 }
             }
             if (selected.size == ingredients.size && selected.isNotEmpty()) {
-                database.saveMealTemplate(name, meal, selected)
+                if (database.saveMealTemplate(name, meal, selected)) existingNames.add(name)
             }
         }
 
@@ -202,7 +203,7 @@ object FoodCatalogSeeder {
         // 15 g butter for frying, 250 g boiled potatoes and a simple cucumber salad.
         save("Kurczak panierowany + mizeria", MealType.LUNCH, listOf(
             "Pierś z kurczaka (surowa)" to 180.0, "Jajko całe (surowe)" to 30.0,
-            "Bułka tarta" to 20.0, "Mąka pszenna" to 10.0, "Masło 82%" to 15.0,
+            "Bułka tarta" to 20.0, "Mąka pszenna" to 10.0, "Masło 82%" to 30.0,
             "Ziemniaki gotowane" to 250.0, "Ogórek" to 150.0, "Śmietana 18%" to 30.0
         ))
         save("Kurczak panierowany + buraczki", MealType.LUNCH, listOf(
