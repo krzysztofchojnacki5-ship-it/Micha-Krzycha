@@ -1960,7 +1960,7 @@ private fun FoodCatalog(
                                             }
                                             if (product != null) {
                                                 val entry = FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
-                                                draftMealEntries = draftMealEntries.filterNot { it.product.id == product.id } + entry
+                                                draftMealEntries = draftMealEntries + entry
                                                 completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
                                                 message = "Dodano składnik do przygotowywanego dania: ${product.name} · ${formatAmount(ingredient.amountGrams)} g."
                                             } else {
@@ -2003,6 +2003,24 @@ private fun FoodCatalog(
                             Text("PODGLĄD PRZYGOTOWYWANEGO DANIA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text("${draftMealEntries.size} składników · ${completedSuggestedIngredients.size} uzupełnionych · ${skippedSuggestedIngredients.size} pominiętych", color = Pale, fontSize = 11.sp)
                             Text("${draftCalories.toInt()} kcal · B ${formatAmount(draftProtein)} g · T ${formatAmount(draftFat)} g · W ${formatAmount(draftCarbs)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            draftMealEntries.forEach { draftEntry ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        "${draftEntry.product.name} · ${formatAmount(draftEntry.amountGrams)} g · ${draftEntry.caloriesKcal.toInt()} kcal",
+                                        color = Pale,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = {
+                                        draftMealEntries = draftMealEntries.filterNot { it.id == draftEntry.id }
+                                        completedSuggestedIngredients = completedSuggestedIngredients - draftEntry.product.name
+                                    }) { Text("Usuń") }
+                                }
+                            }
                             Button(
                                 onClick = {
                                     val entriesToSave = draftMealEntries.toList()
