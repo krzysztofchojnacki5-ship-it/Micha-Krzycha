@@ -103,6 +103,28 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
+            id = "rice_with_chicken",
+            title = "Ryż z kurczakiem",
+            aliases = setOf("kurczak z ryzem", "ryz i kurczak"),
+            ingredients = listOf(
+                item("Ryż", 75.0, "waga przed gotowaniem"),
+                item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
+                item("Brokuł", 100.0, "warzywo"),
+                item("Olej rzepakowy", 5.0, "smażenie")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "pasta_with_chicken",
+            title = "Makaron z kurczakiem",
+            aliases = setOf("kurczak z makaronem", "makaron i kurczak"),
+            ingredients = listOf(
+                item("Makaron", 80.0, "waga przed gotowaniem"),
+                item("Pierś z kurczaka", 180.0, "mięso — masa surowa"),
+                item("Pomidor", 100.0, "warzywo"),
+                item("Oliwa z oliwek", 5.0, "smażenie")
+            )
+        ),
+        MealSuggestionTemplate(
             id = "fried_egg_butter",
             title = "Jajko sadzone na maśle",
             aliases = setOf("jajko sadzone", "jajka sadzone", "sadzone na masle", "jajko na masle"),

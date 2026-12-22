@@ -67,6 +67,31 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun riceAndPastaChickenMealsHaveDistinctEditableRawWeights() {
+        val rice = MealIngredientSuggestionEngine.editableIngredients("ryż z kurczakiem")
+        assertEquals(75.0, rice.first { it.ingredientName == "Ryż" }.amountGrams, 0.0)
+        assertEquals(180.0, rice.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams, 0.0)
+        val pasta = MealIngredientSuggestionEngine.editableIngredients("makaron z kurczakiem")
+        assertEquals(80.0, pasta.first { it.ingredientName == "Makaron" }.amountGrams, 0.0)
+        assertEquals(180.0, pasta.first { it.ingredientName == "Pierś z kurczaka" }.amountGrams, 0.0)
+    }
+
+    @Test
+    fun riceAndPastaChickenSuggestionsResolveToEmbeddedFoods() {
+        val catalog = FoodCatalogSeeder.starterProducts
+        listOf("ryż z kurczakiem", "makaron z kurczakiem").forEach { dish ->
+            MealIngredientSuggestionEngine.editableIngredients(dish).forEach { ingredient ->
+                assertTrue(
+                    "$dish: brak produktu dla ${ingredient.ingredientName}",
+                    catalog.any { product ->
+                        MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, product.name)
+                    }
+                )
+            }
+        }
+    }
+
+    @Test
     fun commonSeasoningAndSideDishNamesHaveSafeSearchAliases() {
         assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Papryka słodka", "Papryka słodka mielona"))
         assertTrue(MealIngredientSuggestionEngine.matchesIngredientProduct("Surówka", "Surówka warzywna bez sosu"))
