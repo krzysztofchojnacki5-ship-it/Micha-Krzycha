@@ -459,11 +459,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         onProductsChanged = { products = database.getAllProducts() },
                         onAddEntry = { product, amount, keepCatalogOpen ->
                             val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
-                            val saved = database.insertEntry(entry, selectedDate.toString())
+                            val saved = withContext(Dispatchers.IO) {
+                                database.insertEntry(entry, selectedDate.toString())
+                            }
                             if (saved) {
                                 entries.add(entry)
                                 historyRefresh++
-                                products = database.getAllProducts()
+                                products = withContext(Dispatchers.IO) { database.getAllProducts() }
                                 if (!keepCatalogOpen) selectedTab = "DZIENNIK"
                             }
                             saved
@@ -1302,7 +1304,7 @@ private fun FoodCatalog(
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
     onProductsChanged: () -> Unit,
-    onAddEntry: (FoodProduct, Double, Boolean) -> Boolean,
+    onAddEntry: suspend (FoodProduct, Double, Boolean) -> Boolean,
     onAddMeal: (List<FoodEntry>) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
@@ -1930,20 +1932,27 @@ private fun FoodCatalog(
                                 Button(
                                     onClick = {
                                         val now = android.os.SystemClock.elapsedRealtime()
-                                        if (!isAddingEntry && now - lastAddAttemptAt >= 900L) {
+                                        if (!isAddingEntry && (lastAddAttemptAt == 0L || now - lastAddAttemptAt >= 900L)) {
                                             lastAddAttemptAt = now
-                                            isAddingEntry = true
-                                            val added = onAddEntry(suggestion, previousAmount, false)
-                                            if (added) lastUsedAmountsRefresh++
-                                            message = if (added) {
-                                                "Szybko dodano: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
-                                            } else "Nie udało się dodać produktu. Spróbuj ponownie."
-                                            isAddingEntry = false
+                                            scope.launch {
+                                                isAddingEntry = true
+                                                try {
+                                                    val added = onAddEntry(suggestion, previousAmount, false)
+                                                    if (added) lastUsedAmountsRefresh++
+                                                    message = if (added) {
+                                                        "Dodano: ${suggestion.name} · ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                                    } else "Nie udało się zapisać produktu. Spróbuj ponownie."
+                                                } catch (error: Exception) {
+                                                    message = error.message ?: "Wystąpił błąd podczas dodawania produktu."
+                                                } finally {
+                                                    isAddingEntry = false
+                                                }
+                                            }
                                         }
                                     },
                                     enabled = !isAddingEntry,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Dodaj od razu", fontSize = 10.sp) }
+                                ) { Text(if (isAddingEntry) "Dodawanie…" else "＋ Dodaj jednym kliknięciem", fontSize = 10.sp) }
                             }
                         }
                     }
@@ -2458,20 +2467,31 @@ private fun FoodCatalog(
                 }
                 AlertDialog(
                     onDismissRequest = { if (!isAddingEntry) selectedProduct = null },
-                    title = { Text("Dodaj produkt do posiłku", color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text("Dodaj produkt", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
                     text = {
                         Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(18.dp)) {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Text("WYBRANY PRODUKT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(product.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                        Text("Dodajesz do: ${selectedMeal.label}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("WYBRANY PRODUKT", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(product.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        Text("POSIŁEK: ${selectedMeal.label}", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = ForestCard),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("WARTOŚCI ODŻYWCZE / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${product.caloriesPer100.toInt()} kcal", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Białko  ${formatAmount(product.proteinPer100)} g     Tłuszcz  ${formatAmount(product.fatPer100)} g     Węglowodany  ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 11.sp)
+                            }
+                        }
                         lastUsedAmount?.let { previousAmount ->
                             Text("Ostatnio użyta porcja: ${formatAmount(previousAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
                         }
-                        Text("Wartości na 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}: ${product.caloriesPer100.toInt()} kcal · B ${formatAmount(product.proteinPer100)} g · T ${formatAmount(product.fatPer100)} g · W ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 10.sp)
+                        Text("USTAW ILOŚĆ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"; amount = database.getLastUsedAmount(product.id)?.let(::formatAmount) ?: "100" }) { Text(if (amountMode == "piece") if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g" else "✓ $amountMode") }
                     OutlinedButton(onClick = {
@@ -2482,7 +2502,7 @@ private fun FoodCatalog(
                 }
                 OutlinedTextField(
                     amount, { amount = normalizeDecimalInput(it) },
-                    label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość w ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") },
+                    label = { Text(if (amountMode == "piece") "Liczba sztuk / porcji" else "Ilość (${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"})") },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
@@ -2603,37 +2623,44 @@ private fun FoodCatalog(
                     onClick = {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (isAddingEntry) return@Button
-                        if (nutritionAmount != null && nutritionAmount > 0 && now - lastAddAttemptAt >= 900L) {
+                        if (nutritionAmount == null || nutritionAmount <= 0) {
+                            message = "Podaj ilość większą od zera."
+                        } else if (lastAddAttemptAt != 0L && now - lastAddAttemptAt < 900L) {
+                            message = "Odczekaj chwilę przed kolejnym dodaniem tej porcji."
+                        } else {
                             lastAddAttemptAt = now
-                            isAddingEntry = true
                             val keepBuildingMeal = selectedIngredientTemplate != null
-                            val saved = onAddEntry(product, nutritionAmount, keepBuildingMeal)
-                            message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
-                            if (saved) {
-                                lastUsedAmount = nutritionAmount
-                                lastUsedAmountsRefresh++
-                                selectedProduct = null
-                                search = ""
-                                searchSuggestionsDismissed = false
-                                suggestedIngredientName = null
-                                suggestedAmountForSelection = null
-                                onlineProducts = emptyList()
-                                onlineSearchTerm = null
-                                if (keepBuildingMeal) {
-                                    pendingSuggestedIngredient?.takeIf { ingredientName ->
-                                        MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, product.name)
-                                    }?.let { ingredientName ->
-                                        completedSuggestedIngredients = completedSuggestedIngredients + ingredientName
+                            scope.launch {
+                                isAddingEntry = true
+                                try {
+                                    val saved = onAddEntry(product, nutritionAmount, keepBuildingMeal)
+                                    message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
+                                    if (saved) {
+                                        lastUsedAmount = nutritionAmount
+                                        lastUsedAmountsRefresh++
+                                        selectedProduct = null
+                                        search = ""
+                                        searchSuggestionsDismissed = false
+                                        suggestedIngredientName = null
+                                        suggestedAmountForSelection = null
+                                        onlineProducts = emptyList()
+                                        onlineSearchTerm = null
+                                        if (keepBuildingMeal) {
+                                            pendingSuggestedIngredient?.takeIf { ingredientName ->
+                                                MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, product.name)
+                                            }?.let { ingredientName ->
+                                                completedSuggestedIngredients = completedSuggestedIngredients + ingredientName
+                                            }
+                                            pendingSuggestedIngredient = null
+                                            message = "Dodano składnik. Wybierz następny, aby uzupełnić ten sam posiłek."
+                                        }
                                     }
-                                    pendingSuggestedIngredient = null
-                                    message = "Dodano składnik. Wybierz następny, aby uzupełnić ten sam posiłek."
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Wystąpił błąd podczas zapisywania produktu."
+                                } finally {
+                                    isAddingEntry = false
                                 }
                             }
-                            isAddingEntry = false
-                        } else if (nutritionAmount == null || nutritionAmount <= 0) {
-                            message = "Podaj ilość większą od zera."
-                        } else {
-                            message = "Odczekaj chwilę przed kolejnym dodaniem tej porcji."
                         }
                     },
                     enabled = !isAddingEntry && nutritionAmount != null && nutritionAmount > 0,
