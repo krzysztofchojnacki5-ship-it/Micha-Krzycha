@@ -35,6 +35,19 @@ class FoodRetailerBrandResolverTest {
     }
 
     @Test
+    fun supportsSlashAndLineBreakSeparatedBrandLists() {
+        assertEquals(
+            "Lidl (marka własna) · Biedronka (marka własna)",
+            FoodRetailerBrandResolver.inferStores("Pilos / Go Active\\nMleczna Dolina")
+        )
+    }
+
+    @Test
+    fun doesNotInferStoreFromANameThatOnlyContainsABrandAsPartOfAnotherWord() {
+        assertNull(FoodRetailerBrandResolver.inferStores("SuperPilos"))
+    }
+
+    @Test
     fun normalizesPolishBrandSpelling() {
         assertEquals("Biedronka (marka własna)", FoodRetailerBrandResolver.inferStores("Światowid"))
     }
