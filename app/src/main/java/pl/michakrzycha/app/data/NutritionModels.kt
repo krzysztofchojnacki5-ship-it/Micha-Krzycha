@@ -1,5 +1,7 @@
 package pl.michakrzycha.app.data
 
+import kotlin.math.roundToInt
+
 /**
  * Daily targets are user-defined. Values are intentionally not tied to one person's profile.
  */
@@ -73,7 +75,7 @@ data class FoodNutrientProfile(
         get() = values.count { it.second != null }
 
     val nutrientCoveragePercent: Int
-        get() = (availableNutrientCount * 100.0 / values.size).toInt()
+        get() = (availableNutrientCount * 100.0 / values.size).roundToInt()
 
     val availableNutrientLabels: List<String>
         get() = values.filter { it.second != null }.map { it.first }
@@ -169,9 +171,9 @@ data class NutrientProgress(
 ) {
     val remaining: Double get() = (target - consumed).coerceAtLeast(0.0)
     val consumedPercent: Int
-        get() = if (target <= 0.0) 0 else ((consumed / target) * 100).toInt().coerceIn(0, 100)
+        get() = if (target <= 0.0) 0 else ((consumed / target) * 100).roundToInt().coerceIn(0, 100)
     val remainingPercent: Int
-        get() = if (target <= 0.0) 0 else ((remaining / target) * 100).toInt().coerceIn(0, 100)
+        get() = if (target <= 0.0) 0 else ((remaining / target) * 100).roundToInt().coerceIn(0, 100)
 }
 
 /** A reusable named serving size belonging to a saved food product. */
