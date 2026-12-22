@@ -80,10 +80,10 @@ object FoodProductSearchRanking {
         val retailerExact = retailer == query
         var score = when {
             name == query -> 1200
+            brandExact -> 1100
+            retailerExact -> 1080
             name.startsWith(query) -> 1000
             name.contains(query) -> 850
-            brandExact -> 800
-            retailerExact -> 780
             brand.startsWith(query) -> 740
             retailer.startsWith(query) -> 720
             else -> 0

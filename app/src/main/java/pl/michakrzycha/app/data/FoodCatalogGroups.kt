@@ -53,6 +53,11 @@ object FoodCatalogGroups {
             ) -> FoodCatalogGroup.FRUIT
 
             hasPrefix(
+                categoryWords, "ryz", "makaron", "kasz", "bulgur", "komos", "quinoa",
+                "platk", "owsian", "maka", "orkisz"
+            ) -> FoodCatalogGroup.DRY_GOODS
+
+            hasPrefix(
                 categoryWords, "pomidor", "ogork", "papryk", "marchew", "brokul", "kalafior",
                 "cukini", "cebul", "czosn", "salat", "szpinak", "pieczark", "kapust",
                 "burak", "kukurydz", "grosz", "fasol", "ciecierzyc", "soczewic",
@@ -63,11 +68,6 @@ object FoodCatalogGroups {
                 categoryWords, "kurczak", "indyk", "wolowin", "wieprzowin", "schab", "losos",
                 "tunczyk", "ryb", "wedlin", "szynk", "kielbas", "mieso"
             ) -> FoodCatalogGroup.MEAT_FISH
-
-            hasPrefix(
-                categoryWords, "ryz", "makaron", "kasz", "bulgur", "komos", "quinoa",
-                "platk", "owsian", "maka", "orkisz"
-            ) -> FoodCatalogGroup.DRY_GOODS
 
             else -> FoodCatalogGroup.OTHER
         }

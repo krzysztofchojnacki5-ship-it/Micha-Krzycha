@@ -205,13 +205,20 @@ object MealIngredientSuggestionEngine {
     fun suggestForDish(query: String): MealSuggestionTemplate? {
         val normalized = normalize(query)
         if (normalized.isBlank()) return null
-        return templates.firstOrNull { template ->
+        // Prefer a complete, specific dish name before a broader template alias.
+        // Otherwise "kanapka z serkiem wiejskim" is swallowed by generic "kanapka".
+        val exactMatch = templates.firstOrNull { template ->
             normalize(template.title) == normalized ||
-                template.aliases.any { alias ->
-                    val normalizedAlias = normalize(alias)
-                    normalized == normalizedAlias || normalized.startsWith("$normalizedAlias ") ||
-                        normalized.contains(" $normalizedAlias ")
-                }
+                template.aliases.any { normalize(it) == normalized }
+        }
+        if (exactMatch != null) return exactMatch
+
+        return templates.firstOrNull { template ->
+            template.aliases.any { alias ->
+                val normalizedAlias = normalize(alias)
+                normalized.startsWith("$normalizedAlias ") ||
+                    normalized.contains(" $normalizedAlias ")
+            }
         }
     }
 
