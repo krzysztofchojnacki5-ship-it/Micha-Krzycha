@@ -68,6 +68,16 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
+            id = "fried_egg_butter",
+            title = "Jajko sadzone na maśle",
+            aliases = setOf("jajko sadzone", "jajka sadzone", "sadzone na masle", "jajko na masle"),
+            ingredients = listOf(
+                item("Jajko", 60.0, "główna porcja"),
+                item("Masło", 5.0, "smażenie"),
+                item("Sól", 0.3, "przyprawa")
+            )
+        ),
+        MealSuggestionTemplate(
             id = "mizeria",
             title = "Mizeria",
             aliases = setOf("mizeria", "ogorki ze smietana"),
