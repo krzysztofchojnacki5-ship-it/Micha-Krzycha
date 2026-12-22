@@ -8,6 +8,15 @@ class FoodCatalogGroupsTest {
     private fun product(name: String) = FoodProduct("test", name, 100.0, 5.0, 3.0, 10.0)
 
     @Test
+    fun newSandwichAndBreakfastProductsAreClassifiedCorrectly() {
+        val products = FoodCatalogSeeder.starterProducts.associateBy { it.id }
+        assertEquals(FoodCatalogGroup.MEAT_FISH, FoodCatalogGroups.classify(products.getValue("seed-szynka-drobiowa")))
+        assertEquals(FoodCatalogGroup.MEAT_FISH, FoodCatalogGroups.classify(products.getValue("seed-szynka-wieprzowa")))
+        assertEquals(FoodCatalogGroup.DAIRY, FoodCatalogGroups.classify(products.getValue("seed-twarog-chudy")))
+        assertEquals(FoodCatalogGroup.DRY_GOODS, FoodCatalogGroups.classify(products.getValue("seed-platki-kukurydziane")))
+    }
+
+    @Test
     fun classifiesEverydayFoodGroupsAndPolishNameVariants() {
         assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Bułka kajzerka pszenna")))
         assertEquals(FoodCatalogGroup.BREAD, FoodCatalogGroups.classify(product("Pieczywo chrupkie żytnie")))

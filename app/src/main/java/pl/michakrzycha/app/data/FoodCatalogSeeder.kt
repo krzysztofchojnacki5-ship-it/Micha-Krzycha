@@ -146,6 +146,10 @@ object FoodCatalogSeeder {
         food("quinoa", "Komosa ryżowa (sucha)", 368.0, 14.1, 6.1, 64.2),
         food("orzechy-wloskie", "Orzechy włoskie", 654.0, 15.2, 65.2, 13.7),
         food("migdal", "Migdały", 579.0, 21.2, 49.9, 21.6),
+        food("szynka-drobiowa", "Szynka z piersi kurczaka", 105.0, 20.0, 2.0, 1.0),
+        food("szynka-wieprzowa", "Szynka wieprzowa gotowana", 145.0, 18.0, 8.0, 1.0),
+        food("twarog-chudy", "Twaróg chudy", 99.0, 19.8, 0.5, 3.5),
+        food("platki-kukurydziane", "Płatki kukurydziane", 370.0, 7.0, 0.8, 84.0),
         food("maslo-orzechowe", "Masło orzechowe 100%", 588.0, 25.0, 50.0, 20.0)
     )
 

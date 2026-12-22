@@ -55,6 +55,15 @@ class FoodCatalogSeederTest {
     }
 
     @Test
+    fun starterCatalogIncludesCommonSandwichAndBreakfastProducts() {
+        val byId = FoodCatalogSeeder.starterProducts.associateBy { it.id }
+        assertEquals(105.0, byId.getValue("seed-szynka-drobiowa").caloriesPer100, 0.001)
+        assertEquals(145.0, byId.getValue("seed-szynka-wieprzowa").caloriesPer100, 0.001)
+        assertEquals(19.8, byId.getValue("seed-twarog-chudy").proteinPer100, 0.001)
+        assertEquals(84.0, byId.getValue("seed-platki-kukurydziane").carbohydratesPer100, 0.001)
+    }
+
+    @Test
     fun milkUsesMillilitersAndExplicitDensity() {
         val milk = FoodCatalogSeeder.starterProducts.single { it.id == "seed-milk" }
         assertEquals(NutritionBasis.MILLILITERS, milk.nutritionBasis)
