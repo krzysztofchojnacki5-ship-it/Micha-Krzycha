@@ -242,6 +242,29 @@ object FoodPortionCalculator {
         return convertAmount(enteredAmount, measureBasis, productBasis, densityGramsPerMl)
     }
 
+    /** Converts a product's configured unit weight (e.g. one egg or one banana) to its nutrition basis. */
+    fun amountForProductUnits(product: FoodProduct, quantity: Double): Double? {
+        val gramsPerUnit = product.unitWeightGrams ?: return null
+        return nutritionAmountForPieces(
+            pieces = quantity,
+            gramsPerPiece = gramsPerUnit,
+            basis = product.nutritionBasis,
+            densityGramsPerMl = product.densityGramsPerMl
+        )
+    }
+
+    /** Calculates macros for a quantity of product-specific units without inventing a default weight. */
+    fun nutritionForProductUnits(product: FoodProduct, quantity: Double): NutritionTotals? {
+        val amount = amountForProductUnits(product, quantity) ?: return null
+        val factor = amount / 100.0
+        return NutritionTotals(
+            caloriesKcal = product.caloriesPer100 * factor,
+            proteinGrams = product.proteinPer100 * factor,
+            fatGrams = product.fatPer100 * factor,
+            carbohydratesGrams = product.carbohydratesPer100 * factor
+        )
+    }
+
     fun gramsForPieces(pieces: Double, gramsPerPiece: Double): Double? {
         if (!pieces.isFinite() || pieces <= 0.0 || pieces > 1000.0) return null
         if (!gramsPerPiece.isFinite() || gramsPerPiece !in 0.1..5000.0) return null
