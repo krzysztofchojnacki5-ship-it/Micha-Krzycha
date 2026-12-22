@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pl.michakrzycha.app.data.DraftMealOperations
 import pl.michakrzycha.app.data.QuickAddAmountResolver
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
@@ -2173,7 +2174,7 @@ private fun FoodCatalog(
                                             }
                                             if (product != null) {
                                                 val entry = FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
-                                                draftMealEntries = draftMealEntries + entry
+                                                draftMealEntries = DraftMealOperations.add(draftMealEntries, entry)
                                                 completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
                                                 message = "Dodano składnik do przygotowywanego dania: ${product.name} · ${formatAmount(ingredient.amountGrams)} g."
                                             } else {
@@ -2237,13 +2238,27 @@ private fun FoodCatalog(
                                         fontSize = 10.sp,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    OutlinedButton(
+                                        onClick = {
+                                            draftMealEntries = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, -10.0)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                                    ) { Text("−10", fontSize = 9.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val adjusted = DraftMealOperations.adjust(draftMealEntries, draftEntry.id, 10.0)
+                                            if (adjusted == draftMealEntries) message = "Ilość nie może przekroczyć 100 000 ${if (draftEntry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                            else draftMealEntries = adjusted
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 0.dp)
+                                    ) { Text("+10", fontSize = 9.sp) }
                                     TextButton(onClick = {
                                         editingDraftEntry = draftEntry
                                         draftEditAmount = formatAmount(draftEntry.amountGrams)
                                         draftEditError = null
                                     }) { Text("Edytuj") }
                                     TextButton(onClick = {
-                                        draftMealEntries = draftMealEntries.filterNot { it.id == draftEntry.id }
+                                        draftMealEntries = DraftMealOperations.remove(draftMealEntries, draftEntry.id)
                                         completedSuggestedIngredients = completedSuggestedIngredients.filterNot { ingredientName ->
                                             MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, draftEntry.product.name)
                                         }.toSet()
@@ -2304,9 +2319,7 @@ private fun FoodCatalog(
                                             if (amountValue == null || !amountValue.isFinite() || amountValue !in 0.000001..100000.0) {
                                                 draftEditError = "Wpisz ilość większą od zera (maks. 100 000)."
                                             } else {
-                                                draftMealEntries = draftMealEntries.map { current ->
-                                                    if (current.id == draftEntry.id) current.copy(amountGrams = amountValue) else current
-                                                }
+                                                draftMealEntries = DraftMealOperations.replaceAmount(draftMealEntries, draftEntry.id, amountValue)
                                                 editingDraftEntry = null
                                             }
                                         }) { Text("Zapisz ilość") }
@@ -2615,9 +2628,9 @@ private fun FoodCatalog(
                                                 try {
                                                     val keepBuildingMeal = selectedIngredientTemplate != null
                                                     val added = if (keepBuildingMeal) {
-                                                        draftMealEntries = draftMealEntries + FoodEntry(
+                                                        draftMealEntries = DraftMealOperations.add(draftMealEntries, FoodEntry(
                                                             UUID.randomUUID().toString(), suggestion, quickAddAmount, selectedMeal
-                                                        )
+                                                        ))
                                                         suggestedIngredientName?.takeIf { ingredientName ->
                                                             MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
                                                         }?.let { completedSuggestedIngredients = completedSuggestedIngredients + it }
@@ -3416,7 +3429,7 @@ private fun FoodCatalog(
                                 try {
                                     val saved = if (keepBuildingMeal) {
                                         val entry = FoodEntry(UUID.randomUUID().toString(), product, nutritionAmount, selectedMeal)
-                                        draftMealEntries = draftMealEntries + entry
+                                        draftMealEntries = DraftMealOperations.add(draftMealEntries, entry)
                                         true
                                     } else {
                                         onAddEntry(product, nutritionAmount, false)
