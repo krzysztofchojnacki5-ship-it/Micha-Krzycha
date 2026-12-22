@@ -30,7 +30,7 @@ object FoodRetailerBrandResolver {
      * Brand strings may contain multiple comma/semicolon-separated values.
      */
     fun inferStores(rawBrands: String?): String? {
-        val brands = rawBrands?.split(Regex("[,;|/\\\\r\\\\n]+"))
+        val brands = rawBrands?.split(Regex("[,;|/\\r\\n]+"))
             ?.map(FoodProductSearchRanking::normalize)
             ?.filter(String::isNotBlank)
             .orEmpty()
