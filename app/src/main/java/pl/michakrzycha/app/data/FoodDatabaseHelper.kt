@@ -818,30 +818,48 @@ class FoodDatabaseHelper(context: Context) :
     }
 
     fun getMealTemplates(): List<SavedMealTemplate> {
-        val result = mutableListOf<SavedMealTemplate>()
-        readableDatabase.query(TABLE_MEAL_TEMPLATES, arrayOf("id", "name", "meal"), null, null, null, null, "name COLLATE NOCASE ASC").use { c ->
-            while (c.moveToNext()) {
-                val id = c.getString(0)
-                val meal = runCatching { MealType.valueOf(c.getString(2)) }.getOrDefault(MealType.SNACK)
-                val items = mutableListOf<SavedMealTemplateItem>()
-                readableDatabase.query(TABLE_MEAL_TEMPLATE_ITEMS,
-                    arrayOf("product_id", "product_name", "calories_per_100", "protein_per_100", "fat_per_100", "carbohydrates_per_100", "amount", "nutrition_basis", "density_grams_per_ml", "nutrient_profile_json"),
-                    "template_id = ?", arrayOf(id), null, null, "rowid ASC").use { rows ->
-                    while (rows.moveToNext()) {
-                        val product = FoodProduct(
-                            rows.getString(0), rows.getString(1), rows.getDouble(2), rows.getDouble(3),
-                            rows.getDouble(4), rows.getDouble(5),
-                            nutritionBasis = runCatching { NutritionBasis.valueOf(rows.getString(7)) }.getOrDefault(NutritionBasis.GRAMS),
-                            densityGramsPerMl = if (rows.isNull(8)) null else rows.getDouble(8),
-                            nutrientProfile = decodeNutrientProfile(rows.getString(9))
-                        )
-                        items.add(SavedMealTemplateItem(product, rows.getDouble(6)))
-                    }
+        val grouped = linkedMapOf<String, Pair<String, MutableList<SavedMealTemplateItem>>>()
+        readableDatabase.rawQuery(
+            """SELECT t.id, t.name, t.meal, i.product_id, i.product_name,
+                i.calories_per_100, i.protein_per_100, i.fat_per_100,
+                i.carbohydrates_per_100, i.amount, i.nutrition_basis,
+                i.density_grams_per_ml, i.nutrient_profile_json
+                FROM $TABLE_MEAL_TEMPLATES t
+                LEFT JOIN $TABLE_MEAL_TEMPLATE_ITEMS i ON i.template_id = t.id
+                ORDER BY t.name COLLATE NOCASE ASC, i.rowid ASC""".trimIndent(),
+            null
+        ).use { rows ->
+            while (rows.moveToNext()) {
+                val id = rows.getString(0)
+                val mealName = rows.getString(2)
+                val target = grouped.getOrPut(id) {
+                    mealName to mutableListOf()
+                }.second
+                if (!rows.isNull(3)) {
+                    val product = FoodProduct(
+                        id = rows.getString(3),
+                        name = rows.getString(4),
+                        caloriesPer100 = rows.getDouble(5),
+                        proteinPer100 = rows.getDouble(6),
+                        fatPer100 = rows.getDouble(7),
+                        carbohydratesPer100 = rows.getDouble(8),
+                        nutritionBasis = runCatching { NutritionBasis.valueOf(rows.getString(10)) }
+                            .getOrDefault(NutritionBasis.GRAMS),
+                        densityGramsPerMl = if (rows.isNull(11)) null else rows.getDouble(11),
+                        nutrientProfile = decodeNutrientProfile(rows.getString(12))
+                    )
+                    target.add(SavedMealTemplateItem(product, rows.getDouble(9)))
                 }
-                result.add(SavedMealTemplate(id, c.getString(1), meal, items))
             }
         }
-        return result
+        return grouped.map { (id, data) ->
+            val meal = runCatching { MealType.valueOf(data.first) }.getOrDefault(MealType.SNACK)
+            val name = readableDatabase.query(
+                TABLE_MEAL_TEMPLATES, arrayOf("name"), "id = ?", arrayOf(id),
+                null, null, null
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else "" }
+            SavedMealTemplate(id, name, meal, data.second)
+        }
     }
 
     /**
