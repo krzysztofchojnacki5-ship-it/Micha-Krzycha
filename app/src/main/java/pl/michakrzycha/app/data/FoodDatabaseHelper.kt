@@ -27,6 +27,7 @@ class FoodDatabaseHelper(context: Context) :
         createMealTemplatesTables(db)
         createUserProfileTable(db)
         createBodyWeightTable(db)
+        createCreatineLogTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -49,6 +50,7 @@ class FoodDatabaseHelper(context: Context) :
         }
         if (oldVersion < 15) ensureColumn(db, TABLE_ENTRIES, "nutrient_profile_json", "TEXT")
         if (oldVersion < 16) ensureColumn(db, TABLE_MEAL_TEMPLATE_ITEMS, "nutrient_profile_json", "TEXT")
+        if (oldVersion < 17) createCreatineLogTable(db)
         if (oldVersion < 8) {
             ensureColumn(db, TABLE_PRODUCTS, "barcode", "TEXT")
             ensureColumn(db, TABLE_PRODUCTS, "nutrition_basis", "TEXT NOT NULL DEFAULT 'GRAMS'")
@@ -95,6 +97,47 @@ class FoodDatabaseHelper(context: Context) :
             UNIQUE(entry_date)
         )""".trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_body_weight_date ON $TABLE_BODY_WEIGHT(entry_date)")
+    }
+
+    private fun createCreatineLogTable(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS $TABLE_CREATINE_LOG (
+            entry_date TEXT PRIMARY KEY NOT NULL,
+            dose_grams REAL NOT NULL CHECK(dose_grams >= 0.1 AND dose_grams <= 20.0)
+        )""".trimIndent())
+    }
+
+    /** Returns the optional creatine dose logged for a calendar day. */
+    fun getCreatineDose(date: String): Double? {
+        val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return null
+        if (parsed.toString() != date) return null
+        return readableDatabase.query(
+            TABLE_CREATINE_LOG, arrayOf("dose_grams"), "entry_date = ?", arrayOf(date),
+            null, null, null
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getDouble(0) else null }
+    }
+
+    /** Stores a supplement-only record; it is deliberately separate from food calories/macros. */
+    fun saveCreatineDose(date: String, doseGrams: Double): Boolean {
+        val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return false
+        if (parsed.toString() != date || parsed.isAfter(LocalDate.now())) return false
+        if (!doseGrams.isFinite() || doseGrams !in 0.1..20.0) return false
+        val values = ContentValues().apply {
+            put("entry_date", parsed.toString())
+            put("dose_grams", doseGrams)
+        }
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_CREATINE_LOG, null, values, SQLiteDatabase.CONFLICT_REPLACE
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
+    }
+
+    fun deleteCreatineDose(date: String): Boolean {
+        val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return false
+        if (parsed.toString() != date) return false
+        return writableDatabase.delete(TABLE_CREATINE_LOG, "entry_date = ?", arrayOf(date)) == 1
     }
 
     /** One measurement per calendar day; saving again replaces that day's value. */
@@ -1183,7 +1226,7 @@ class FoodDatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "micha_krzycha_food.db"
-        private const val DATABASE_VERSION = 16
+        private const val DATABASE_VERSION = 17
         private const val TABLE_PRODUCTS = "food_products"
         private const val TABLE_ENTRIES = "food_entries"
         private const val TABLE_GOALS = "daily_goals"
@@ -1192,6 +1235,7 @@ class FoodDatabaseHelper(context: Context) :
         private const val TABLE_MEAL_TEMPLATE_ITEMS = "meal_template_items"
         private const val TABLE_USER_PROFILE = "user_profile"
         private const val TABLE_BODY_WEIGHT = "body_weight_entries"
+        private const val TABLE_CREATINE_LOG = "creatine_supplement_log"
         // Legacy names are retained only so the v11 migration can drop old hydration tables.
         private const val TABLE_WATER_ENTRIES = "water_entries"
         private const val TABLE_WATER_GOAL = "water_goal"
