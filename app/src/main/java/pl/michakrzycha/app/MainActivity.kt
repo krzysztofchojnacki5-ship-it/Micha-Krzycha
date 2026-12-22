@@ -1602,9 +1602,15 @@ private fun NutritionHistoryCard(
                             val grouped = withContext(Dispatchers.IO) {
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
+                            val normalizedQuery = FoodProductSearchRanking.normalize(query)
+                            val queryTokens = normalizedQuery.split(' ').filter(String::isNotBlank)
                             val matches = grouped.values.flatten()
-                                .filter { it.product.name.contains(query, ignoreCase = true) }
-                                .groupBy { it.product.name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) }
+                                .filter { entry ->
+                                    val normalizedName = FoodProductSearchRanking.normalize(entry.product.name)
+                                    normalizedName.contains(normalizedQuery) ||
+                                        queryTokens.all { token -> normalizedName.split(' ').any { it.startsWith(token) } }
+                                }
+                                .groupBy { FoodProductSearchRanking.normalize(it.product.name) }
                             val results = matches.values.map { rows ->
                                 rows.first().product.name to DailyNutritionCalculator.sum(rows)
                             }.sortedByDescending { it.second.caloriesKcal }.take(10)
@@ -1615,7 +1621,7 @@ private fun NutritionHistoryCard(
                         } catch (_: Exception) {
                             if (requestId == productSearchRequestId) productSearchMessage = "Nie udało się odczytać historii."
                         } finally {
-                            searchingProducts = false
+                            if (requestId == productSearchRequestId) searchingProducts = false
                         }
                     }
                 },
