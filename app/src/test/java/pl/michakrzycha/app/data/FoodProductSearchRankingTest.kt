@@ -160,6 +160,49 @@ class FoodProductSearchRankingTest {
     }
 
     @Test
+    fun multiplePartialWordPrefixesAreMatchedAndRankedByCoverage() {
+        val complete = product("complete", "Jogurt naturalny wysokobiałkowy")
+        val partial = product("partial", "Jogurt deserowy")
+        assertEquals(
+            listOf(complete, partial),
+            FoodProductSearchRanking.rank(listOf(partial, complete), "jog nat")
+        )
+    }
+
+    @Test
+    fun productNameMatchOutranksTheSameWordsFoundOnlyInMetadata() {
+        val nameMatch = FoodProduct("name", "Pilos jogurt naturalny", 60.0, 4.0, 2.0, 6.0)
+        val metadataMatch = FoodProduct(
+            "metadata", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0, brand = "Pilos"
+        )
+        assertEquals(
+            "name",
+            FoodProductSearchRanking.rank(listOf(metadataMatch, nameMatch), "pilos jogurt").first().id
+        )
+    }
+
+    @Test
+    fun partialBrandAndRetailerTokensRemainSearchableTogether() {
+        val product = FoodProduct(
+            "store-product", "Jogurt naturalny", 60.0, 4.0, 2.0, 6.0,
+            brand = "Mleczna Dolina", stores = "Biedronka"
+        )
+        assertEquals(
+            listOf(product),
+            FoodProductSearchRanking.rank(listOf(product), "mle dol")
+        )
+    }
+
+    @Test
+    fun singleCharacterTokensDoNotCreateBroadPrefixMatches() {
+        val candidates = listOf(product("1", "Jogurt naturalny"), product("2", "Jabłko"))
+        assertEquals(
+            emptyList<FoodProduct>(),
+            FoodProductSearchRanking.rank(candidates, "x")
+        )
+    }
+
+    @Test
     fun barcodeLookupIgnoresCommonSeparatorsInScannedOrTypedCode() {
         val match = FoodProduct("match", "Napój", 45.0, 0.2, 0.1, 11.0, barcode = "4006381333931")
         val unrelated = product("other", "Napój 4006381333931")
