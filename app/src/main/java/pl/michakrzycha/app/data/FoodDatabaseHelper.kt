@@ -996,6 +996,7 @@ class FoodDatabaseHelper(context: Context) :
         }
 
     fun insertEntry(entry: FoodEntry, date: String): Boolean {
+        if (!JournalEntryInputValidator.isValidEntry(entry.amountGrams, date)) return false
         val product = entry.product
         val values = ContentValues().apply {
             put("id", entry.id)
@@ -1023,7 +1024,9 @@ class FoodDatabaseHelper(context: Context) :
 
     /** Saves every ingredient of a suggested dish as one transaction, or saves none of them. */
     fun insertEntriesAtomically(entries: List<FoodEntry>, date: String): Boolean {
-        if (entries.isEmpty() || entries.any { !it.amountGrams.isFinite() || it.amountGrams <= 0.0 }) return false
+        if (entries.isEmpty() || !JournalEntryInputValidator.isValidDate(date) ||
+            entries.any { !JournalEntryInputValidator.isValidAmount(it.amountGrams) }
+        ) return false
         val db = writableDatabase
         return try {
             db.beginTransaction()
