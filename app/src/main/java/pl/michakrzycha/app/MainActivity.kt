@@ -274,7 +274,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     val result = withContext(Dispatchers.IO) {
                         database.importMealTemplates(parsed.templates, replaceMealTemplateConflicts)
                     }
-                    mealTemplates = database.getMealTemplates()
+                    mealTemplates = withContext(Dispatchers.IO) { database.getMealTemplates() }
                     mealTemplateTransferMessage = "Zaimportowano: ${result.first}, pominięto konflikty: ${result.second}. Błędy wierszy: ${parsed.errors.size}."
                 }
             } catch (error: Exception) {
