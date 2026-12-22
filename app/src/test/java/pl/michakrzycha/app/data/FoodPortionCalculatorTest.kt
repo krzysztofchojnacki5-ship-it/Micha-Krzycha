@@ -34,7 +34,7 @@ class FoodPortionCalculatorTest {
             densityGramsPerMl = 1.03
         )
         assertEquals(30.0 / 1.03, FoodPortionCalculator.amountForProductUnits(milk, 1.0)!!, 0.0001)
-        assertNull(FoodPortionCalculator.amountForProductUnits(milk.copy(densityGramsPerMl = null), 1.0))
+        assertNull(FoodPortionCalculator.amountForProductUnits(milk.copy(unitWeightGrams = null), 1.0))
     }
 
     @Test
