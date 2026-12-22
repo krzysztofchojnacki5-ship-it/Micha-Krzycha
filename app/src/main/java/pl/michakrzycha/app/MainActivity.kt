@@ -166,10 +166,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var isInitialDataLoading by remember { mutableStateOf(true) }
     var pendingBodyWeightCsv by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
-    var creatineDoseInput by rememberSaveable { mutableStateOf("5") }
-    var savedCreatineDose by remember { mutableStateOf<Double?>(null) }
-    var creatineFeedback by remember { mutableStateOf<String?>(null) }
-    var isSavingCreatine by remember { mutableStateOf(false) }
     var previousDayEntriesCount by remember { mutableIntStateOf(0) }
     var copyDayMessage by remember { mutableStateOf<String?>(null) }
     var isCopyingPreviousDay by remember { mutableStateOf(false) }
@@ -343,16 +339,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val mineralSummary = DailyMineralCalculator.calculate(entries)
     val totals = summary.totals
-    LaunchedEffect(selectedDate) {
-        val requestedDate = selectedDate
-        val dose = withContext(Dispatchers.IO) { database.getCreatineDose(requestedDate.toString()) }
-        if (selectedDate == requestedDate) {
-            savedCreatineDose = dose
-            creatineDoseInput = dose?.let(::formatAmount) ?: "5"
-            creatineFeedback = null
-        }
-    }
-
     fun adjustEntryAmount(entry: FoodEntry, delta: Double) {
         if (updatingEntryAmountId != null) return
         val nextAmount = entry.amountGrams + delta
@@ -602,52 +588,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         color = Pale, fontSize = 10.sp
                     )
                 }
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("SUPLEMENTACJA · KREATYNA (OPCJONALNIE)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Zapis suplementu jest oddzielony od dziennika jedzenia — nie dodaje kalorii ani makroskładników.", color = Pale, fontSize = 10.sp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = creatineDoseInput,
-                        onValueChange = { creatineDoseInput = normalizeDecimalInput(it) },
-                        label = { Text("Przyjęta dawka (g)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
-                    Button(
-                        onClick = {
-                            val dose = creatineDoseInput.toDoubleOrNullFlexible()
-                            if (dose == null || !dose.isFinite() || dose !in 0.1..20.0) {
-                                creatineFeedback = "Wpisz dawkę od 0,1 do 20 g."
-                            } else {
-                                templateScope.launch {
-                                    isSavingCreatine = true
-                                    val saved = withContext(Dispatchers.IO) { database.saveCreatineDose(selectedDate.toString(), dose) }
-                                    if (saved) {
-                                        savedCreatineDose = dose
-                                        creatineFeedback = "Zapisano kreatynę: ${formatAmount(dose)} g."
-                                    } else creatineFeedback = "Nie udało się zapisać suplementu dla tej daty."
-                                    isSavingCreatine = false
-                                }
-                            }
-                        },
-                        enabled = !isSavingCreatine
-                    ) { Text(if (isSavingCreatine) "..." else "Zapisz") }
-                }
-                savedCreatineDose?.let { dose ->
-                    Text("Zapisano na ${selectedDate.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}: ${formatAmount(dose)} g", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = {
-                        templateScope.launch {
-                            val deleted = withContext(Dispatchers.IO) { database.deleteCreatineDose(selectedDate.toString()) }
-                            if (deleted) { savedCreatineDose = null; creatineDoseInput = "5"; creatineFeedback = "Usunięto zapis suplementu." }
-                            else creatineFeedback = "Nie udało się usunąć zapisu."
-                        }
-                    }) { Text("Usuń zapis z tego dnia") }
-                }
-                creatineFeedback?.let { Text(it, color = Mint, fontSize = 10.sp) }
             }
         }
                     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
