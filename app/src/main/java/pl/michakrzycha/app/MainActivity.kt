@@ -691,7 +691,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         database = database,
                         selectedMeal = selectedMeal,
                         onMealChange = { selectedMeal = it },
-                        onProductsChanged = { refreshedProducts -> products = refreshedProducts },
+                        onProductsChanged = { products = withContext(Dispatchers.IO) { database.getAllProducts() } },
                         onAddEntry = { product, amount, keepCatalogOpen ->
                             val targetDate = selectedDate
                             val targetMeal = selectedMeal
@@ -1728,7 +1728,7 @@ private fun FoodCatalog(
     database: FoodDatabaseHelper,
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
-    onProductsChanged: suspend (List<FoodProduct>) -> Unit,
+    onProductsChanged: suspend () -> Unit,
     onAddEntry: suspend (FoodProduct, Double, Boolean) -> Boolean,
     onAddMeal: suspend (List<FoodEntry>) -> Boolean
 ) {
@@ -2369,10 +2369,9 @@ private fun FoodCatalog(
                                                 val localData = withContext(Dispatchers.IO) {
                                                     val saved = runCatching { database.insertProduct(remote) }
                                                     val lastAmount = runCatching { database.getLastUsedAmount(remote.id) }.getOrNull()
-                                                    val refreshed = runCatching { database.getAllProducts() }.getOrNull()
-                                                    Triple(saved, lastAmount, refreshed)
+                                                    Pair(saved, lastAmount)
                                                 }
-                                                localData.third?.let { onProductsChanged(it) }
+                                                onProductsChanged()
                                                 selectedProduct = remote
                                                 amount = localData.second?.let(::formatAmount) ?: "100"
                                                 amountMode = if (remote.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
@@ -3380,15 +3379,22 @@ private fun FoodCatalog(
                         Box(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                             AddProductForm(
                                 onSave = { product ->
-                                    if (database.insertProduct(product)) {
-                                        onProductsChanged()
-                                        selectedProduct = product
-                                        amount = "100"
-                                        amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                        unitWeight = product.unitWeightGrams?.toString() ?: ""
-                                        showAddForm = false
-                                        message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
-                                    } else message = "Produkt o tej nazwie już istnieje. Wyszukaj go w bazie i wybierz."
+                                    scope.launch {
+                                        try {
+                                            val saved = withContext(Dispatchers.IO) { database.insertProduct(product) }
+                                            if (saved) {
+                                                onProductsChanged()
+                                                selectedProduct = product
+                                                amount = "100"
+                                                amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                                unitWeight = product.unitWeightGrams?.toString() ?: ""
+                                                showAddForm = false
+                                                message = "Produkt zapisany i wybrany. Ustaw porcję, a potem naciśnij „Dodaj porcję do dziennika”."
+                                            } else message = "Produkt o tej nazwie już istnieje. Wyszukaj go w bazie i wybierz."
+                                        } catch (error: Exception) {
+                                            message = "Błąd zapisu produktu: ${error.message ?: "błąd bazy"}"
+                                        }
+                                    }
                                 }
                             )
                         }
@@ -3413,17 +3419,16 @@ private fun FoodCatalog(
                                             try {
                                                 val result = withContext(Dispatchers.IO) {
                                                     val saved = database.updateProduct(updated)
-                                                    val refreshed = if (saved) database.getAllProducts() else null
                                                     val rememberedAmount = if (saved) database.getLastUsedAmount(updated.id) else null
-                                                    Triple(saved, refreshed, rememberedAmount)
+                                                    saved to rememberedAmount
                                                 }
                                                 if (result.first) {
-                                                    result.second?.let { onProductsChanged(it) }
+                                                    onProductsChanged()
                                                     editingProduct = null
                                                     if (selectedProduct?.id == updated.id) {
                                                         selectedProduct = updated
                                                         amountMode = if (updated.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                                        amount = result.third?.let(::formatAmount) ?: "100"
+                                                        amount = result.second?.let(::formatAmount) ?: "100"
                                                     }
                                                     message = "Zaktualizowano produkt. Wpisy w historii zachowują poprzednie wartości."
                                                 } else {
