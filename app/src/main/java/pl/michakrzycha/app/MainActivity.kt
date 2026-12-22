@@ -2471,11 +2471,14 @@ private fun FoodCatalog(
                 ) {
                     suggestedProducts.forEach { suggestion ->
                         val previousAmount = recentAmounts[suggestion.id] ?: 100.0
-                        val quickAddAmount = suggestedAmountForSelection?.takeIf {
-                            pendingSuggestedIngredient?.let { ingredientName ->
-                                MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
-                            } == true
-                        } ?: previousAmount
+                        val suggestedAmountMatches = pendingSuggestedIngredient?.let { ingredientName ->
+                            MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
+                        } == true
+                        val quickAddAmount = QuickAddAmountResolver.resolve(
+                            suggestedAmount = suggestedAmountForSelection,
+                            suggestedAmountMatches = suggestedAmountMatches,
+                            lastUsedAmount = previousAmount
+                        )
                         Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(12.dp)) {
                             Column(
                                 Modifier.widthIn(min = 132.dp, max = 180.dp).padding(8.dp),
@@ -2483,13 +2486,13 @@ private fun FoodCatalog(
                             ) {
                                 Text(suggestion.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                 Text(
-                                    "${suggestion.caloriesPer100.toInt()} kcal/100 · ostatnio ${formatAmount(previousAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
+                                    "${suggestion.caloriesPer100.toInt()} kcal/100 · ${if (suggestedAmountMatches) "proponowana porcja" else "ostatnio"} ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
                                     color = Pale, fontSize = 9.sp, maxLines = 2
                                 )
                                 OutlinedButton(
                                     onClick = {
                                         selectedProduct = suggestion
-                                        amount = formatAmount(previousAmount)
+                                        amount = formatAmount(quickAddAmount)
                                         amountMode = if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                         unitWeight = suggestion.unitWeightGrams?.toString() ?: ""
                                         message = null
