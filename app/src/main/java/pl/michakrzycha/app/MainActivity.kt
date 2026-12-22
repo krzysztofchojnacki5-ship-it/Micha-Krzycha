@@ -206,6 +206,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var templateRenameMessage by remember { mutableStateOf<String?>(null) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
     var isSavingEntryEdit by remember { mutableStateOf(false) }
+    var updatingEntryAmountId by remember { mutableStateOf<String?>(null) }
     var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
     var isDeletingEntry by remember { mutableStateOf(false) }
     var recentlyDeletedEntry by remember { mutableStateOf<Pair<FoodEntry, LocalDate>?>(null) }
@@ -313,13 +314,35 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     }
 
     LaunchedEffect(recentlyDeletedEntry) {
-        if (recentlyDeletedEntry != null) {
+        val pendingUndo = recentlyDeletedEntry
+        if (pendingUndo != null) {
             delay(5000)
-            recentlyDeletedEntry = null
+            if (recentlyDeletedEntry == pendingUndo && !isRestoringDeletedEntry) recentlyDeletedEntry = null
         }
     }
     val summary = DailyNutritionCalculator.calculate(entries, goals)
     val totals = summary.totals
+
+    fun adjustEntryAmount(entry: FoodEntry, delta: Double) {
+        if (updatingEntryAmountId != null) return
+        val nextAmount = entry.amountGrams + delta
+        if (nextAmount <= 0.0) return
+        val targetDate = selectedDate
+        updatingEntryAmountId = entry.id
+        templateScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) { database.updateEntryAmount(entry.id, nextAmount) }
+                if (updated) {
+                    val index = entries.indexOfFirst { it.id == entry.id }
+                    if (selectedDate == targetDate && index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
+                    historyRefresh++
+                    foodAddFeedback = "Zmieniono ilość ${entry.product.name} na ${formatAmount(nextAmount)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                } else foodAddFeedback = "Nie udało się zmienić ilości ${entry.product.name}."
+            } catch (error: Exception) {
+                foodAddFeedback = "Błąd zmiany ilości: ${error.message ?: "błąd zapisu"}"
+            } finally { updatingEntryAmountId = null }
+        }
+    }
 
     var selectedTab by rememberSaveable { mutableStateOf("DZIENNIK") }
 
@@ -578,20 +601,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                         Text("B ${formatAmount(entry.proteinGrams)} g · T ${formatAmount(entry.fatGrams)} g · W ${formatAmount(entry.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams); editAmountError = null }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
-                                            OutlinedButton(onClick = {
-                                                val nextAmount = entry.amountGrams - 25.0
-                                                if (nextAmount > 0 && database.updateEntryAmount(entry.id, nextAmount)) {
-                                                    val index = entries.indexOfFirst { it.id == entry.id }
-                                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
-                                                }
-                                            }, enabled = entry.amountGrams > 25.0, modifier = Modifier.weight(0.7f)) { Text("−25") }
-                                            OutlinedButton(onClick = {
-                                                val nextAmount = entry.amountGrams + 25.0
-                                                if (database.updateEntryAmount(entry.id, nextAmount)) {
-                                                    val index = entries.indexOfFirst { it.id == entry.id }
-                                                    if (index >= 0) entries[index] = entry.copy(amountGrams = nextAmount)
-                                                }
-                                            }, modifier = Modifier.weight(0.7f)) { Text("+25") }
+                                            OutlinedButton(onClick = { adjustEntryAmount(entry, -25.0) }, enabled = entry.amountGrams > 25.0 && updatingEntryAmountId == null, modifier = Modifier.weight(0.7f)) { Text(if (updatingEntryAmountId == entry.id) "…" else "−25") }
+                                            OutlinedButton(onClick = { adjustEntryAmount(entry, 25.0) }, enabled = updatingEntryAmountId == null, modifier = Modifier.weight(0.7f)) { Text(if (updatingEntryAmountId == entry.id) "…" else "+25") }
                                             OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
                                         }
                                         Row(Modifier.fillMaxWidth()) {
@@ -940,7 +951,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     TextButton(onClick = {
                         if (!isRestoringDeletedEntry) {
                             isRestoringDeletedEntry = true
-                            recentlyDeletedEntry = null
                             templateScope.launch {
                                 try {
                                     val restored = withContext(Dispatchers.IO) {
@@ -949,6 +959,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                     if (restored) {
                                         if (selectedDate == deletedDate) entries.add(deletedEntry)
                                         historyRefresh++
+                                        recentlyDeletedEntry = null
                                         foodAddFeedback = "Przywrócono ${deletedEntry.product.name} do dziennika."
                                     } else {
                                         foodAddFeedback = "Nie udało się przywrócić wpisu. Sprawdź dziennik."
@@ -1002,7 +1013,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 
     selectedEntryForEdit?.let { entry ->
         AlertDialog(
-            onDismissRequest = { selectedEntryForEdit = null },
+            onDismissRequest = { if (!isSavingEntryEdit) selectedEntryForEdit = null },
             title = { Text("Edytuj ilość produktu") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1059,7 +1070,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     }
                 }, enabled = !isSavingEntryEdit) { Text(if (isSavingEntryEdit) "Zapisywanie…" else "Zapisz") }
             },
-            dismissButton = { TextButton(onClick = { selectedEntryForEdit = null }) { Text("Anuluj") } }
+            dismissButton = {
+                TextButton(onClick = { selectedEntryForEdit = null }, enabled = !isSavingEntryEdit) { Text("Anuluj") }
+            }
         )
     }
 }
