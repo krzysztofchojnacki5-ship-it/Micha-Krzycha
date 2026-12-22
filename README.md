@@ -17,6 +17,20 @@ Offline-first Android calorie and macronutrient tracker.
 - Product import/export, meal-template transfer and body-weight history.
 - Nutrition history with continuous calendar days, goal adherence, near-target days and logging streaks.
 
+## Verified APK baseline (2026-12-22)
+The following metadata was read directly from the APK supplied for this repository update:
+- APK filename supplied: `micha krzycha1.apk`
+- Package / application ID: `pl.michakrzycha.app`
+- Version name: `0.2.11`
+- Version code: `14`
+- Minimum Android SDK: `26`
+- Target Android SDK: `35`
+- APK size: `65,091,926` bytes
+- SHA-256: `f0b49fc4f8919af841035c362073928fe20e2d8341403a10e24197793f74a0b2`
+- Manifest marks this package as debuggable.
+
+The `app/build.gradle.kts` configuration on `main` reports the same application ID, version name, version code, min SDK and target SDK. This confirms metadata alignment, but does not by itself prove that the supplied APK was built from a particular Git commit. The APK binary is not stored in the Git repository; use the SHA-256 above to identify the supplied file.
+
 ## Planned capability: meal recognition from a photo
 The photo workflow is planned as a separate feature, not a placeholder implementation:
 1. Capture a meal photo or select one from the gallery.
