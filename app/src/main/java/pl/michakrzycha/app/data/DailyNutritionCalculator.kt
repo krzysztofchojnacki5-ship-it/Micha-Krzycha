@@ -1,5 +1,7 @@
 package pl.michakrzycha.app.data
 
+import kotlin.math.roundToInt
+
 /**
  * Single source of truth for daily and per-meal nutrition calculations.
  * Percentages remain uncapped for reporting; only visual progress is capped by the UI.
