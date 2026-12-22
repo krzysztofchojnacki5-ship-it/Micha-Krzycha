@@ -53,10 +53,8 @@ object FoodCatalogFilter {
         val locallyEligible = products.filter { product ->
             retailer.matches(product) && FoodCatalogGroups.matches(product, group)
         }
-        return if (query.isBlank()) {
-            locallyEligible.take(maxResults.coerceIn(1, 500))
-        } else {
-            FoodProductSearchRanking.rank(locallyEligible, query, maxResults.coerceIn(1, 500))
-        }
+        // Use the same deterministic de-duplication and limit path for browsing and searching.
+        // An empty query intentionally returns the best catalogue records in stable order.
+        return FoodProductSearchRanking.rank(locallyEligible, query, maxResults.coerceIn(1, 500))
     }
 }
