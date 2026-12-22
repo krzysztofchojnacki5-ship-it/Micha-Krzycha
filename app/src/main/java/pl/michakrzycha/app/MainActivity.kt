@@ -227,6 +227,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var editAmount by remember { mutableStateOf("") }
     var editAmountError by remember { mutableStateOf<String?>(null) }
     var pendingExportRows by remember { mutableStateOf<List<Pair<String, FoodEntry>>>(emptyList()) }
+    var isExportingJournalHistory by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
@@ -1006,18 +1007,56 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 exportLauncher.launch("micha_krzycha_${selectedDate}.csv")
             }, modifier = Modifier.fillMaxWidth()) { Text("Eksportuj wybrany dzień do CSV") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    val from = selectedDate.minusDays(6)
-                    pendingExportRows = database.getEntriesBetweenDates(from.toString(), selectedDate.toString())
-                        .flatMap { (date, rows) -> rows.map { date to it } }
-                    exportLauncher.launch("micha_krzycha_7_dni_do_${selectedDate}.csv")
-                }, modifier = Modifier.weight(1f)) { Text("Eksport 7 dni") }
-                OutlinedButton(onClick = {
-                    val from = selectedDate.minusDays(29)
-                    pendingExportRows = database.getEntriesBetweenDates(from.toString(), selectedDate.toString())
-                        .flatMap { (date, rows) -> rows.map { date to it } }
-                    exportLauncher.launch("micha_krzycha_30_dni_do_${selectedDate}.csv")
-                }, modifier = Modifier.weight(1f)) { Text("Eksport 30 dni") }
+                OutlinedButton(
+                    onClick = {
+                        if (!isExportingJournalHistory) {
+                            val exportThrough = selectedDate
+                            templateScope.launch {
+                                isExportingJournalHistory = true
+                                try {
+                                    val rows = withContext(Dispatchers.IO) {
+                                        database.getEntriesBetweenDates(
+                                            exportThrough.minusDays(6).toString(), exportThrough.toString()
+                                        ).flatMap { (date, entriesForDay) -> entriesForDay.map { date to it } }
+                                    }
+                                    pendingExportRows = rows
+                                    exportLauncher.launch("micha_krzycha_7_dni_do_${exportThrough}.csv")
+                                } catch (error: Exception) {
+                                    foodAddFeedback = "Nie udało się przygotować eksportu 7 dni: ${error.message ?: "błąd odczytu"}"
+                                } finally {
+                                    isExportingJournalHistory = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isExportingJournalHistory,
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (isExportingJournalHistory) "Przygotowanie…" else "Eksport 7 dni") }
+                OutlinedButton(
+                    onClick = {
+                        if (!isExportingJournalHistory) {
+                            val exportThrough = selectedDate
+                            templateScope.launch {
+                                isExportingJournalHistory = true
+                                try {
+                                    val rows = withContext(Dispatchers.IO) {
+                                        database.getEntriesBetweenDates(
+                                            exportThrough.minusDays(29).toString(), exportThrough.toString()
+                                        ).flatMap { (date, entriesForDay) -> entriesForDay.map { date to it } }
+                                    }
+                                    pendingExportRows = rows
+                                    exportLauncher.launch("micha_krzycha_30_dni_do_${exportThrough}.csv")
+                                } catch (error: Exception) {
+                                    foodAddFeedback = "Nie udało się przygotować eksportu 30 dni: ${error.message ?: "błąd odczytu"}"
+                                } finally {
+                                    isExportingJournalHistory = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isExportingJournalHistory,
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (isExportingJournalHistory) "Przygotowanie…" else "Eksport 30 dni") }
             }
         }
                 }
