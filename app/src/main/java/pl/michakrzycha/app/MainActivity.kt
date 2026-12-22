@@ -145,6 +145,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var previousDayEntriesCount by remember { mutableIntStateOf(0) }
     var copyDayMessage by remember { mutableStateOf<String?>(null) }
+    var isCopyingPreviousDay by remember { mutableStateOf(false) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var products by remember { mutableStateOf(database.getAllProducts()) }
     val entries = remember { mutableStateListOf<FoodEntry>() }
@@ -291,7 +292,12 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("SPOŻYCIE DNIA", color = Pale, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    val balanceDateLabel = when (selectedDate) {
+                        LocalDate.now() -> "DZISIAJ"
+                        LocalDate.now().minusDays(1) -> "WCZORAJ"
+                        else -> selectedDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("pl", "PL")))
+                    }
+                    Text("SPOŻYCIE · $balanceDateLabel", color = Pale, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text("${totals.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -356,14 +362,34 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             if (previousDayEntriesCount > 0) {
                                 OutlinedButton(
                                     onClick = {
-                                        val copied = database.copyEntriesToDate(selectedDate.minusDays(1).toString(), selectedDate.toString())
-                                        entries.clear()
-                                        entries.addAll(database.getEntriesForDate(selectedDate.toString()))
-                                        historyRefresh++
-                                        copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
+                                        if (isCopyingPreviousDay) return@OutlinedButton
+                                        isCopyingPreviousDay = true
+                                        copyDayMessage = null
+                                        templateScope.launch {
+                                            try {
+                                                val targetDate = selectedDate
+                                                val copied = withContext(Dispatchers.IO) {
+                                                    database.copyEntriesToDate(targetDate.minusDays(1).toString(), targetDate.toString())
+                                                }
+                                                val refreshedEntries = withContext(Dispatchers.IO) {
+                                                    database.getEntriesForDate(targetDate.toString())
+                                                }
+                                                if (selectedDate == targetDate) {
+                                                    entries.clear()
+                                                    entries.addAll(refreshedEntries)
+                                                }
+                                                historyRefresh++
+                                                copyDayMessage = if (copied > 0) "Skopiowano $copied ${if (copied == 1) "wpis" else "wpisów"}." else "Wszystkie pozycje z poprzedniego dnia są już w tym dzienniku."
+                                            } catch (error: Exception) {
+                                                copyDayMessage = "Nie udało się skopiować posiłków: ${error.message ?: "błąd bazy danych"}"
+                                            } finally {
+                                                isCopyingPreviousDay = false
+                                            }
+                                        }
                                     },
+                                    enabled = !isCopyingPreviousDay,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("⧉ Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)") }
+                                ) { Text(if (isCopyingPreviousDay) "Kopiowanie…" else "⧉ Kopiuj posiłki z poprzedniego dnia ($previousDayEntriesCount)") }
                             }
                             copyDayMessage?.let { Text(it, color = Mint, fontSize = 11.sp) }
                         }
@@ -523,11 +549,18 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             saved
                         },
                         onAddMeal = { mealEntries ->
-                            val saved = database.insertEntriesAtomically(mealEntries, selectedDate.toString())
+                            val targetDate = selectedDate
+                            val saved = withContext(Dispatchers.IO) {
+                                database.insertEntriesAtomically(mealEntries, targetDate.toString())
+                            }
                             if (saved) {
-                                entries.addAll(mealEntries)
+                                if (selectedDate == targetDate) entries.addAll(mealEntries)
                                 historyRefresh++
-                                products = database.getAllProducts()
+                                products = withContext(Dispatchers.IO) { database.getAllProducts() }
+                                val mealCalories = mealEntries.sumOf { it.caloriesKcal }.toInt()
+                                foodAddFeedback = "Dodano danie (${mealEntries.size} składników): +$mealCalories kcal."
+                            } else {
+                                foodAddFeedback = "Nie udało się zapisać dania. Żaden składnik nie został dodany."
                             }
                             saved
                         }
@@ -750,12 +783,19 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Usunięto: ${deletedEntry.product.name}", color = Pale, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
-                        val restored = database.insertEntry(deletedEntry, deletedDate.toString())
-                        if (restored) {
-                            if (selectedDate == deletedDate) entries.add(deletedEntry)
-                            historyRefresh++
-                        }
                         recentlyDeletedEntry = null
+                        templateScope.launch {
+                            val restored = withContext(Dispatchers.IO) {
+                                database.insertEntry(deletedEntry, deletedDate.toString())
+                            }
+                            if (restored) {
+                                if (selectedDate == deletedDate) entries.add(deletedEntry)
+                                historyRefresh++
+                                foodAddFeedback = "Przywrócono ${deletedEntry.product.name} do dziennika."
+                            } else {
+                                foodAddFeedback = "Nie udało się przywrócić wpisu. Sprawdź dziennik."
+                            }
+                        }
                     }) { Text("Cofnij") }
                 }
             }
