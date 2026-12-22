@@ -15,6 +15,21 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun filledRollContainsTwoSlicesOfEachToppingAndLocalCatalogProducts() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("bułka z serem i szynką")
+        assertEquals(7, ingredients.size)
+        assertEquals(60.0, ingredients.first { it.ingredientName == "Bułka pszenna zwykła" }.amountGrams, 0.0)
+        assertEquals(40.0, ingredients.first { it.ingredientName == "Szynka wieprzowa gotowana" }.amountGrams, 0.0)
+        assertEquals(40.0, ingredients.first { it.ingredientName == "Ser żółty typu Gouda" }.amountGrams, 0.0)
+        val catalog = FoodCatalogSeeder.starterProducts
+        ingredients.forEach { ingredient ->
+            assertTrue("Brak produktu: ${ingredient.ingredientName}", catalog.any { product ->
+                MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, product.name)
+            })
+        }
+    }
+
+    @Test
     fun breadedChickenUsesSmallSeparateBreadingAmounts() {
         val ingredients = MealIngredientSuggestionEngine.editableIngredients("filet panierowany")
         assertEquals(25.0, ingredients.first { it.ingredientName == "Bułka tarta" }.amountGrams, 0.0)
@@ -141,11 +156,12 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
-    fun scrambledEggsSuggestionUsesTwoEggsAndSmallButterPortion() {
-        val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajecznica z cebulą")
-        assertEquals(100.0, ingredients.first { it.ingredientName == "Jajecznica bez dodatku tłuszczu" }.amountGrams, 0.0)
-        assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
-        assertEquals(20.0, ingredients.first { it.ingredientName == "Cebula" }.amountGrams, 0.0)
+    fun scrambledEggsSuggestionUsesFourEggsButterAndDryBread() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajecznica z 4 jaj")
+        assertEquals(220.0, ingredients.first { it.ingredientName == "Jajko całe (surowe)" }.amountGrams, 0.0)
+        assertEquals(10.0, ingredients.first { it.ingredientName == "Masło 82%" }.amountGrams, 0.0)
+        assertEquals(35.0, ingredients.first { it.ingredientName == "Chleb pszenny" }.amountGrams, 0.0)
+        assertEquals(3, ingredients.size)
     }
 
     @Test
@@ -181,12 +197,12 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
-    fun friedEggOnButterHasSeparateEditableEggAndButterAmounts() {
-        val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajko sadzone na maśle")
-        assertEquals(3, ingredients.size)
-        assertEquals(55.0, ingredients.first { it.ingredientName == "Jajko sadzone bez dodatku tłuszczu" }.amountGrams, 0.0)
-        assertEquals(5.0, ingredients.first { it.ingredientName == "Masło" }.amountGrams, 0.0)
-        assertEquals("smażenie", ingredients.first { it.ingredientName == "Masło" }.role)
+    fun friedEggsOnButterSuggestTwoEggsAndSeparateButter() {
+        val ingredients = MealIngredientSuggestionEngine.editableIngredients("jajka sadzone na maśle")
+        assertEquals(2, ingredients.size)
+        assertEquals(110.0, ingredients.first { it.ingredientName == "Jajko całe (surowe)" }.amountGrams, 0.0)
+        assertEquals(10.0, ingredients.first { it.ingredientName == "Masło 82%" }.amountGrams, 0.0)
+        assertEquals("smażenie", ingredients.first { it.ingredientName == "Masło 82%" }.role)
     }
 
     @Test
