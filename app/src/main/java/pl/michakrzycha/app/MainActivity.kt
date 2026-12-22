@@ -1298,6 +1298,8 @@ private fun FoodCatalog(
     var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
     var suggestionServings by rememberSaveable { mutableIntStateOf(1) }
     var skippedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var completedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingSuggestedIngredient by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("100") }
     var amountMode by remember { mutableStateOf("g") }
     var unitWeight by remember { mutableStateOf("") }
@@ -1524,9 +1526,9 @@ private fun FoodCatalog(
             ) {
                 MealIngredientSuggestionEngine.templates.forEach { template ->
                     if (selectedIngredientTemplate == template.id) {
-                        Button(onClick = { selectedIngredientTemplate = null; skippedSuggestedIngredients = emptySet(); suggestionServings = 1 }) { Text("✓ ${template.title}", fontSize = 10.sp) }
+                        Button(onClick = { selectedIngredientTemplate = null; skippedSuggestedIngredients = emptySet(); completedSuggestedIngredients = emptySet(); pendingSuggestedIngredient = null; suggestionServings = 1 }) { Text("✓ ${template.title}", fontSize = 10.sp) }
                     } else {
-                        OutlinedButton(onClick = { selectedIngredientTemplate = template.id; skippedSuggestedIngredients = emptySet(); suggestionServings = 1 }) { Text(template.title, fontSize = 10.sp) }
+                        OutlinedButton(onClick = { selectedIngredientTemplate = template.id; skippedSuggestedIngredients = emptySet(); completedSuggestedIngredients = emptySet(); pendingSuggestedIngredient = null; suggestionServings = 1 }) { Text(template.title, fontSize = 10.sp) }
                     }
                 }
             }
@@ -1542,19 +1544,22 @@ private fun FoodCatalog(
                     val scaledIngredients = MealIngredientSuggestionEngine.scaledIngredients(template.title, suggestionServings)
                     scaledIngredients.forEach { ingredient ->
                         val skipped = ingredient.ingredientName in skippedSuggestedIngredients
+                        val completed = ingredient.ingredientName in completedSuggestedIngredients
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
                                 onClick = {
                                     skippedSuggestedIngredients = if (skipped) skippedSuggestedIngredients - ingredient.ingredientName
                                         else skippedSuggestedIngredients + ingredient.ingredientName
                                 },
+                                enabled = !completed,
                                 modifier = Modifier.weight(0.9f)
-                            ) { Text(if (skipped) "Przywróć" else "Pomiń", fontSize = 10.sp) }
+                            ) { Text(if (completed) "Dodano ✓" else if (skipped) "Przywróć" else "Pomiń", fontSize = 10.sp) }
                             OutlinedButton(
-                                enabled = !skipped,
+                                enabled = !skipped && !completed,
                                 onClick = {
                                     search = ingredient.ingredientName
                                     suggestedIngredientName = ingredient.ingredientName
+                                    pendingSuggestedIngredient = ingredient.ingredientName
                                     suggestedAmountForSelection = ingredient.amountGrams
                                     favoritesOnly = false
                                     basisFilter = "ALL"
@@ -2292,7 +2297,12 @@ private fun FoodCatalog(
                             Button(
                                 onClick = {
                                     selectedProduct = product
-                                    amount = (suggestedAmountForSelection ?: database.getLastUsedAmount(product.id) ?: 100.0).let(::formatAmount)
+                                    val matchedSuggestion = suggestedAmountForSelection?.takeIf {
+                                        pendingSuggestedIngredient?.let { ingredientName ->
+                                            MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, product.name)
+                                        } == true
+                                    }
+                                    amount = (matchedSuggestion ?: database.getLastUsedAmount(product.id) ?: 100.0).let(::formatAmount)
                                     suggestedAmountForSelection = null
                                     amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     unitWeight = product.unitWeightGrams?.toString() ?: ""
@@ -2455,7 +2465,13 @@ private fun FoodCatalog(
                             if (saved) {
                                 lastUsedAmount = nutritionAmount
                                 selectedProduct = null
-                                if (keepBuildingMeal) message = "Dodano składnik. Wybierz następny, aby uzupełnić ten sam posiłek."
+                                if (keepBuildingMeal) {
+                                    pendingSuggestedIngredient?.let { ingredientName ->
+                                        completedSuggestedIngredients = completedSuggestedIngredients + ingredientName
+                                    }
+                                    pendingSuggestedIngredient = null
+                                    message = "Dodano składnik. Wybierz następny, aby uzupełnić ten sam posiłek."
+                                }
                             }
                             isAddingEntry = false
                         } else if (nutritionAmount == null || nutritionAmount <= 0) {
