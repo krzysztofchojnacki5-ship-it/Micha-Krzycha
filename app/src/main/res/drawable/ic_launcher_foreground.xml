@@ -4,16 +4,36 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Clean nutrition / food identity: plate, cutlery and a fresh leaf. -->
-    <path android:fillColor="#00000000" android:strokeColor="#F4F7F2" android:strokeWidth="4.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M54,19 C73.3,19 89,34.7 89,54 C89,73.3 73.3,89 54,89 C34.7,89 19,73.3 19,54 C19,34.7 34.7,19 54,19 Z"/>
-    <path android:fillColor="#00000000" android:strokeColor="#39D6A0" android:strokeWidth="2.8"
-        android:pathData="M54,29 C67.8,29 79,40.2 79,54 C79,67.8 67.8,79 54,79 C40.2,79 29,67.8 29,54 C29,40.2 40.2,29 54,29 Z"/>
-    <path android:fillColor="#00000000" android:strokeColor="#39D6A0" android:strokeWidth="3.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M30,30 L30,48 M24,30 L24,39 C24,43 26,45 30,45 C34,45 36,43 36,39 L36,30 M30,45 L30,76" />
-    <path android:fillColor="#F4F7F2" android:pathData="M75,29 C81,37 82,45 78,52 L74,57 L74,76 L70,76 L70,57 L66,52 C62,45 66,36 75,29 Z"/>
-    <path android:fillColor="#39D6A0" android:pathData="M55,23 C66,24 73,30 74,40 C63,40 56,34 55,23 Z"/>
-    <path android:fillColor="#39D6A0" android:pathData="M56,37 L68,27 L70,30 L58,40 Z"/>
+    <!-- Bowl silhouette -->
+    <path android:fillColor="#F8F8F0"
+        android:pathData="M12,59 C12,78 28,91 54,91 C80,91 96,78 96,59 L12,59 Z"/>
+    <path android:fillColor="#DCE8D8"
+        android:pathData="M19,73 C29,83 41,87 54,87 C68,87 81,82 89,73 C82,91 68,98 54,98 C37,98 24,89 19,73 Z"/>
+    <!-- Fresh greens -->
+    <path android:fillColor="#65D64A"
+        android:pathData="M25,59 C17,47 21,31 37,26 C43,39 40,51 25,59 Z"/>
+    <path android:fillColor="#9BEA35"
+        android:pathData="M34,59 C31,39 44,25 61,28 C62,44 51,56 34,59 Z"/>
+    <path android:fillColor="#2DBB61"
+        android:pathData="M48,59 C48,42 62,32 77,39 C73,54 63,61 48,59 Z"/>
+    <path android:fillColor="#8BD936"
+        android:pathData="M59,59 C65,44 81,42 89,53 C81,64 70,66 59,59 Z"/>
+    <!-- Tomato -->
+    <path android:fillColor="#F45A3C"
+        android:pathData="M25,61 C24,51 32,45 41,47 C50,45 57,53 55,63 C53,72 44,76 36,73 C29,73 25,68 25,61 Z"/>
+    <path android:fillColor="#FFB06B"
+        android:pathData="M38,49 L40,54 L45,52 L43,57 L48,60 L42,61 L41,67 L37,62 L32,65 L34,59 L29,56 L36,56 Z"/>
+    <!-- Grilled chicken -->
+    <path android:fillColor="#F2A64A"
+        android:pathData="M53,58 C62,47 78,47 85,55 C92,63 83,73 70,75 C58,77 48,69 53,58 Z"/>
+    <path android:fillColor="#B86A32"
+        android:pathData="M60,54 L65,53 L78,69 L73,71 Z M70,50 L75,51 L86,64 L82,67 Z"/>
+    <!-- Fork and knife accents -->
+    <path android:fillColor="#F7F7EF"
+        android:pathData="M13,17 L16,17 L16,31 L19,31 L19,17 L22,17 L22,31 L25,31 L25,17 L28,17 L28,34 C28,40 25,43 22,44 L22,54 L18,54 L18,44 C14,43 11,40 11,34 L11,17 Z"/>
+    <path android:fillColor="#F7F7EF"
+        android:pathData="M88,17 C96,24 96,35 91,43 L91,54 L87,54 L87,43 C81,35 82,24 88,17 Z"/>
+    <!-- Leaf highlight -->
+    <path android:fillColor="#D6FF65"
+        android:pathData="M51,17 C62,10 74,13 79,22 C68,28 57,26 51,17 Z"/>
 </vector>

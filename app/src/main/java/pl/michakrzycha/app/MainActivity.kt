@@ -399,8 +399,12 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             }
         }
         foodAddFeedback?.let { feedback ->
+            val isFeedbackError = feedback.startsWith("Nie udało") || feedback.startsWith("Nie można") ||
+                feedback.startsWith("Błąd") || feedback.contains("nie udało się", ignoreCase = true)
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF214C3A)),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isFeedbackError) Color(0xFF572D2D) else Color(0xFF214C3A)
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -409,7 +413,12 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("✓", color = Mint, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        if (isFeedbackError) "!" else "✓",
+                        color = if (isFeedbackError) Color(0xFFFFB4AB) else Mint,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                     Text(feedback, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -1577,7 +1586,7 @@ private fun FoodCatalog(
     onMealChange: (MealType) -> Unit,
     onProductsChanged: () -> Unit,
     onAddEntry: suspend (FoodProduct, Double, Boolean) -> Boolean,
-    onAddMeal: (List<FoodEntry>) -> Boolean
+    onAddMeal: suspend (List<FoodEntry>) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
     var searchSuggestionsDismissed by remember { mutableStateOf(false) }
@@ -1868,19 +1877,21 @@ private fun FoodCatalog(
                                 val mealEntries = resolved.map { (ingredient, product) ->
                                     FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
                                 }
-                                val saved = onAddMeal(mealEntries)
-                                if (saved) {
-                                    completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
-                                    lastUsedAmountsRefresh++
-                                    search = ""
-                                    searchSuggestionsDismissed = false
-                                    suggestedIngredientName = null
-                                    onlineProducts = emptyList()
-                                    onlineSearchTerm = null
-                                    message = "Dodano całe danie: ${template.title} (${mealEntries.size} składników)."
-                                } else {
-                                    completedSuggestedIngredients = emptySet()
-                                    message = "Nie udało się zapisać dania. Żaden składnik nie został dodany — spróbuj ponownie."
+                                scope.launch {
+                                    val saved = onAddMeal(mealEntries)
+                                    if (saved) {
+                                        completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
+                                        lastUsedAmountsRefresh++
+                                        search = ""
+                                        searchSuggestionsDismissed = false
+                                        suggestedIngredientName = null
+                                        onlineProducts = emptyList()
+                                        onlineSearchTerm = null
+                                        message = "Dodano całe danie: ${template.title} (${mealEntries.size} składników)."
+                                    } else {
+                                        completedSuggestedIngredients = emptySet()
+                                        message = "Nie udało się zapisać dania. Żaden składnik nie został dodany — spróbuj ponownie."
+                                    }
                                 }
                             } else {
                                 selectedIngredientTemplate = template.id
