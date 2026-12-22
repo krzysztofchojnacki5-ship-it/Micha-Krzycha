@@ -919,6 +919,45 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
+    /** Saves every ingredient of a suggested dish as one transaction, or saves none of them. */
+    fun insertEntriesAtomically(entries: List<FoodEntry>, date: String): Boolean {
+        if (entries.isEmpty() || entries.any { !it.amountGrams.isFinite() || it.amountGrams <= 0.0 }) return false
+        val db = writableDatabase
+        return try {
+            db.beginTransaction()
+            try {
+                entries.forEach { entry ->
+                    val product = entry.product
+                    val values = ContentValues().apply {
+                        put("id", entry.id)
+                        put("entry_date", date)
+                        put("meal", entry.meal.name)
+                        put("product_id", product.id)
+                        put("product_name", product.name)
+                        put("calories_per_100", product.caloriesPer100)
+                        put("protein_per_100", product.proteinPer100)
+                        put("fat_per_100", product.fatPer100)
+                        put("carbohydrates_per_100", product.carbohydratesPer100)
+                        put("amount", entry.amountGrams)
+                        put("nutrition_basis", product.nutritionBasis.name)
+                        if (product.densityGramsPerMl == null) putNull("density_grams_per_ml") else put("density_grams_per_ml", product.densityGramsPerMl)
+                    }
+                    check(db.insertWithOnConflict(TABLE_ENTRIES, null, values, SQLiteDatabase.CONFLICT_ABORT) != -1L) {
+                        "Nie udało się zapisać wszystkich składników dania."
+                    }
+                }
+                db.setTransactionSuccessful()
+                true
+            } finally {
+                db.endTransaction()
+            }
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+
     fun getEntriesForDate(date: String): List<FoodEntry> =
         readableDatabase.query(
             TABLE_ENTRIES,
