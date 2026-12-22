@@ -35,11 +35,14 @@ object FoodProductSearchRanking {
                 }
             }
         if (query.isBlank()) return deduplicated.take(limit)
-        // An EAN-sized numeric query is an identifier lookup, not a product-name search.
-        // Never show unrelated foods just because their name contains a matching number.
-        if (query.length in 8..14 && query.all(Char::isDigit)) {
+        // Barcode scanners and manual entry may include spaces or common separators.
+        // Treat an EAN-sized digit sequence as an identifier lookup, never as name text.
+        val barcodeQuery = rawQuery.filter(Char::isDigit).takeIf { digits ->
+            digits.length in 8..14 && rawQuery.all { it.isDigit() || it.isWhitespace() || it in "-_." }
+        }
+        if (barcodeQuery != null) {
             return deduplicated.filter { product ->
-                product.barcode?.filter(Char::isDigit) == query
+                product.barcode?.filter(Char::isDigit) == barcodeQuery
             }.take(limit)
         }
         val terms = query.split(' ').filter(String::isNotBlank)
