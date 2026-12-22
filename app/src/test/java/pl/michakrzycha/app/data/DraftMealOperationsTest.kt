@@ -78,4 +78,23 @@ class DraftMealOperationsTest {
         assertEquals(25.0, DraftMealOperations.adjust(listOf(first), "first", 5.0).single().amountGrams, 0.0001)
     }
 
+
+    @Test
+    fun mergeThatWouldExceedMaximumAmountIsRejectedWithoutCreatingDuplicateLine() {
+        val existing = entry("first", 99990.0)
+        val result = DraftMealOperations.add(listOf(existing), entry("second", 20.0))
+        assertEquals(1, result.size)
+        assertEquals(99990.0, result.single().amountGrams, 0.0001)
+    }
+
+    @Test
+    fun validationRejectsNonFiniteAggregateNutritionTotals() {
+        val extremeProduct = product.copy(caloriesPer100 = Double.MAX_VALUE)
+        val first = FoodEntry("first", extremeProduct, 100.0, MealType.LUNCH)
+        val second = FoodEntry("second", extremeProduct, 100.0, MealType.DINNER)
+        assertEquals(
+            "Suma wartości odżywczych przekracza bezpieczny zakres. Zmniejsz ilości składników.",
+            DraftMealOperations.validationError(listOf(first, second))
+        )
+    }
 }
