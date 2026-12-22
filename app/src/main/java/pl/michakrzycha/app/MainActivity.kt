@@ -1634,6 +1634,7 @@ private fun FoodCatalog(
     var suggestionServings by rememberSaveable { mutableIntStateOf(1) }
     var skippedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var draftMealEntries by remember { mutableStateOf<List<FoodEntry>>(emptyList()) }
     var pendingSuggestedIngredient by remember { mutableStateOf<String?>(null) }
     var isAddingSuggestedIngredient by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("100") }
@@ -1907,39 +1908,19 @@ private fun FoodCatalog(
                                     match?.let { ingredient to it }
                                 }
                             }
-                            if (resolved.size == template.ingredients.size) {
-                                selectedIngredientTemplate = template.id
-                                suggestionServings = 1
-                                skippedSuggestedIngredients = emptySet()
-                                completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
-                                pendingSuggestedIngredient = null
-                                val mealEntries = resolved.map { (ingredient, product) ->
-                                    FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
-                                }
-                                scope.launch {
-                                    val saved = onAddMeal(mealEntries)
-                                    if (saved) {
-                                        completedSuggestedIngredients = template.ingredients.map { it.ingredientName }.toSet()
-                                        lastUsedAmountsRefresh++
-                                        search = ""
-                                        searchSuggestionsDismissed = false
-                                        suggestedIngredientName = null
-                                        onlineProducts = emptyList()
-                                        onlineSearchTerm = null
-                                        message = "Dodano całe danie: ${template.title} (${mealEntries.size} składników)."
-                                    } else {
-                                        completedSuggestedIngredients = emptySet()
-                                        message = "Nie udało się zapisać dania. Żaden składnik nie został dodany — spróbuj ponownie."
-                                    }
-                                }
+                            selectedIngredientTemplate = template.id
+                            suggestionServings = 1
+                            skippedSuggestedIngredients = emptySet()
+                            pendingSuggestedIngredient = null
+                            draftMealEntries = resolved.map { (ingredient, product) ->
+                                FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
+                            }
+                            completedSuggestedIngredients = resolved.map { it.first.ingredientName }.toSet()
+                            val missing = template.ingredients.map { it.ingredientName }.filter { name -> resolved.none { it.first.ingredientName == name } }
+                            message = if (missing.isEmpty()) {
+                                "Przygotowano ${template.title}. Sprawdź składniki i wartości, a następnie zapisz całe danie."
                             } else {
-                                selectedIngredientTemplate = template.id
-                                skippedSuggestedIngredients = emptySet()
-                                completedSuggestedIngredients = emptySet()
-                                pendingSuggestedIngredient = null
-                                suggestionServings = 1
-                                val missing = template.ingredients.map { it.ingredientName }.filter { name -> resolved.none { it.first.ingredientName == name } }
-                                message = "Nie dodano całego dania — brakuje produktów w lokalnej bazie: ${missing.joinToString()}. Możesz uzupełnić je poniżej."
+                                "Przygotowano część dania. Brakujące produkty: ${missing.joinToString()}. Możesz je uzupełnić poniżej."
                             }
                         }
                     }) { Text("＋ ${template.title}", fontSize = 10.sp) }
@@ -1978,14 +1959,10 @@ private fun FoodCatalog(
                                                     .firstOrNull { MealIngredientSuggestionEngine.matchesIngredientProduct(ingredient.ingredientName, it.name) }
                                             }
                                             if (product != null) {
-                                                val saved = onAddEntry(product, ingredient.amountGrams, true)
-                                                if (saved) {
-                                                    completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
-                                                    lastUsedAmountsRefresh++
-                                                    message = "Dodano ${product.name}: ${formatAmount(ingredient.amountGrams)} g do ${selectedMeal.label}."
-                                                } else {
-                                                    message = "Nie udało się dodać ${ingredient.ingredientName}. Spróbuj ponownie."
-                                                }
+                                                val entry = FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
+                                                draftMealEntries = draftMealEntries.filterNot { it.product.id == product.id } + entry
+                                                completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
+                                                message = "Dodano składnik do przygotowywanego dania: ${product.name} · ${formatAmount(ingredient.amountGrams)} g."
                                             } else {
                                                 search = ingredient.ingredientName
                                                 suggestedIngredientName = ingredient.ingredientName
@@ -2011,6 +1988,50 @@ private fun FoodCatalog(
                             ) {
                                 Text(if (isAddingSuggestedIngredient) "Dodawanie…" else "＋ ${ingredient.ingredientName} · ${formatAmount(ingredient.amountGrams)} g · ${ingredient.role}", fontSize = 11.sp)
                             }
+                        }
+                    }
+                    val draftCalories = draftMealEntries.sumOf { it.caloriesKcal }
+                    val draftProtein = draftMealEntries.sumOf { it.proteinGrams }
+                    val draftFat = draftMealEntries.sumOf { it.fatGrams }
+                    val draftCarbs = draftMealEntries.sumOf { it.carbohydratesGrams }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = ForestCard),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("PODGLĄD PRZYGOTOWYWANEGO DANIA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("${draftMealEntries.size} składników · ${completedSuggestedIngredients.size} uzupełnionych · ${skippedSuggestedIngredients.size} pominiętych", color = Pale, fontSize = 11.sp)
+                            Text("${draftCalories.toInt()} kcal · B ${formatAmount(draftProtein)} g · T ${formatAmount(draftFat)} g · W ${formatAmount(draftCarbs)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Button(
+                                onClick = {
+                                    val entriesToSave = draftMealEntries.toList()
+                                    if (entriesToSave.isEmpty()) {
+                                        message = "Dodaj przynajmniej jeden składnik przed zapisaniem dania."
+                                    } else {
+                                        scope.launch {
+                                            isAddingSuggestedIngredient = true
+                                            try {
+                                                val saved = onAddMeal(entriesToSave)
+                                                if (saved) {
+                                                    lastUsedAmountsRefresh++
+                                                    draftMealEntries = emptyList()
+                                                    completedSuggestedIngredients = emptySet()
+                                                    selectedIngredientTemplate = null
+                                                    pendingSuggestedIngredient = null
+                                                    message = "Zapisano całe danie: ${entriesToSave.size} składników · ${entriesToSave.sumOf { it.caloriesKcal }.toInt()} kcal."
+                                                } else {
+                                                    message = "Nie udało się zapisać dania. Składniki pozostały w podglądzie — spróbuj ponownie."
+                                                }
+                                            } finally {
+                                                isAddingSuggestedIngredient = false
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = draftMealEntries.isNotEmpty() && !isAddingSuggestedIngredient,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (isAddingSuggestedIngredient) "Zapisywanie…" else "Zapisz całe danie do dziennika") }
                         }
                     }
                 }
@@ -3018,8 +3039,14 @@ private fun FoodCatalog(
                             scope.launch {
                                 isAddingEntry = true
                                 try {
-                                    val saved = onAddEntry(product, nutritionAmount, keepBuildingMeal)
-                                    message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
+                                    val saved = if (keepBuildingMeal) {
+                                        val entry = FoodEntry(UUID.randomUUID().toString(), product, nutritionAmount, selectedMeal)
+                                        draftMealEntries = draftMealEntries.filterNot { it.product.id == product.id } + entry
+                                        true
+                                    } else {
+                                        onAddEntry(product, nutritionAmount, false)
+                                    }
+                                    message = if (saved && keepBuildingMeal) "Dodano składnik do podglądu dania." else if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
                                     if (saved) {
                                         lastUsedAmount = nutritionAmount
                                         lastUsedAmountsRefresh++
@@ -3037,7 +3064,6 @@ private fun FoodCatalog(
                                                 completedSuggestedIngredients = completedSuggestedIngredients + ingredientName
                                             }
                                             pendingSuggestedIngredient = null
-                                            message = "Dodano składnik. Wybierz następny, aby uzupełnić ten sam posiłek."
                                         }
                                     }
                                 } catch (error: Exception) {
