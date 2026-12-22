@@ -368,11 +368,18 @@ class FoodDatabaseHelper(context: Context) :
             SELECT entry.product_id, entry.amount
             FROM $TABLE_ENTRIES AS entry
             INNER JOIN (
-                SELECT product_id, MAX(rowid) AS latest_rowid
+                SELECT product_id, MAX(entry_date) AS latest_date
                 FROM $TABLE_ENTRIES
                 WHERE product_id IN ($placeholders)
                 GROUP BY product_id
-            ) AS latest ON latest.latest_rowid = entry.rowid
+            ) AS latest ON latest.product_id = entry.product_id
+                AND latest.latest_date = entry.entry_date
+            WHERE entry.rowid = (
+                SELECT MAX(same_day.rowid)
+                FROM $TABLE_ENTRIES AS same_day
+                WHERE same_day.product_id = entry.product_id
+                    AND same_day.entry_date = entry.entry_date
+            )
         """.trimIndent()
         return readableDatabase.rawQuery(sql, ids.toTypedArray()).use { cursor ->
             buildMap {
