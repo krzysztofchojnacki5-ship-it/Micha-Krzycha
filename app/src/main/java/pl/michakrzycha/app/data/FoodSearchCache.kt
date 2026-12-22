@@ -97,15 +97,16 @@ object FoodSearchCache {
                 vitaminB12Micrograms = optional("vitB12")
             )
         )
-        product.takeIf {
-            FoodImportPolicy.isImportable(it) &&
-                it.id.isNotBlank() &&
-                it.nutrientProfile.isValid() &&
-                (it.unitWeightGrams == null || it.unitWeightGrams.isFinite() && it.unitWeightGrams in 0.1..5000.0) &&
-                (it.densityGramsPerMl == null || it.densityGramsPerMl.isFinite() && it.densityGramsPerMl in 0.01..20.0) &&
-                listOfNotNull(it.brand, it.stores).all { value -> value.none(Char::isISOControl) }
-        }
+        product.takeIf(::isValidCacheProduct)
     }.getOrNull()
+
+    private fun isValidCacheProduct(product: FoodProduct): Boolean =
+        FoodImportPolicy.isImportable(product) &&
+            product.id.isNotBlank() &&
+            product.nutrientProfile.isValid() &&
+            (product.unitWeightGrams == null || product.unitWeightGrams.isFinite() && product.unitWeightGrams in 0.1..5000.0) &&
+            (product.densityGramsPerMl == null || product.densityGramsPerMl.isFinite() && product.densityGramsPerMl in 0.01..20.0) &&
+            listOfNotNull(product.brand, product.stores).all { value -> value.none(Char::isISOControl) }
 
     internal fun encodeProduct(product: FoodProduct): JSONObject {
         val profile = product.nutrientProfile
@@ -180,9 +181,12 @@ object FoodSearchCache {
     ): Boolean {
         val key = normalizeQuery(query) ?: return false
         if (products.size > 100) return false
-        if (products.any { decodeProduct(encodeProduct(it)) == null }) return false
-        val identities = products.map { product ->
-            product.barcode?.takeIf(String::isNotBlank)?.let { code -> "ean:" + code } ?: "id:" + product.id
+        if (products.any { !isValidCacheProduct(it) }) return false
+        val identities = products.flatMap { product ->
+            buildList {
+                add("id:" + product.id)
+                product.barcode?.takeIf(String::isNotBlank)?.let { add("ean:" + it) }
+            }
         }
         if (identities.toSet().size != identities.size) return false
         val snapshot = products.toList()
