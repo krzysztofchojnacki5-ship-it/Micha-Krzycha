@@ -159,7 +159,9 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     var templateRenameInput by remember { mutableStateOf("") }
     var templateRenameMessage by remember { mutableStateOf<String?>(null) }
     var selectedEntryForEdit by remember { mutableStateOf<FoodEntry?>(null) }
+    var isSavingEntryEdit by remember { mutableStateOf(false) }
     var entryPendingDelete by remember { mutableStateOf<FoodEntry?>(null) }
+    var isDeletingEntry by remember { mutableStateOf(false) }
     var recentlyDeletedEntry by remember { mutableStateOf<Pair<FoodEntry, LocalDate>?>(null) }
     var editAmount by remember { mutableStateOf("") }
     var editAmountError by remember { mutableStateOf<String?>(null) }
@@ -501,10 +503,18 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                             OutlinedButton(
                                                 onClick = {
                                                     val duplicate = entry.copy(id = UUID.randomUUID().toString())
-                                                    if (database.insertEntry(duplicate, selectedDate.toString())) {
-                                                        entries.add(duplicate)
-                                                        historyRefresh++
-                                                        foodAddFeedback = "Powielono ${entry.product.name}: +${duplicate.caloriesKcal.toInt()} kcal."
+                                                    val targetDate = selectedDate
+                                                    templateScope.launch {
+                                                        val saved = withContext(Dispatchers.IO) {
+                                                            database.insertEntry(duplicate, targetDate.toString())
+                                                        }
+                                                        if (saved) {
+                                                            if (selectedDate == targetDate) entries.add(duplicate)
+                                                            historyRefresh++
+                                                            foodAddFeedback = "Powielono ${entry.product.name}: +${duplicate.caloriesKcal.toInt()} kcal."
+                                                        } else {
+                                                            foodAddFeedback = "Nie udało się powielić ${entry.product.name}."
+                                                        }
                                                     }
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
@@ -535,12 +545,13 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         onMealChange = { selectedMeal = it },
                         onProductsChanged = { products = database.getAllProducts() },
                         onAddEntry = { product, amount, keepCatalogOpen ->
+                            val targetDate = selectedDate
                             val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
                             val saved = withContext(Dispatchers.IO) {
-                                database.insertEntry(entry, selectedDate.toString())
+                                database.insertEntry(entry, targetDate.toString())
                             }
                             if (saved) {
-                                entries.add(entry)
+                                if (selectedDate == targetDate) entries.add(entry)
                                 historyRefresh++
                                 foodAddFeedback = "Dodano ${product.name}: +${entry.caloriesKcal.toInt()} kcal. Bilans dnia został zaktualizowany."
                                 products = withContext(Dispatchers.IO) { database.getAllProducts() }
@@ -809,13 +820,26 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             text = { Text("Produkt: ${entry.product.name}\nIlość: ${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}\nWartość zostanie odjęta od podsumowania dnia.") },
             confirmButton = {
                 TextButton(onClick = {
-                    if (database.deleteEntry(entry.id)) {
-                        entries.removeAll { it.id == entry.id }
-                        recentlyDeletedEntry = entry to selectedDate
-                        historyRefresh++
+                    if (!isDeletingEntry) {
+                        isDeletingEntry = true
+                        val deletedDate = selectedDate
+                        templateScope.launch {
+                            try {
+                                val deleted = withContext(Dispatchers.IO) { database.deleteEntry(entry.id) }
+                                if (deleted) {
+                                    if (selectedDate == deletedDate) entries.removeAll { it.id == entry.id }
+                                    recentlyDeletedEntry = entry to deletedDate
+                                    historyRefresh++
+                                } else {
+                                    foodAddFeedback = "Nie udało się usunąć wpisu. Spróbuj ponownie."
+                                }
+                                entryPendingDelete = null
+                            } finally {
+                                isDeletingEntry = false
+                            }
+                        }
                     }
-                    entryPendingDelete = null
-                }) { Text("Usuń wpis") }
+                }, enabled = !isDeletingEntry) { Text(if (isDeletingEntry) "Usuwanie…" else "Usuń wpis") }
             },
             dismissButton = { TextButton(onClick = { entryPendingDelete = null }) { Text("Anuluj") } }
         )
@@ -855,16 +879,28 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     val amount = editAmount.toDoubleOrNullFlexible()
                     if (amount == null || !amount.isFinite() || amount <= 0.0) {
                         editAmountError = "Podaj prawidłową ilość większą od zera."
-                    } else if (database.updateEntryAmount(entry.id, amount)) {
-                        val index = entries.indexOfFirst { it.id == entry.id }
-                        if (index >= 0) entries[index] = entry.copy(amountGrams = amount)
-                        historyRefresh++
-                        selectedEntryForEdit = null
-                        editAmountError = null
-                    } else {
-                        editAmountError = "Nie udało się zapisać zmiany. Spróbuj ponownie."
+                    } else if (!isSavingEntryEdit) {
+                        isSavingEntryEdit = true
+                        templateScope.launch {
+                            try {
+                                val updated = withContext(Dispatchers.IO) {
+                                    database.updateEntryAmount(entry.id, amount)
+                                }
+                                if (updated) {
+                                    val index = entries.indexOfFirst { it.id == entry.id }
+                                    if (index >= 0) entries[index] = entry.copy(amountGrams = amount)
+                                    historyRefresh++
+                                    selectedEntryForEdit = null
+                                    editAmountError = null
+                                } else {
+                                    editAmountError = "Nie udało się zapisać zmiany. Spróbuj ponownie."
+                                }
+                            } finally {
+                                isSavingEntryEdit = false
+                            }
+                        }
                     }
-                }) { Text("Zapisz") }
+                }, enabled = !isSavingEntryEdit) { Text(if (isSavingEntryEdit) "Zapisywanie…" else "Zapisz") }
             },
             dismissButton = { TextButton(onClick = { selectedEntryForEdit = null }) { Text("Anuluj") } }
         )
