@@ -656,36 +656,48 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         onProductsChanged = { products = database.getAllProducts() },
                         onAddEntry = { product, amount, keepCatalogOpen ->
                             val targetDate = selectedDate
-                            val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
-                            val saved = withContext(Dispatchers.IO) {
-                                database.insertEntry(entry, targetDate.toString())
+                            val targetMeal = selectedMeal
+                            if (!amount.isFinite() || amount <= 0.0) {
+                                foodAddFeedback = "Nie dodano ${product.name}: ilość musi być większa od zera."
+                                false
+                            } else {
+                                val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, targetMeal)
+                                val saved = withContext(Dispatchers.IO) {
+                                    database.insertEntry(entry, targetDate.toString())
+                                }
+                                if (saved) {
+                                    if (selectedDate == targetDate) entries.add(entry)
+                                    historyRefresh++
+                                    foodAddFeedback = "Dodano ${product.name}: +${entry.caloriesKcal.toInt()} kcal. Bilans dnia został zaktualizowany."
+                                    // The product catalogue is unchanged; reloading it after every journal insert only delays feedback.
+                                    if (!keepCatalogOpen) selectedTab = "DZIENNIK"
+                                } else {
+                                    foodAddFeedback = "Nie udało się dodać ${product.name}. Wpis nie został zapisany."
+                                }
+                                saved
                             }
-                            if (saved) {
-                                if (selectedDate == targetDate) entries.add(entry)
-                                historyRefresh++
-                                foodAddFeedback = "Dodano ${product.name}: +${entry.caloriesKcal.toInt()} kcal. Bilans dnia został zaktualizowany."
-                                products = withContext(Dispatchers.IO) { database.getAllProducts() }
-                                if (!keepCatalogOpen) selectedTab = "DZIENNIK"
-                            }
-                            saved
                         },
                         onAddMeal = { mealEntries ->
-                            val targetDate = selectedDate
-                            val saved = withContext(Dispatchers.IO) {
-                                database.insertEntriesAtomically(mealEntries, targetDate.toString())
-                            }
-                            if (saved) {
-                                if (selectedDate == targetDate) entries.addAll(mealEntries)
-                                historyRefresh++
-                                products = withContext(Dispatchers.IO) { database.getAllProducts() }
-                                val mealCalories = mealEntries.sumOf { it.caloriesKcal }.toInt()
-                                foodAddFeedback = "Dodano danie (${mealEntries.size} składników): +$mealCalories kcal."
-                                // Return to the diary immediately so the user can see the updated daily balance.
-                                selectedTab = "DZIENNIK"
+                            if (mealEntries.isEmpty()) {
+                                foodAddFeedback = "Nie dodano dania: lista składników jest pusta."
+                                false
                             } else {
-                                foodAddFeedback = "Nie udało się zapisać dania. Żaden składnik nie został dodany."
+                                val targetDate = selectedDate
+                                val saved = withContext(Dispatchers.IO) {
+                                    database.insertEntriesAtomically(mealEntries, targetDate.toString())
+                                }
+                                if (saved) {
+                                    if (selectedDate == targetDate) entries.addAll(mealEntries)
+                                    historyRefresh++
+                                    val mealCalories = mealEntries.sumOf { it.caloriesKcal }.toInt()
+                                    foodAddFeedback = "Dodano danie (${mealEntries.size} składników): +$mealCalories kcal."
+                                    // Return to the diary immediately so the user can see the updated daily balance.
+                                    selectedTab = "DZIENNIK"
+                                } else {
+                                    foodAddFeedback = "Nie udało się zapisać dania. Żaden składnik nie został dodany."
+                                }
+                                saved
                             }
-                            saved
                         }
                     )
                 }
