@@ -60,4 +60,25 @@ class OpenFoodFactsClientTest {
     fun rejectsUnboundedCategoryPage() {
         OpenFoodFactsClient.normalizeCategoryPage(10001)
     }
+
+    @Test
+    fun removesControlCharactersAndCollapsesWhitespaceFromProviderText() {
+        val root = JSONObject(
+            """{"products":[{"code":"5901234123457","product_name":"Jogurt\\u0000   naturalny","brands":"Pilos\\n Premium","stores":"Lidl\\t Polska","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
+        )
+        val product = OpenFoodFactsClient.parseProducts(root).single()
+        assertEquals("Jogurt naturalny", product.name)
+        assertEquals("Pilos Premium", product.brand)
+        assertEquals("Lidl Polska", product.stores)
+    }
+
+    @Test
+    fun parserKeepsValidProductNamesAndRetailerMetadataBounded() {
+        val longBrand = "P".repeat(150)
+        val root = JSONObject(
+            """{"products":[{"code":"5901234123457","product_name":"Jogurt naturalny","brands":"$longBrand","stores":"Lidl","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
+        )
+        val product = OpenFoodFactsClient.parseProducts(root).single()
+        assertEquals(120, product.brand?.length)
+    }
 }
