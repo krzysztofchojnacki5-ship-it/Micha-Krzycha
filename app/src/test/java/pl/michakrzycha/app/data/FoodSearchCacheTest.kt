@@ -141,7 +141,7 @@ class FoodSearchCacheTest {
             .put("unitWeight", org.json.JSONObject.NULL).put("barcode", "")
             .put("basis", NutritionBasis.GRAMS.name).put("density", org.json.JSONObject.NULL)
             .put("brand", "").put("stores", "").put("nutrients", org.json.JSONObject())
-        val controlName = FoodSearchCache.encodeProduct(product()).put("name", "Jogurt\\u0000 naturalny")
+        val controlName = FoodSearchCache.encodeProduct(product()).put("name", "Jogurt\u0000 naturalny")
 
         assertNull(FoodSearchCache.decodeProduct(invalidMacros))
         assertNull(FoodSearchCache.decodeProduct(controlName))
@@ -160,7 +160,7 @@ class FoodSearchCacheTest {
     @Test
     fun queryNormalizationDropsControlCharactersAndCollapsesWhitespace() {
         FoodSearchCache.clear()
-        FoodSearchCache.put("  Łosoś\\u0000   wędzony  ", listOf(product()), nowMillis = 1_000L)
+        FoodSearchCache.put("  Łosoś\u0000   wędzony  ", listOf(product()), nowMillis = 1_000L)
 
         assertEquals(listOf(product()), FoodSearchCache.get("losos wedzony", nowMillis = 2_000L))
         assertEquals(1, FoodSearchCache.size())
