@@ -1161,7 +1161,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         singleLine = true
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        QuickAmountPresetCatalog.forProduct(product).forEach { preset ->
+                        listOf(50, 100, 150, 200).forEach { preset ->
                             OutlinedButton(onClick = { editAmount = preset.toString(); editAmountError = null }, modifier = Modifier.weight(1f)) {
                                 Text("$preset ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 9.sp)
                             }
@@ -3254,7 +3254,7 @@ private fun FoodCatalog(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(50, 100, 150, 200).forEach { preset ->
+                    QuickAmountPresetCatalog.forProduct(product).forEach { preset ->
                         OutlinedButton(
                             onClick = {
                                 amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
