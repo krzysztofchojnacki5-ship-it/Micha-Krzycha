@@ -1,0 +1,102 @@
+package pl.michakrzycha.app.data
+
+import java.text.Normalizer
+import java.util.Locale
+
+/**
+ * Ingredient hints for common Polish dishes. Amounts are editable starting points,
+ * not nutrition facts; every suggestion must be matched to a real catalogue product.
+ */
+data class MealIngredientSuggestion(
+    val ingredientName: String,
+    val amountGrams: Double,
+    val role: String
+) {
+    init {
+        require(ingredientName.isNotBlank() && ingredientName.length <= 100)
+        require(amountGrams.isFinite() && amountGrams in 0.1..5000.0)
+        require(role.isNotBlank() && role.length <= 80)
+    }
+}
+
+data class MealSuggestionTemplate(
+    val id: String,
+    val title: String,
+    val aliases: Set<String>,
+    val ingredients: List<MealIngredientSuggestion>
+)
+
+object MealIngredientSuggestionEngine {
+    private fun item(name: String, grams: Double, role: String) =
+        MealIngredientSuggestion(name, grams, role)
+
+    /** Quantities are per one typical serving and intentionally remain editable. */
+    val templates: List<MealSuggestionTemplate> = listOf(
+        MealSuggestionTemplate(
+            id = "sandwich",
+            title = "Kanapka",
+            aliases = setOf("kanapka", "kanapki", "kanapke", "sandwich"),
+            ingredients = listOf(
+                item("Chleb", 70.0, "pieczywo"),
+                item("Masło", 5.0, "smarowanie"),
+                item("Szynka", 20.0, "dodatek"),
+                item("Ser żółty", 20.0, "dodatek"),
+                item("Pomidor", 30.0, "warzywo")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "breaded_chicken",
+            title = "Pierś z kurczaka w panierce",
+            aliases = setOf("kurczak w panierce", "piers panierowana", "kotlet drobiowy"),
+            ingredients = listOf(
+                item("Pierś z kurczaka", 150.0, "mięso"),
+                item("Jajko", 25.0, "panierka"),
+                item("Bułka tarta", 15.0, "panierka"),
+                item("Mąka pszenna", 8.0, "panierka"),
+                item("Olej", 5.0, "smażenie")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "potatoes_with_meat",
+            title = "Ziemniaki z mięsem",
+            aliases = setOf("ziemniaki z miesem", "obiad ziemniaki mieso"),
+            ingredients = listOf(
+                item("Ziemniaki", 250.0, "dodatek skrobiowy"),
+                item("Mięso", 150.0, "główne źródło białka"),
+                item("Olej", 5.0, "przygotowanie"),
+                item("Surówka", 100.0, "warzywa")
+            )
+        ),
+        MealSuggestionTemplate(
+            id = "mizeria",
+            title = "Mizeria",
+            aliases = setOf("mizeria", "ogorki ze smietana"),
+            ingredients = listOf(
+                item("Ogórek", 150.0, "warzywo"),
+                item("Śmietana", 30.0, "sos"),
+                item("Koperek", 2.0, "przyprawa"),
+                item("Sól", 0.5, "przyprawa")
+            )
+        )
+    )
+
+    fun suggestForDish(query: String): MealSuggestionTemplate? {
+        val normalized = normalize(query)
+        if (normalized.isBlank()) return null
+        return templates.firstOrNull { template ->
+            normalize(template.title) == normalized ||
+                template.aliases.any { normalize(it) == normalized }
+        }
+    }
+
+    /** Returns fresh editable values so callers cannot mutate the shared template list. */
+    fun editableIngredients(query: String): List<MealIngredientSuggestion> =
+        suggestForDish(query)?.ingredients?.map { it.copy() }.orEmpty()
+
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+}
