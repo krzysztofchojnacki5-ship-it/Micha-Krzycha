@@ -246,6 +246,14 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val totals = summary.totals
 
     var selectedTab by rememberSaveable { mutableStateOf("DZIENNIK") }
+    var foodAddFeedback by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(foodAddFeedback) {
+        if (foodAddFeedback != null) {
+            delay(4500)
+            foodAddFeedback = null
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Forest).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(22.dp)) {
@@ -270,6 +278,48 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
             navigationTabs.forEach { (tab, label) ->
                 if (selectedTab == tab) Button(onClick = { selectedTab = tab }) { Text(label, fontSize = 11.sp) }
                 else OutlinedButton(onClick = { selectedTab = tab }) { Text(label, fontSize = 11.sp) }
+            }
+        }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ForestCard),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("SPOŻYCIE DNIA", color = Pale, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("${totals.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("Cel: ${goals.caloriesKcal} kcal", color = Pale, fontSize = 10.sp)
+                    Text(
+                        if (summary.calories.isOverTarget) "Nadwyżka: ${kotlin.math.abs(summary.calories.remaining).toInt()} kcal"
+                        else "Pozostało: ${summary.calories.remaining.toInt()} kcal",
+                        color = if (summary.calories.isOverTarget) Color(0xFFFFB36B) else Mint,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        foodAddFeedback?.let { feedback ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF214C3A)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("✓", color = Mint, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(feedback, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         val tabDescriptions = mapOf(
@@ -428,6 +478,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                                     if (database.insertEntry(duplicate, selectedDate.toString())) {
                                                         entries.add(duplicate)
                                                         historyRefresh++
+                                                        foodAddFeedback = "Powielono ${entry.product.name}: +${duplicate.caloriesKcal.toInt()} kcal."
                                                     }
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
@@ -465,6 +516,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             if (saved) {
                                 entries.add(entry)
                                 historyRefresh++
+                                foodAddFeedback = "Dodano ${product.name}: +${entry.caloriesKcal.toInt()} kcal. Bilans dnia został zaktualizowany."
                                 products = withContext(Dispatchers.IO) { database.getAllProducts() }
                                 if (!keepCatalogOpen) selectedTab = "DZIENNIK"
                             }
