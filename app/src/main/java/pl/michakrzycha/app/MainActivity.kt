@@ -454,14 +454,14 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         selectedMeal = selectedMeal,
                         onMealChange = { selectedMeal = it },
                         onProductsChanged = { products = database.getAllProducts() },
-                        onAddEntry = { product, amount ->
+                        onAddEntry = { product, amount, keepCatalogOpen ->
                             val entry = FoodEntry(UUID.randomUUID().toString(), product, amount, selectedMeal)
                             val saved = database.insertEntry(entry, selectedDate.toString())
                             if (saved) {
                                 entries.add(entry)
                                 historyRefresh++
                                 products = database.getAllProducts()
-                                selectedTab = "DZIENNIK"
+                                if (!keepCatalogOpen) selectedTab = "DZIENNIK"
                             }
                             saved
                         }
@@ -1290,7 +1290,7 @@ private fun FoodCatalog(
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
     onProductsChanged: () -> Unit,
-    onAddEntry: (FoodProduct, Double) -> Boolean
+    onAddEntry: (FoodProduct, Double, Boolean) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
@@ -2448,11 +2448,13 @@ private fun FoodCatalog(
                         if (nutritionAmount != null && nutritionAmount > 0 && now - lastAddAttemptAt >= 900L) {
                             lastAddAttemptAt = now
                             isAddingEntry = true
-                            val saved = onAddEntry(product, nutritionAmount)
+                            val keepBuildingMeal = selectedIngredientTemplate != null
+                            val saved = onAddEntry(product, nutritionAmount, keepBuildingMeal)
                             message = if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
                             if (saved) {
                                 lastUsedAmount = nutritionAmount
                                 selectedProduct = null
+                                if (keepBuildingMeal) message = "Dodano składnik. Wybierz następny, aby uzupełnić ten sam posiłek."
                             }
                             isAddingEntry = false
                         } else if (nutritionAmount == null || nutritionAmount <= 0) {
