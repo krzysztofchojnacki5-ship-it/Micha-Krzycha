@@ -259,7 +259,13 @@ object FoodProductSearchRanking {
         fun matchingAlternative(words: List<String>): Int = alternatives.indexOfFirst { aliases ->
             aliases.any { alias ->
                 val aliasWords = alias.split(' ')
-                words.size >= aliasWords.size && words.windowed(aliasWords.size).any { it == aliasWords }
+                words.size >= aliasWords.size && words.windowed(aliasWords.size).any { window ->
+                    window.zip(aliasWords).all { (candidate, requested) ->
+                        candidate == requested ||
+                            (candidate.length >= 5 && requested.length >= 5 &&
+                                polishStem(candidate) == polishStem(requested))
+                    }
+                }
             }
         }
     }
