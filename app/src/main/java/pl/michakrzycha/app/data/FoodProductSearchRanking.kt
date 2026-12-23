@@ -142,4 +142,3 @@ object FoodProductSearchRanking {
         return score
     }
 }
-}
