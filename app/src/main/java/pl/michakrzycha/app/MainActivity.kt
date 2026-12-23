@@ -2511,6 +2511,7 @@ private fun FoodCatalog(
                                     OutlinedButton(
                                         onClick = {
                                             search = addOn.productQuery
+                                            submittedSearch = addOn.productQuery
                                             suggestedIngredientName = addOn.productQuery
                                             pendingSuggestedIngredient = addOn.productQuery
                                             suggestedAmountForSelection = addOn.defaultAmountGrams
@@ -2742,6 +2743,7 @@ private fun FoodCatalog(
                         OutlinedButton(
                             onClick = {
                                 search = nextIngredient
+                                submittedSearch = nextIngredient
                                 suggestedIngredientName = nextIngredient
                                 pendingSuggestedIngredient = nextIngredient
                                 suggestedAmountForSelection = scaledIngredients.firstOrNull {
@@ -2797,6 +2799,7 @@ private fun FoodCatalog(
                                                 }
                                             } else {
                                                 search = ingredient.ingredientName
+                                                submittedSearch = ingredient.ingredientName
                                                 suggestedIngredientName = ingredient.ingredientName
                                                 pendingSuggestedIngredient = ingredient.ingredientName
                                                 suggestedAmountForSelection = ingredient.amountGrams
@@ -3092,7 +3095,7 @@ private fun FoodCatalog(
                                 val catalogueQuery = pl.michakrzycha.app.data.MealPhotoCatalogSearchHints.queryFor(label)
                                 if (catalogueQuery != null) {
                                     OutlinedButton(
-                                        onClick = { search = catalogueQuery },
+                                        onClick = { search = catalogueQuery; submittedSearch = catalogueQuery; searchSuggestionsDismissed = false },
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -3536,6 +3539,7 @@ private fun FoodCatalog(
                 OutlinedButton(
                     onClick = {
                         search = ""
+                        submittedSearch = ""
                         favoritesOnly = false
                         benefitCategory = FoodBenefitCategory.ALL
                         basisFilter = "ALL"
@@ -3959,6 +3963,7 @@ private fun FoodCatalog(
                                         }
                                         selectedProduct = null
                                         search = ""
+                                        submittedSearch = ""
                                         searchSuggestionsDismissed = false
                                         suggestedIngredientName = null
                                         suggestedAmountForSelection = null
