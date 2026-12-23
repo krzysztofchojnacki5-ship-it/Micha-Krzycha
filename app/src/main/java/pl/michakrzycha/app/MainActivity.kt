@@ -2215,6 +2215,7 @@ private fun FoodCatalog(
     var onlineLoading by remember { mutableStateOf(false) }
     var onlineRequestId by remember { mutableIntStateOf(0) }
     var searchRetryNonce by remember { mutableIntStateOf(0) }
+    var forceOnlineRefresh by remember { mutableStateOf(false) }
     var barcodeQuery by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("NAME") }
@@ -2365,6 +2366,10 @@ private fun FoodCatalog(
     LaunchedEffect(submittedSearch, searchRetryNonce) {
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
+        // A retry explicitly bypasses a short-lived empty cache entry, while ordinary
+        // repeated searches can still reuse a recent successful response.
+        val bypassEmptyCache = forceOnlineRefresh
+        forceOnlineRefresh = false
         val query = ProductSearchPolicy.normalizedQuery(submittedSearch)
         if (!ProductSearchPolicy.shouldRunOnlineSearch(query)) {
             if (query.isBlank()) {
@@ -2387,7 +2392,7 @@ private fun FoodCatalog(
         onlineSearchTerm = query
         // Text searches may use cache immediately. Barcode scans deliberately bypass it
         // so each scan checks the live Open Food Facts record first.
-        if (barcode == null && cached != null) {
+        if (barcode == null && cached != null && !(bypassEmptyCache && cached.isEmpty())) {
             onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
             onlineLoading = false
@@ -2623,7 +2628,10 @@ private fun FoodCatalog(
                             onlineSearchTerm == submittedSearch && message != null -> {
                                 Text("Open Food Facts · informacja o wyszukiwaniu", color = Color(0xFFFFC078), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(message.orEmpty(), color = Color.White, fontSize = 11.sp)
-                                TextButton(onClick = { searchRetryNonce++ }, enabled = !onlineLoading) {
+                                TextButton(onClick = {
+                                    forceOnlineRefresh = true
+                                    searchRetryNonce++
+                                }, enabled = !onlineLoading) {
                                     Text("↻ Ponów wyszukiwanie online", color = Mint, fontSize = 11.sp)
                                 }
                             }
