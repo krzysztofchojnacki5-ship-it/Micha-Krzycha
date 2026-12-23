@@ -198,6 +198,12 @@ object FoodProductSearchRanking {
         wordMatches(queryWord, candidateWord) ||
             candidateWord in foodSynonymsByToken[queryWord].orEmpty()
 
+    /** A complete token match excludes loose prefixes inside longer words. */
+    private fun wordMatchesComplete(queryWord: String, candidateWord: String): Boolean =
+        queryWord == candidateWord ||
+            isInflectionMatch(queryWord, candidateWord) ||
+            candidateWord in foodSynonymsByToken[queryWord].orEmpty()
+
     private fun isInflectionMatch(queryWord: String, candidateWord: String): Boolean =
         queryWord != candidateWord &&
             !(queryWord.length >= 2 && candidateWord.startsWith(queryWord)) &&
@@ -451,7 +457,7 @@ object FoodProductSearchRanking {
         }
         val startsWithAllNameTerms = terms.isNotEmpty() &&
             nameWords.take(terms.size).zip(terms).all { (word, term) ->
-                wordMatchesSearch(term, word)
+                wordMatchesComplete(term, word)
             }
 
         // Name relevance always dominates incidental matches in brand/store metadata.
