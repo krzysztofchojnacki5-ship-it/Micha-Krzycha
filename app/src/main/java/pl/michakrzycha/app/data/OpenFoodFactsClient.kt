@@ -33,8 +33,6 @@ object OpenFoodFactsClient {
         val query = FoodSearchQueryNormalizer.normalize(term)
         require(FoodSearchQueryNormalizer.isValid(query)) { "Wpisz od 2 do 120 znaków, zawierających co najmniej dwie litery lub cyfry." }
         val safeLimit = limit.coerceIn(1, 50)
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
         val url = buildSearchUrl(query, safeLimit)
         retryTransient {
             val connection = openJsonConnection(url)
