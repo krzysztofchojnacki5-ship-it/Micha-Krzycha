@@ -76,6 +76,27 @@ object FoodProductSearchRanking {
             .take(limit)
     }
 
+    /** Returns true only when two words differ by one insertion, deletion or substitution. */
+    private fun isOneEditAway(first: String, second: String): Boolean {
+        if (kotlin.math.abs(first.length - second.length) > 1 || first == second) return false
+        var left = 0
+        var right = 0
+        var edits = 0
+        while (left < first.length && right < second.length) {
+            if (first[left] == second[right]) {
+                left++
+                right++
+            } else {
+                edits++
+                if (edits > 1) return false
+                if (first.length >= second.length) left++
+                if (second.length >= first.length) right++
+            }
+        }
+        if (left < first.length || right < second.length) edits++
+        return edits == 1
+    }
+
     private fun score(
         query: String,
         terms: List<String>,
@@ -100,11 +121,24 @@ object FoodProductSearchRanking {
                     retailerWords.any { it.startsWith(term) && it != term }
                 )
         }
-        val nameCoverage = nameExactMatches + namePrefixMatches
+        // One-character typo tolerance is deliberately conservative: only longer words
+        // qualify, and fuzzy matches carry much less weight than exact/prefix matches.
+        val nameFuzzyMatches = terms.count { term ->
+            term.length >= 5 &&
+                nameWords.none { it == term || it.startsWith(term) } &&
+                nameWords.any { isOneEditAway(term, it) }
+        }
+        val metadataFuzzyMatches = terms.count { term ->
+            term.length >= 5 &&
+                brandWords.none { it == term || it.startsWith(term) } &&
+                retailerWords.none { it == term || it.startsWith(term) } &&
+                (brandWords + retailerWords).any { isOneEditAway(term, it) }
+        }
+        val nameCoverage = nameExactMatches + namePrefixMatches + nameFuzzyMatches
         val totalCoverage = terms.count { term ->
-            nameWords.any { it == term || (term.length >= 2 && it.startsWith(term)) } ||
-                brandWords.any { it == term || (term.length >= 2 && it.startsWith(term)) } ||
-                retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) }
+            nameWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) } ||
+                brandWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) } ||
+                retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) }
         }
         val phraseInName = name.contains(query)
         val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
@@ -123,6 +157,7 @@ object FoodProductSearchRanking {
         }
         score += nameExactMatches * 180
         score += namePrefixMatches * 105
+        score += nameFuzzyMatches * 48
         if (orderedNameMatch) score += 420
         if (startsWithAllNameTerms) score += 260
         if (terms.isNotEmpty() && nameCoverage == terms.size) score += 360
@@ -131,6 +166,7 @@ object FoodProductSearchRanking {
         // Brand/store matches help identify a product but cannot outrank a clear name match.
         score += metadataExactMatches * 65
         score += metadataPrefixMatches * 18
+        score += metadataFuzzyMatches * 10
         if (brand == query) score += 90
         if (retailer == query) score += 35
 
