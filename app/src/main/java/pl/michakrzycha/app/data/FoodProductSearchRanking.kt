@@ -17,7 +17,7 @@ object FoodProductSearchRanking {
 
     fun rank(products: List<FoodProduct>, rawQuery: String, maxResults: Int = 50): List<FoodProduct> {
         val limit = maxResults.coerceIn(1, 500)
-        val query = normalize(rawQuery)
+        val query = normalizeEverydayFoodQuery(normalize(rawQuery))
         val seenKeys = mutableSetOf<String>()
         val deduplicated = products.withIndex()
             .sortedWith(
@@ -135,6 +135,31 @@ object FoodProductSearchRanking {
         queryWord == candidateWord ||
             (queryWord.length >= 2 && candidateWord.startsWith(queryWord)) ||
             (queryWord.length >= 4 && polishStem(queryWord) == polishStem(candidateWord))
+
+    // Common Polish colloquialisms and equivalent everyday product names.
+    // Replacements affect the query only, never catalogue names or nutrition data.
+    // Phrase aliases stay phrase-aware to avoid unsafe token-level conflation.
+    private val everydayFoodAliases = listOf(
+        "twarozek ziarnisty" to "serek wiejski",
+        "serek ziarnisty" to "serek wiejski",
+        "ser bialy" to "twarog",
+        "bialy ser" to "twarog",
+        "woda z gazem" to "woda gazowana",
+        "gazowana woda" to "woda gazowana",
+        "woda bez gazu" to "woda niegazowana",
+        "ziemniory" to "ziemniaki",
+        "pyry" to "ziemniaki",
+        "kuraka" to "kurczak",
+        "kurak" to "kurczak"
+    )
+
+    private fun normalizeEverydayFoodQuery(query: String): String {
+        var result = " $query "
+        for ((alias, canonical) in everydayFoodAliases.sortedByDescending { it.first.length }) {
+            result = result.replace(" $alias ", " $canonical ")
+        }
+        return result.trim().replace(Regex("\\s+"), " ")
+    }
 
     // High-confidence everyday food vocabulary. Search aliases never rewrite
     // catalogue names, barcode data or nutrition values.
