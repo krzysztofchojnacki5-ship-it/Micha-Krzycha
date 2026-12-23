@@ -43,18 +43,23 @@ object FoodProductSearchRanking {
         if (query.isBlank()) return deduplicated.take(limit)
         // Barcode scanners and manual entry may include spaces or common separators.
         // Treat an EAN-sized digit sequence as an identifier lookup, never as name text.
-        val barcodeQuery = rawQuery.filter(Char::isDigit).takeIf { digits ->
-            digits.length in 8..14 && rawQuery.all { it.isDigit() || it.isWhitespace() || it in "-_." }
-        }
+        val barcodeQuery = if (rawQuery.all { it.isDigit() || it.isWhitespace() || it in "-_." }) {
+            FoodBarcodeValidator.normalize(rawQuery)
+        } else null
         if (barcodeQuery != null) {
             return deduplicated.filter { product ->
-                product.barcode?.filter(Char::isDigit) == barcodeQuery
+                FoodBarcodeValidator.normalize(product.barcode.orEmpty()) == barcodeQuery
             }.take(limit)
         }
-        val terms = query.split(' ').filter(String::isNotBlank)
+        val terms = query.split(' ').filter(String::isNotBlank).distinct()
+        // Normalize each candidate once. Search ranking runs on every edit, so avoiding
+        // repeated Unicode normalization and tokenization materially reduces allocations.
         return deduplicated
             .mapIndexed { index, product ->
-                Triple(product, score(product, query, terms), index)
+                val name = normalize(product.name)
+                val brand = normalize(product.brand.orEmpty())
+                val retailer = normalize(product.stores.orEmpty())
+                Triple(product, score(query, terms, name, brand, retailer), index)
             }
             .filter { it.second > 0 }
             .sortedWith(
@@ -67,15 +72,15 @@ object FoodProductSearchRanking {
             .take(limit)
     }
 
-    private fun score(product: FoodProduct, query: String, terms: List<String>): Int {
-        val name = normalize(product.name)
-        val barcode = product.barcode?.filter(Char::isDigit).orEmpty()
-        if (barcode.isNotEmpty() && query.filter(Char::isDigit) == barcode) return 1200
-        val searchable = normalize(listOfNotNull(product.name, product.brand, product.stores).joinToString(" "))
-        if (searchable.isBlank()) return Int.MIN_VALUE
-        val nameWords = name.split(' ')
-        val brand = normalize(product.brand.orEmpty())
-        val retailer = normalize(product.stores.orEmpty())
+    private fun score(
+        query: String,
+        terms: List<String>,
+        name: String,
+        brand: String,
+        retailer: String
+    ): Int {
+        if (name.isBlank() && brand.isBlank() && retailer.isBlank()) return Int.MIN_VALUE
+        val nameWords = name.split(' ').filter(String::isNotBlank)
         val brandWords = brand.split(' ').filter(String::isNotBlank)
         val retailerWords = retailer.split(' ').filter(String::isNotBlank)
         val brandExact = brand == query
@@ -113,14 +118,23 @@ object FoodProductSearchRanking {
                 retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) }
         }
 
+        // Exact full-name and phrase matches should stay ahead of loose token matches.
+        if (name == query) score += 500
+        else if (name.startsWith(query)) score += 220
+        else if (name.contains(query)) score += 160
+        if (brand == query) score += 180
+        if (retailer == query) score += 140
         score += nameExactMatches * 125
         score += namePrefixMatches * 85
         // Exact brand/store matches should beat incidental prefixes inside unrelated product names.
         score += metadataExactMatches * 300
         score += metadataPrefixMatches * 20
         if (terms.isNotEmpty() && nameCoverage == terms.size) score += 240
-        if (terms.isNotEmpty() && totalCoverage == terms.size) score += 120
+        if (terms.isNotEmpty() && totalCoverage == terms.size) score += 180
         if (terms.size > 1 && name.contains(query)) score += 90
+        // Penalize incomplete multi-word matches so unrelated products matching only
+        // one common word do not crowd out products matching the whole query.
+        if (terms.size > 1 && totalCoverage < terms.size) score -= (terms.size - totalCoverage) * 90
         return score
     }
 }
