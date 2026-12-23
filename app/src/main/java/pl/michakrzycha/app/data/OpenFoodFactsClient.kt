@@ -57,7 +57,19 @@ object OpenFoodFactsClient {
                     val product = root.optJSONObject("product")
                     if (product == null) null else {
                         val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
-                        parseProducts(wrapper).firstOrNull()
+                        val parsed = parseProducts(wrapper).firstOrNull()
+                        if (parsed != null) {
+                            parsed
+                        } else {
+                            val productName = sanitizeSourceText(product.optString("product_name"), 180)
+                            if (productName.isBlank()) null else {
+                                throw IllegalStateException(
+                                    "Kod został rozpoznany. Produkt „$productName” jest w Open Food Facts, " +
+                                        "ale brakuje w nim kompletnych wartości kcal, białka, tłuszczu i węglowodanów. " +
+                                        "Nie dodaję niepełnych danych, żeby nie zafałszować bilansu."
+                                )
+                            }
+                        }
                     }
                 }
             } finally {
