@@ -2054,7 +2054,7 @@ private fun FoodCatalog(
             return@LaunchedEffect
         }
         delay(ProductSearchPolicy.ONLINE_DEBOUNCE_MS)
-        if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
+        if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@LaunchedEffect
         val cached = FoodSearchCache.get(query)
         onlineSearchTerm = query
         if (cached != null) {
@@ -2074,7 +2074,7 @@ private fun FoodCatalog(
         message = null
         try {
             val results = OpenFoodFactsClient.search(query)
-            if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
+            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@LaunchedEffect
             onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             FoodSearchCache.put(query, results)
             if (results.isNotEmpty()) {
@@ -3040,7 +3040,7 @@ private fun FoodCatalog(
                         onlineProducts = emptyList()
                         try {
                             val results = OpenFoodFactsClient.search(query)
-                            if (requestId != onlineRequestId || search.trim() != query) return@launch
+                            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@launch
                             onlineProducts = FoodProductSearchRanking.rank(results, query)
                             FoodSearchCache.put(query, results)
                             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
