@@ -1780,6 +1780,7 @@ private fun FoodCatalog(
 ) {
     var search by remember { mutableStateOf("") }
     var searchSuggestionsDismissed by remember { mutableStateOf(false) }
+    var showSandwichAddOns by remember { mutableStateOf(false) }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
     var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
@@ -2363,11 +2364,46 @@ private fun FoodCatalog(
                     }
                 }
             }
+            if (showSandwichAddOns && selectedMeal == MealType.BREAKFAST) {
+                Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("DODAJ DODATKI DO PIECZYWA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Wybierz tylko te składniki, które faktycznie dodajesz. Ilości są orientacyjne i możesz je zmienić.", color = Pale, fontSize = 10.sp)
+                        listOf(
+                            "Masło" to 5.0,
+                            "Ser żółty" to 20.0,
+                            "Szynka" to 20.0,
+                            "Jajko gotowane" to 50.0,
+                            "Pomidor" to 30.0,
+                            "Ogórek" to 30.0,
+                            "Sałata" to 10.0
+                        ).chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                row.forEach { (ingredient, defaultAmount) ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            search = ingredient
+                                            suggestedIngredientName = ingredient
+                                            pendingSuggestedIngredient = ingredient
+                                            suggestedAmountForSelection = defaultAmount
+                                            searchSuggestionsDismissed = false
+                                            message = "Wybierz właściwy wariant: $ingredient."
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(ingredient, fontSize = 9.sp) }
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            }
             Box(Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = search,
                 onValueChange = {
                     search = it.take(100)
+                    showSandwichAddOns = false
                     searchSuggestionsDismissed = false
                     suggestedIngredientName = null
                     suggestedAmountForSelection = null
@@ -3468,6 +3504,10 @@ private fun FoodCatalog(
                                     message = if (saved && keepBuildingMeal) "Dodano składnik do podglądu dania." else if (saved) "Dodano do dziennika." else "Nie udało się zapisać wpisu. Spróbuj ponownie."
                                     if (saved) {
                                         if (!keepBuildingMeal) {
+                                            val normalizedProductName = FoodProductSearchRanking.normalize(product.name)
+                                            showSandwichAddOns = normalizedProductName.split(' ').any {
+                                                it in setOf("chleb", "bulka", "kajzerka", "pieczywo", "bagietka", "tost")
+                                            }
                                             lastUsedAmount = nutritionAmount
                                             lastUsedAmountsRefresh++
                                         }
