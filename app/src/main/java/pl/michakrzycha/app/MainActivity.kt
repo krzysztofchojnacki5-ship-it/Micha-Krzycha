@@ -3368,49 +3368,19 @@ private fun FoodCatalog(
                                 message = "Skan nie zawiera poprawnego kodu EAN/UPC. Spróbuj ponownie lub wpisz kod ręcznie."
                             } else {
                                 barcodeQuery = normalizedBarcode
-                                scope.launch {
-                                    barcodeLoading = true
-                                    val cacheKey = "ean:" + normalizedBarcode
-                                    try {
-                                        val localProduct = withContext(Dispatchers.IO) {
-                                            database.findProductByBarcode(normalizedBarcode)
-                                        }
-                                        val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
-                                        val product = when {
-                                            localProduct != null -> localProduct
-                                            cached != null -> cached.firstOrNull()
-                                            else -> OpenFoodFactsClient.lookupBarcode(normalizedBarcode)
-                                        }
-                                        if (localProduct == null && cached == null) {
-                                            FoodSearchCache.put(cacheKey, listOfNotNull(product))
-                                        }
-                                        onlineSearchTerm = "kod: " + normalizedBarcode
-                                        onlineProducts = listOfNotNull(product)
-                                        if (product != null && localProduct == null) {
-                                            val imported = withContext(Dispatchers.IO) {
-                                                runCatching { database.importProducts(listOf(product), updateExisting = false) }.getOrNull()
-                                            }
-                                            if ((imported?.inserted ?: 0) > 0) onProductsChanged()
-                                        }
-                                        message = when {
-                                            localProduct != null -> "Znaleziono w bazie telefonu: " + product!!.name
-                                            !cached.isNullOrEmpty() -> "Znaleziono w pamięci podręcznej: " + product!!.name
-                                            product == null -> "Nie znaleziono produktu z kodem " + normalizedBarcode + " w Open Food Facts."
-                                            else -> "Znaleziono online: " + product.name
-                                        }
-                                    } catch (error: Exception) {
-                                        val stale = FoodSearchCache.getStale(cacheKey)
-                                        if (!stale.isNullOrEmpty()) {
-                                            onlineSearchTerm = "kod: " + normalizedBarcode
-                                            onlineProducts = stale
-                                            message = "Serwer niedostępny. Pokazuję zapisany wynik; dane mogą być nieaktualne."
-                                        } else {
-                                            message = error.message ?: "Nie udało się odczytać produktu."
-                                        }
-                                    } finally {
-                                        barcodeLoading = false
-                                    }
-                                }
+                                search = normalizedBarcode
+                                submittedSearch = normalizedBarcode
+                                searchSuggestionsDismissed = false
+                                selectedProduct = null
+                                favoritesOnly = false
+                                basisFilter = "ALL"
+                                benefitCategory = FoodBenefitCategory.ALL
+                                catalogGroup = FoodCatalogGroup.ALL
+                                sortMode = "NAME"
+                                onlineProducts = emptyList()
+                                onlineSearchTerm = null
+                                message = "Odczytano kod. Sprawdzam najpierw lokalną bazę, a potem bazę online…"
+                                searchRetryNonce++
                             }
                         }
                         .addOnFailureListener { error -> message = error.message ?: "Nie udało się uruchomić skanera." }
@@ -3427,49 +3397,24 @@ private fun FoodCatalog(
                 )
                 OutlinedButton(
                     onClick = {
-                        scope.launch {
-                            barcodeLoading = true
-                            val cacheKey = "ean:" + barcodeQuery.trim()
-                            try {
-                                val localProduct = withContext(Dispatchers.IO) {
-                                    database.findProductByBarcode(barcodeQuery)
-                                }
-                                val cached = if (localProduct == null) FoodSearchCache.get(cacheKey) else null
-                                val results = when {
-                                    localProduct != null -> listOf(localProduct)
-                                    cached != null -> cached
-                                    else -> listOfNotNull(OpenFoodFactsClient.lookupBarcode(barcodeQuery)).also {
-                                        FoodSearchCache.put(cacheKey, it)
-                                    }
-                                }
-                                onlineSearchTerm = "kod: " + barcodeQuery
-                                onlineProducts = results
-                                if (results.isNotEmpty()) {
-                                    val imported = withContext(Dispatchers.IO) {
-                                        runCatching { database.importProducts(results, updateExisting = false) }.getOrNull()
-                                    }
-                                    if ((imported?.inserted ?: 0) > 0) onProductsChanged()
-                                }
-                                val product = results.firstOrNull()
-                                message = if (product == null) "Nie znaleziono produktu o kodzie " + barcodeQuery + "." else if (localProduct != null) "Znaleziono w bazie telefonu: " + product.name else if (cached != null) "Znaleziono w pamięci podręcznej: " + product.name else "Znaleziono online: " + product.name
-                            } catch (error: Exception) {
-                                val staleResults = FoodSearchCache.getStale(cacheKey)
-                                if (!staleResults.isNullOrEmpty()) {
-                                    onlineSearchTerm = "kod: " + barcodeQuery
-                                    onlineProducts = staleResults
-                                    withContext(Dispatchers.IO) {
-                                        runCatching { database.importProducts(staleResults, updateExisting = false) }
-                                    }.onSuccess { if (it.inserted > 0) onProductsChanged() }
-                                    message = "Brak połączenia z bazą. Pokazuję ostatnio znaleziony produkt; dane mogą być nieaktualne."
-                                } else {
-                                    message = error.message ?: "Nie udało się wyszukać kodu."
-                                }
-                            } finally {
-                                barcodeLoading = false
-                            }
+                        val normalized = FoodBarcodeValidator.normalize(barcodeQuery)
+                        if (normalized != null) {
+                            search = normalized
+                            submittedSearch = normalized
+                            searchSuggestionsDismissed = false
+                            selectedProduct = null
+                            favoritesOnly = false
+                            basisFilter = "ALL"
+                            benefitCategory = FoodBenefitCategory.ALL
+                            catalogGroup = FoodCatalogGroup.ALL
+                            sortMode = "NAME"
+                            onlineProducts = emptyList()
+                            onlineSearchTerm = null
+                            message = "Sprawdzam kod w lokalnej bazie, a następnie online…"
+                            searchRetryNonce++
                         }
                     },
-                    enabled = !barcodeLoading && FoodBarcodeValidator.normalize(barcodeQuery) != null
+                    enabled = FoodBarcodeValidator.normalize(barcodeQuery) != null
                 ) { Text("Szukaj") }
             }
             Text("Wyniki lokalne i online uruchamiają się razem po zatwierdzeniu nazwy. Kody kreskowe są sprawdzane najpierw lokalnie, a potem online.", color = Pale, fontSize = 10.sp)
