@@ -140,15 +140,10 @@ object FoodProductSearchRanking {
     // catalogue names, barcode data or nutrition values.
     private val foodSynonymGroups: List<Set<String>> = listOf(
         setOf("ziemniak", "ziemniaki", "kartofel", "kartofle"),
-        setOf("twarog", "ser bialy", "bialy ser"),
-        setOf("serek wiejski", "twarozek ziarnisty", "serek ziarnisty"),
-        setOf("piers z kurczaka", "filet z kurczaka", "filet drobiowy"),
         setOf("szczypiorek", "szczypior"),
         setOf("jajko", "jaja"),
         setOf("mandarynka", "mandarynki"),
-        setOf("burak", "buraczki"),
-        setOf("fasolka szparagowa", "szparagowka"),
-        setOf("soda oczyszczona", "wodoroweglan sodu")
+        setOf("burak", "buraczki")
     )
 
     private val foodSynonymsByToken: Map<String, Set<String>> = buildMap {
