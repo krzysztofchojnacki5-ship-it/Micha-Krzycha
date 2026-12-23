@@ -1274,6 +1274,8 @@ private fun BodyWeightCard(
     val recent = sortedEntries.take(7)
     val latest = sortedEntries.firstOrNull()
     val previous = sortedEntries.getOrNull(1)
+    val selectedDateExisting = runCatching { LocalDate.parse(dateInput) }.getOrNull()
+        ?.let { selectedDate -> entries.firstOrNull { it.date == selectedDate } }
     val adjustmentBase = weightInput.replace(',', '.').toDoubleOrNull() ?: latest?.weightKg
     val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
     val daysSinceLatest = latest?.let { java.time.temporal.ChronoUnit.DAYS.between(it.date, today).toInt() }
@@ -1300,6 +1302,9 @@ private fun BodyWeightCard(
                     color = Pale,
                     fontSize = 10.sp
                 )
+                if (daysSinceLatest != null && daysSinceLatest >= 14) {
+                    Text("Uwaga: trend może nie odzwierciedlać aktualnej wagi — ostatni pomiar jest sprzed co najmniej 14 dni.", color = Color(0xFFFFB36B), fontSize = 10.sp)
+                }
                 latestDelta?.let { delta ->
                     val prefix = if (delta > 0) "+" else ""
                     Text("Zmiana względem poprzedniego pomiaru: $prefix${String.format(java.util.Locale("pl", "PL"), "%.2f", delta)} kg", color = if (delta > 0) Color(0xFFFFB36B) else Mint, fontSize = 11.sp)
@@ -1313,12 +1318,24 @@ private fun BodyWeightCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Dziś" to today, "Wczoraj" to today.minusDays(1), "7 dni temu" to today.minusDays(7)).forEach { (label, date) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(
+                    "Dziś" to today,
+                    "Wczoraj" to today.minusDays(1),
+                    "7 dni" to today.minusDays(7),
+                    "30 dni" to today.minusDays(30)
+                ).forEach { (label, date) ->
                     OutlinedButton(onClick = { dateInput = date.toString() }, modifier = Modifier.weight(1f)) {
-                        Text(label, fontSize = 10.sp)
+                        Text(label, fontSize = 9.sp)
                     }
                 }
+            }
+            selectedDateExisting?.let { existing ->
+                Text(
+                    "Dla wybranej daty zapisano już ${String.format(java.util.Locale.US, "%.2f", existing.weightKg)} kg — nowy zapis zapyta o zastąpienie.",
+                    color = Color(0xFFFFB36B),
+                    fontSize = 10.sp
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -1373,8 +1390,8 @@ private fun BodyWeightCard(
                     else OutlinedButton(onClick = { selectedRange = days }) { Text("$days dni") }
                 }
             }
-            if (visible.size >= 2) {
-                Text("Wykres masy ciała · $selectedRange dni", color = Pale, fontSize = 12.sp)
+            if (visible.isNotEmpty()) {
+                Text("Wykres masy ciała · $selectedRange dni · ${visible.size} pomiarów", color = Pale, fontSize = 12.sp)
                 BodyWeightLineChart(entries = visible)
                 change?.let {
                     val sign = if (it > 0) "+" else ""
@@ -1396,7 +1413,7 @@ private fun BodyWeightCard(
                     Text("$directionLabel · klasyfikacja uwzględnia pasmo neutralne ±0,10 kg/tydzień", color = Pale, fontSize = 10.sp)
                 }
             } else {
-                Text("Potrzebne są co najmniej dwa pomiary w wybranym okresie, aby narysować wykres.", color = Pale, fontSize = 11.sp)
+                Text("Brak pomiarów w wybranym okresie. Zmień zakres lub dodaj pomiar.", color = Pale, fontSize = 11.sp)
             }
             if (visible.isNotEmpty()) {
                 val median = BodyWeightTrendCalculator.median(entries, from, today)
@@ -1497,30 +1514,57 @@ private fun BodyWeightCard(
 
 @Composable
 private fun BodyWeightLineChart(entries: List<BodyWeightEntry>) {
-    val minWeight = entries.minOf { it.weightKg }
-    val maxWeight = entries.maxOf { it.weightKg }
-    val spread = (maxWeight - minWeight).coerceAtLeast(0.5)
+    if (entries.isEmpty()) return
+    val sorted = entries.sortedBy { it.date }
+    val minWeight = sorted.minOf { it.weightKg }
+    val maxWeight = sorted.maxOf { it.weightKg }
+    val rawSpread = maxWeight - minWeight
+    val verticalPaddingKg = maxOf(0.25, rawSpread * 0.12)
+    val chartMin = (minWeight - verticalPaddingKg).coerceAtLeast(0.0)
+    val chartMax = maxWeight + verticalPaddingKg
+    val chartSpread = (chartMax - chartMin).coerceAtLeast(0.5)
+    val firstDate = sorted.first().date
+    val lastDate = sorted.last().date
+    val totalDays = java.time.temporal.ChronoUnit.DAYS.between(firstDate, lastDate).coerceAtLeast(1L)
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("${String.format(java.util.Locale.US, "%.1f", chartMax)} kg", color = Pale, fontSize = 9.sp)
+        Text("${String.format(java.util.Locale.US, "%.1f", chartMin)} kg", color = Pale, fontSize = 9.sp)
+    }
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val horizontalPadding = 12.dp.toPx()
-        val verticalPadding = 14.dp.toPx()
+        val verticalPadding = 10.dp.toPx()
         val plotWidth = (size.width - horizontalPadding * 2).coerceAtLeast(1f)
         val plotHeight = (size.height - verticalPadding * 2).coerceAtLeast(1f)
         repeat(3) { index ->
             val y = verticalPadding + plotHeight * index / 2f
-            drawLine(Pale.copy(alpha = 0.18f), Offset(horizontalPadding, y), Offset(size.width - horizontalPadding, y), strokeWidth = 1.dp.toPx())
+            drawLine(
+                Pale.copy(alpha = 0.22f),
+                Offset(horizontalPadding, y),
+                Offset(size.width - horizontalPadding, y),
+                strokeWidth = 1.dp.toPx()
+            )
         }
-        val points = entries.mapIndexed { index, entry ->
-            val x = horizontalPadding + if (entries.size == 1) 0f else plotWidth * index / (entries.size - 1).toFloat()
-            val y = verticalPadding + plotHeight * (1f - ((entry.weightKg - minWeight) / spread).toFloat())
+        // X position represents elapsed calendar days, not the ordinal number of a measurement.
+        val points = sorted.map { entry ->
+            val elapsedDays = java.time.temporal.ChronoUnit.DAYS.between(firstDate, entry.date)
+            val x = horizontalPadding + plotWidth * (elapsedDays.toFloat() / totalDays.toFloat())
+            val y = verticalPadding + plotHeight * (1f - ((entry.weightKg - chartMin) / chartSpread).toFloat())
             Offset(x, y)
         }
         points.zipWithNext().forEach { (start, end) ->
             drawLine(Mint, start, end, strokeWidth = 3.dp.toPx())
         }
-        points.forEach { point -> drawCircle(Color.White, radius = 4.dp.toPx(), center = point) }
+        points.forEach { point ->
+            drawCircle(Color.White, radius = 4.dp.toPx(), center = point)
+            drawCircle(Mint, radius = 2.dp.toPx(), center = point)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(firstDate.toString(), color = Pale, fontSize = 9.sp)
+        Text(lastDate.toString(), color = Pale, fontSize = 9.sp)
     }
 }
-
 @Composable
 private fun UserProfileCard(
     profile: UserProfile,
