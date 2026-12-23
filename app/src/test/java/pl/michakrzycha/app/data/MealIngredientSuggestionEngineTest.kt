@@ -245,9 +245,9 @@ class MealIngredientSuggestionEngineTest {
                 "Ryż z kurczakiem",
                 "Makaron z kurczakiem",
                 "Jajecznica na maśle",
+                "Sałatka z tuńczykiem",
                 "Kanapka z serkiem wiejskim",
-                "Jajko sadzone na maśle",
-                "Sałatka z tuńczykiem"
+                "Jajko sadzone na maśle"
             ),
             titles
         )
