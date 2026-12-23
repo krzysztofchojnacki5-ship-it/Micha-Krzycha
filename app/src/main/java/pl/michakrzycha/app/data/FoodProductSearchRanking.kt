@@ -44,7 +44,8 @@ object FoodProductSearchRanking {
         // Barcode scanners and manual entry may include spaces or common separators.
         // Treat an EAN-sized digit sequence as an identifier lookup, never as name text.
         val barcodeQuery = if (rawQuery.all { it.isDigit() || it.isWhitespace() || it in "-_." }) {
-            FoodBarcodeValidator.normalize(rawQuery)
+            // Strip visual separators before checksum validation; scanners commonly insert spaces or dashes.
+            FoodBarcodeValidator.normalize(rawQuery.filter(Char::isDigit))
         } else null
         if (barcodeQuery != null) {
             return deduplicated.filter { product ->
@@ -137,7 +138,7 @@ object FoodProductSearchRanking {
         if (terms.size > 1 && name.contains(query)) score += 90
         // Penalize incomplete multi-word matches so unrelated products matching only
         // one common word do not crowd out products matching the whole query.
-        if (terms.size > 1 && totalCoverage < terms.size) score -= (terms.size - totalCoverage) * 90
+        if (terms.size > 1 && totalCoverage < terms.size) score -= (terms.size - totalCoverage) * 50
         return score
     }
 }
