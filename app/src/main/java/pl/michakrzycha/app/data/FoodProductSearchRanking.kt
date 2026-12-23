@@ -285,6 +285,23 @@ object FoodProductSearchRanking {
         VariantQualifier(listOf(
             setOf("w oleju", "in oil"),
             setOf("w sosie wlasnym", "w zalewie", "in brine", "in water")
+        )),
+        // Explicit dairy fat labels are mutually exclusive when present.
+        VariantQualifier(listOf(
+            setOf("mleko odtluszczone", "mleko 0", "0 procent tluszczu", "0 0 procent"),
+            setOf("mleko pelne", "mleko 3 2", "3 2 procent tluszczu")
+        )),
+        VariantQualifier(listOf(
+            setOf("jogurt naturalny", "naturalny jogurt"),
+            setOf("jogurt owocowy", "jogurt smakowy", "o smaku")
+        )),
+        VariantQualifier(listOf(
+            setOf("ryz brazowy", "ryz pelnoziarnisty", "brown rice"),
+            setOf("ryz bialy", "white rice")
+        )),
+        VariantQualifier(listOf(
+            setOf("twarog chudy", "twarog odtluszczony"),
+            setOf("twarog tlusty", "twarog pelnotlusty")
         ))
     )
 
