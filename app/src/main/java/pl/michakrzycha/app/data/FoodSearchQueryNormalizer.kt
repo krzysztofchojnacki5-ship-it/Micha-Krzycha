@@ -5,8 +5,8 @@ object FoodSearchQueryNormalizer {
     fun normalize(raw: String): String {
         val cleaned = raw
             .filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }
-            .replace('\\u00A0', ' ')
-            .replace('\\u202F', ' ')
+            .replace('\u00A0', ' ')
+            .replace('\u202F', ' ')
         return cleaned.trim().replace(Regex("\\s+"), " ")
     }
 
