@@ -1372,10 +1372,11 @@ private fun BodyWeightCard(
                         if (existingOnDate != null && existingOnDate.id != editingWeightId) {
                             pendingWeightOverwrite = date to parsed
                         } else if (onSave(date, parsed)) {
+                            val wasEditing = editingWeightId != null
                             weightInput = ""
                             dateInput = today.toString()
                             editingWeightId = null
-                            message = if (editingWeightId == null) "Zapisano pomiar." else "Zaktualizowano pomiar."
+                            message = if (wasEditing) "Zaktualizowano pomiar." else "Zapisano pomiar."
                         } else message = "Nie udało się zapisać pomiaru."
                     }
                 }, enabled = weightInput.isNotBlank()) {
