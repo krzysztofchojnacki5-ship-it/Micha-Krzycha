@@ -43,6 +43,22 @@ class BodyWeightTrendCalculatorTest {
     }
 
     @Test
+    fun classifiesTrendWithNeutralBand() {
+        assertEquals(BodyWeightTrendDirection.DECREASING, BodyWeightTrendCalculator.direction(-0.2))
+        assertEquals(BodyWeightTrendDirection.STABLE, BodyWeightTrendCalculator.direction(-0.1))
+        assertEquals(BodyWeightTrendDirection.STABLE, BodyWeightTrendCalculator.direction(0.1))
+        assertEquals(BodyWeightTrendDirection.INCREASING, BodyWeightTrendCalculator.direction(0.2))
+    }
+
+    @Test
+    fun rejectsInvalidTrendInputs() {
+        assertNull(BodyWeightTrendCalculator.direction(Double.NaN))
+        assertNull(BodyWeightTrendCalculator.direction(Double.POSITIVE_INFINITY))
+        assertNull(BodyWeightTrendCalculator.direction(0.2, -0.1))
+        assertNull(BodyWeightTrendCalculator.direction(0.2, Double.NaN))
+    }
+
+    @Test
     fun averageUsesOnlyRecordedMeasurementsInsideRange() {
         val entries = listOf(
             BodyWeightEntry("old", today.minusDays(8), 90.0),
