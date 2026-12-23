@@ -26,7 +26,7 @@ object OpenFoodFactsClient {
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
     private const val MAX_PRODUCTS_PER_RESPONSE = 100
     private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
-    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,generic_name,generic_name_pl,generic_name_en,brands,stores,quantity,nutriments"
+    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,generic_name,generic_name_pl,generic_name_en,brands,brands_tags,stores,quantity,nutriments"
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = FoodSearchQueryNormalizer.normalize(term)
@@ -257,10 +257,10 @@ object OpenFoodFactsClient {
     private fun productDisplayName(item: JSONObject): String {
         val name = sanitizeSourceText(
             item.optString("product_name_pl").takeIf { it.isNotBlank() }
-                ?: item.optString("product_name").takeIf { it.isNotBlank() }
-                ?: item.optString("product_name_en").takeIf { it.isNotBlank() }
                 ?: item.optString("generic_name_pl").takeIf { it.isNotBlank() }
+                ?: item.optString("product_name").takeIf { it.isNotBlank() }
                 ?: item.optString("generic_name").takeIf { it.isNotBlank() }
+                ?: item.optString("product_name_en").takeIf { it.isNotBlank() }
                 ?: item.optString("generic_name_en"),
             150
         )
@@ -401,7 +401,16 @@ object OpenFoodFactsClient {
                 if (calories !in 0.0..1000.0 || protein !in 0.0..100.0 || fat !in 0.0..100.0 || carbs !in 0.0..100.0) continue
                 // A small tolerance covers label rounding; larger macro totals are implausible.
                 if (protein + fat + carbs > 105.0) continue
-                val brand = sanitizeSourceText(item.optString("brands"), 120)
+                val brand = sanitizeSourceText(
+                    item.optString("brands").takeIf { it.isNotBlank() }
+                        ?: item.optString("brands_tags").takeIf { it.isNotBlank() }
+                            ?.split(',')
+                            ?.firstOrNull()
+                            ?.replace('-', ' ')
+                            ?.replace('_', ' ')
+                        .orEmpty(),
+                    120
+                )
                 val sourceStores = sanitizeSourceText(item.optString("stores"), 240)
                 val stores = sourceStores.takeIf { it.isNotBlank() } ?: FoodRetailerBrandResolver.inferStores(brand)
                 add(
