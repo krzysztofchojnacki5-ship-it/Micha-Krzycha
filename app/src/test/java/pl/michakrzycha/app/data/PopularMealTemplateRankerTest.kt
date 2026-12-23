@@ -26,14 +26,14 @@ class PopularMealTemplateRankerTest {
         assertEquals(
             listOf(
                 "sandwich",
+                "roll_with_cheese_ham_and_vegetables",
                 "breaded_chicken_butter",
                 "chicken_butter_spices",
                 "potatoes_with_chicken",
                 "potatoes_with_pork",
                 "rice_with_chicken",
                 "pasta_with_chicken",
-                "scrambled_eggs_butter",
-                "roll_with_cheese_ham_and_vegetables"
+                "scrambled_eggs_butter"
             ),
             ranked.map { it.id }
         )
