@@ -9,6 +9,7 @@ import java.time.LocalDate
 data class HistoryProductSummary(
     val productId: String,
     val productName: String,
+    val matchRank: Int,
     val total: NutritionTotals,
     val entryCount: Int,
     val daysUsed: Int,
@@ -55,6 +56,13 @@ object HistoryProductSummaryCalculator {
             .groupBy { it.second.product.id }
             .entries.mapNotNull { (productId, productRows) ->
                 val first = productRows.firstOrNull() ?: return@mapNotNull null
+                val normalizedName = FoodProductSearchRanking.normalize(first.second.product.name)
+                val matchRank = when {
+                    normalizedName == query -> 0
+                    normalizedName.startsWith(query) -> 1
+                    tokens.all { token -> normalizedName.split(' ').any { it.startsWith(token) } } -> 2
+                    else -> 3
+                }
                 val amounts = productRows.map { it.second.amountGrams }
                 val totalAmount = amounts.sum()
                 val sortedAmounts = amounts.sorted()
@@ -71,6 +79,7 @@ object HistoryProductSummaryCalculator {
                 HistoryProductSummary(
                     productId = productId,
                     productName = first.second.product.name,
+                    matchRank = matchRank,
                     total = total,
                     entryCount = count,
                     daysUsed = dates.distinct().size,
@@ -96,7 +105,8 @@ object HistoryProductSummaryCalculator {
                 )
             }
             .sortedWith(
-                compareByDescending<HistoryProductSummary> { it.entryCount }
+                compareBy<HistoryProductSummary> { it.matchRank }
+                    .thenByDescending { it.entryCount }
                     .thenByDescending { it.daysUsed }
                     .thenByDescending { it.lastUsed }
                     .thenByDescending { it.total.caloriesKcal }
