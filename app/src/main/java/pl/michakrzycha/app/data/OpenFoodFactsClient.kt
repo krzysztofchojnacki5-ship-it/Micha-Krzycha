@@ -272,6 +272,7 @@ object OpenFoodFactsClient {
         }
         val parsed = parseProducts(root)
         if (products.length() > 0 && parsed.isEmpty()) {
+            val namedCount = countNamedProducts(products)
             val incompleteCount = countProductsMissingCoreNutrition(products)
             if (incompleteCount > 0) {
                 throw IllegalStateException(
@@ -280,11 +281,30 @@ object OpenFoodFactsClient {
                         "Nie dodaję niepełnych danych do bilansu. Spróbuj pełniejszej nazwy albo kodu kreskowego."
                 )
             }
+            if (namedCount == 0) {
+                throw IllegalStateException(
+                    "Open Food Facts zwrócił rekordy bez czytelnych nazw produktów. " +
+                        "Wyników nie można bezpiecznie przedstawić. Spróbuj ponownie lub użyj kodu kreskowego."
+                )
+            }
+            throw IllegalStateException(
+                "Open Food Facts zwrócił produkty, ale ich dane nie przeszły walidacji " +
+                    "(np. kod kreskowy lub wartości odżywcze). Spróbuj innej nazwy albo kodu kreskowego."
+            )
         }
         return parsed
     }
 
-    /** Counts named catalogue entries that cannot safely be used for macro calculations. */
+    /** Counts readable product labels independently from nutrition completeness. */
+    private fun countNamedProducts(products: org.json.JSONArray): Int {
+        var named = 0
+        for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
+            val item = products.optJSONObject(index) ?: continue
+            if (productDisplayName(item).isNotBlank()) named++
+        }
+        return named
+    }
+
     private fun countProductsMissingCoreNutrition(products: org.json.JSONArray): Int {
         var incomplete = 0
         for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
@@ -316,6 +336,7 @@ object OpenFoodFactsClient {
         return buildList {
             for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
                 val item = products.optJSONObject(index) ?: continue
+                try {
                 val name = productDisplayName(item)
                 val code = item.optString("code").filterNot(Char::isISOControl).trim()
                 val nutrients = item.optJSONObject("nutriments") ?: continue
@@ -377,6 +398,11 @@ object OpenFoodFactsClient {
                         nutrientProfile = parseNutrientProfile(nutrients, basis)
                     )
                 )
+                } catch (_: RuntimeException) {
+                    // A malformed catalogue row must not discard otherwise valid products
+                    // from the same Open Food Facts response.
+                    continue
+                }
             }
         }.distinctBy { it.id }
     }
