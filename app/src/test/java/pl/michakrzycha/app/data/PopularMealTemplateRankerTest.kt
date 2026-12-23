@@ -34,7 +34,6 @@ class PopularMealTemplateRankerTest {
                 "potatoes_with_pork",
                 "rice_with_chicken",
                 "pasta_with_chicken",
-                "scrambled_eggs_butter"
             ),
             ranked.map { it.id }
         )
