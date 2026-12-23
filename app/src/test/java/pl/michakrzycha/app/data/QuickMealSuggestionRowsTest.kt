@@ -18,7 +18,7 @@ class QuickMealSuggestionRowsTest {
 
     @Test
     fun emptyListDoesNotCreateAnInvalidChunkSize() {
-        assertEquals(emptyList<List<String>>(), QuickMealSuggestionRows.split(emptyList()))
+        assertEquals(emptyList<List<String>>(), QuickMealSuggestionRows.split(emptyList<String>()))
     }
 
     @Test
