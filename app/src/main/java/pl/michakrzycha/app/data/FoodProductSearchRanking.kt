@@ -87,21 +87,6 @@ object FoodProductSearchRanking {
         val nameWords = name.split(' ').filter(String::isNotBlank)
         val brandWords = brand.split(' ').filter(String::isNotBlank)
         val retailerWords = retailer.split(' ').filter(String::isNotBlank)
-        val brandExact = brand == query
-        val retailerExact = retailer == query
-        var score = when {
-            name == query -> 1200
-            brandExact -> 1100
-            retailerExact -> 1080
-            name.startsWith(query) -> 1000
-            name.contains(query) -> 850
-            brand.startsWith(query) -> 740
-            retailer.startsWith(query) -> 720
-            else -> 0
-        }
-
-        // Score name tokens separately from metadata: a real product-name match must
-        // outrank an incidental brand/store match with the same words.
         val nameExactMatches = terms.count { term -> nameWords.any { it == term } }
         val namePrefixMatches = terms.count { term ->
             term.length >= 2 && nameWords.any { it.startsWith(term) && it != term }
@@ -121,24 +106,40 @@ object FoodProductSearchRanking {
                 brandWords.any { it == term || (term.length >= 2 && it.startsWith(term)) } ||
                 retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) }
         }
+        val phraseInName = name.contains(query)
+        val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
+            .any { window -> window == terms }
+        val startsWithAllNameTerms = terms.isNotEmpty() &&
+            nameWords.take(terms.size).zip(terms).all { (word, term) ->
+                word == term || (term.length >= 2 && word.startsWith(term))
+            }
 
-        // Exact full-name and phrase matches should stay ahead of loose token matches.
-        if (name == query) score += 500
-        else if (name.startsWith(query)) score += 220
-        else if (name.contains(query)) score += 160
-        if (brand == query) score += 180
-        if (retailer == query) score += 140
-        score += nameExactMatches * 125
-        score += namePrefixMatches * 85
-        // Exact brand/store matches should beat incidental prefixes inside unrelated product names.
-        score += metadataExactMatches * 300
-        score += metadataPrefixMatches * 20
-        if (terms.isNotEmpty() && nameCoverage == terms.size) score += 240
-        if (terms.isNotEmpty() && totalCoverage == terms.size) score += 180
-        if (terms.size > 1 && name.contains(query)) score += 90
-        // Penalize incomplete multi-word matches so unrelated products matching only
-        // one common word do not crowd out products matching the whole query.
-        if (terms.size > 1 && totalCoverage < terms.size) score -= (terms.size - totalCoverage) * 50
+        // Name relevance always dominates incidental matches in brand/store metadata.
+        var score = when {
+            name == query -> 2000
+            name.startsWith(query) -> 1650
+            phraseInName -> 1450
+            else -> 0
+        }
+        score += nameExactMatches * 180
+        score += namePrefixMatches * 105
+        if (orderedNameMatch) score += 420
+        if (startsWithAllNameTerms) score += 260
+        if (terms.isNotEmpty() && nameCoverage == terms.size) score += 360
+        if (terms.isNotEmpty() && totalCoverage == terms.size) score += 100
+
+        // Brand/store matches help identify a product but cannot outrank a clear name match.
+        score += metadataExactMatches * 65
+        score += metadataPrefixMatches * 18
+        if (brand == query) score += 90
+        if (retailer == query) score += 35
+
+        // Avoid promoting a long, noisy title when a shorter title matches equally well.
+        if (nameWords.size > terms.size + 3) score -= (nameWords.size - terms.size - 3) * 12
+        if (terms.size > 1 && totalCoverage < terms.size) {
+            score -= (terms.size - totalCoverage) * 110
+        }
         return score
     }
+}
 }
