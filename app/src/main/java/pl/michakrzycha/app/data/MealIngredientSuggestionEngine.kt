@@ -45,6 +45,15 @@ object MealIngredientSuggestionEngine {
             )
         ),
         MealSuggestionTemplate(
+            id = "cheese_toast",
+            title = "Tosty z serem",
+            aliases = setOf("tosty", "tost", "tost z serem", "tosty z serem", "kanapka z tostera", "serowe tosty"),
+            ingredients = listOf(
+                item("Chleb tostowy pszenny", 56.0, "2 kromki po około 28 g — pieczywo"),
+                item("Ser żółty typu Gouda", 40.0, "2 plastry po około 20 g — środek tostów")
+            )
+        ),
+        MealSuggestionTemplate(
             id = "roll_with_cheese_ham_and_vegetables",
             title = "Bułka z serem, szynką i warzywami",
             aliases = setOf("bulka z serem i szynka", "bulka z szynka serem pomidorem", "bulka z dodatkami"),
@@ -223,6 +232,7 @@ object MealIngredientSuggestionEngine {
         get() {
             val allowedIds = setOf(
                 "sandwich",
+                "cheese_toast",
                 "breaded_chicken_butter",
                 "chicken_butter_spices",
                 "potatoes_with_chicken",
