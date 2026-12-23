@@ -214,6 +214,27 @@ object MealIngredientSuggestionEngine {
         )
     )
 
+    /**
+     * Only dishes explicitly requested for the quick meal builder are shown.
+     * Other legacy templates remain available to exact-name resolution, but are
+     * not promoted as unsolicited suggestions in the main Products screen.
+     */
+    val quickAccessTemplates: List<MealSuggestionTemplate>
+        get() {
+            val allowedIds = setOf(
+                "sandwich",
+                "breaded_chicken_butter",
+                "chicken_butter_spices",
+                "potatoes_with_chicken",
+                "potatoes_with_pork",
+                "rice_with_chicken",
+                "pasta_with_chicken",
+                "oatmeal_banana_skyr",
+                "quark_banana_bowl"
+            )
+            return templates.filter { it.id in allowedIds }
+        }
+
     fun suggestForDish(query: String): MealSuggestionTemplate? {
         val normalized = normalize(query)
         if (normalized.isBlank()) return null
