@@ -1313,7 +1313,10 @@ private fun BodyWeightCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Historia masy ciała", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             latest?.let { last ->
-                Text("Ostatni pomiar: ${String.format(java.util.Locale("pl", "PL"), "%.2f", last.weightKg)} kg · ${last.date}", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(
+                    "Ostatni pomiar: ${String.format(java.util.Locale("pl", "PL"), "%.2f", last.weightKg)} kg · ${last.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
+                    color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                )
                 Text(
                     when {
                         daysSinceLatest == 0 -> "Pomiar z dzisiaj"
@@ -1446,7 +1449,12 @@ private fun BodyWeightCard(
                 }
                 weeklyRate?.let {
                     val sign = if (it > 0) "+" else ""
-                    Text("Zmiana od pierwszego do ostatniego pomiaru: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień", color = Pale, fontSize = 11.sp)
+                    val first = visible.first()
+                    val last = visible.last()
+                    Text(
+                        "Tempo między pomiarami (${first.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))}–${last.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))}): $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień",
+                        color = Pale, fontSize = 11.sp
+                    )
                 }
                 regressionTrend?.let {
                     val sign = if (it > 0) "+" else ""
@@ -1476,6 +1484,14 @@ private fun BodyWeightCard(
                         "Mediana: ${String.format(java.util.Locale("pl", "PL"), "%.2f", median)} kg · zakres: ${String.format(java.util.Locale("pl", "PL"), "%.2f", minimum)}–${String.format(java.util.Locale("pl", "PL"), "%.2f", maximum)} kg",
                         color = Pale, fontSize = 11.sp
                     )
+                    val minimumEntry = visible.minByOrNull { it.weightKg }
+                    val maximumEntry = visible.maxByOrNull { it.weightKg }
+                    if (minimumEntry != null && maximumEntry != null) {
+                        Text(
+                            "Minimum: ${String.format(java.util.Locale("pl", "PL"), "%.2f", minimumEntry.weightKg)} kg (${minimumEntry.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))}) · maksimum: ${String.format(java.util.Locale("pl", "PL"), "%.2f", maximumEntry.weightKg)} kg (${maximumEntry.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))})",
+                            color = Pale, fontSize = 10.sp
+                        )
+                    }
                 }
                 Text(
                     "Pomiary w okresie: $measurementCount" +
@@ -1498,6 +1514,9 @@ private fun BodyWeightCard(
                     Text("Mediana z ostatnich $rollingWindowDays dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg · odporna na pojedynczy nietypowy pomiar", color = Pale, fontSize = 11.sp)
                 }
                 Text("Liczba rzeczywistych pomiarów w tym oknie: $rollingMeasurementCount", color = Pale, fontSize = 10.sp)
+                if (rollingMeasurementCount < 3) {
+                    Text("Mało danych: średnia i mediana mogą być niereprezentatywne. Dodaj kolejne pomiary.", color = Color(0xFFFFB36B), fontSize = 10.sp)
+                }
                 if (average != null && rollingMedian != null) {
                     val difference = average - rollingMedian
                     val sign = if (difference > 0) "+" else ""
@@ -1640,8 +1659,10 @@ private fun BodyWeightLineChart(entries: List<BodyWeightEntry>) {
     val lastDate = sorted.last().date
     val totalDays = java.time.temporal.ChronoUnit.DAYS.between(firstDate, lastDate).coerceAtLeast(1L)
 
+    val chartMiddle = (chartMin + chartMax) / 2.0
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("${String.format(java.util.Locale.US, "%.1f", chartMax)} kg", color = Pale, fontSize = 9.sp)
+        Text("${String.format(java.util.Locale.US, "%.1f", chartMiddle)} kg", color = Pale, fontSize = 9.sp)
         Text("${String.format(java.util.Locale.US, "%.1f", chartMin)} kg", color = Pale, fontSize = 9.sp)
     }
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
@@ -1675,8 +1696,8 @@ private fun BodyWeightLineChart(entries: List<BodyWeightEntry>) {
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(firstDate.toString(), color = Pale, fontSize = 9.sp)
-        Text(lastDate.toString(), color = Pale, fontSize = 9.sp)
+        Text(firstDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy")), color = Pale, fontSize = 9.sp)
+        Text(lastDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy")), color = Pale, fontSize = 9.sp)
     }
 }
 @Composable
