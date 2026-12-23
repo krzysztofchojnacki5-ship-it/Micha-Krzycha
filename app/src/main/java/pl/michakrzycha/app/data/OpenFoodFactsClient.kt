@@ -405,9 +405,11 @@ object OpenFoodFactsClient {
                     item.optString("brands").takeIf { it.isNotBlank() }
                         ?: item.optString("brands_tags").takeIf { it.isNotBlank() }
                             ?.split(',')
-                            ?.firstOrNull()
-                            ?.replace('-', ' ')
-                            ?.replace('_', ' ')
+                            ?.asSequence()
+                            ?.map { it.trim().replace('-', ' ').replace('_', ' ') }
+                            ?.filter { it.isNotBlank() }
+                            ?.take(3)
+                            ?.joinToString(" ")
                         .orEmpty(),
                     120
                 )
