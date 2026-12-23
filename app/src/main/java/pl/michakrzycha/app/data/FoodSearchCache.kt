@@ -71,6 +71,10 @@ object FoodSearchCache {
                 }
             }
             if (products.isEmpty() && staleUntil != expires) return@runCatching null
+            if (key.startsWith("ean:") && products.any { FoodBarcodeValidator.normalize(it.barcode.orEmpty()) != key.removePrefix("ean:") }) {
+                return@runCatching null
+            }
+            if (key.startsWith("ean:") && products.size > 1) return@runCatching null
             key to Entry(products, expires, staleUntil)
         }.getOrNull()
 
@@ -182,6 +186,9 @@ object FoodSearchCache {
         val key = normalizeQuery(query) ?: return false
         if (products.size > 100) return false
         if (products.any { !isValidCacheProduct(it) }) return false
+        if (key.startsWith("ean:") && (products.size > 1 || products.any {
+                FoodBarcodeValidator.normalize(it.barcode.orEmpty()) != key.removePrefix("ean:")
+            })) return false
         val identities = products.flatMap { product ->
             buildList {
                 add("id:" + product.id)
@@ -213,6 +220,11 @@ object FoodSearchCache {
     internal fun size(): Int = entries.size
 
     private fun normalizeQuery(query: String): String? {
+        val trimmed = query.filterNot(Char::isISOControl).trim()
+        if (trimmed.startsWith("ean:", ignoreCase = true)) {
+            val barcode = FoodBarcodeValidator.normalize(trimmed.substringAfter(":")) ?: return null
+            return "ean:$barcode"
+        }
         val normalized = Normalizer.normalize(
             query.filterNot(Char::isISOControl)
                 .trim()
