@@ -20,6 +20,9 @@ data class HistoryProductSummary(
     val averageCaloriesPerEntry: Double,
     val averageCaloriesPerDayUsed: Double,
     val usagePercentOfRange: Int,
+    val averageDaysBetweenUses: Double,
+    val longestGapBetweenUses: Int,
+    val daysSinceLastUsed: Int,
     val firstUsed: LocalDate,
     val lastUsed: LocalDate,
     val amountUnit: String
@@ -31,7 +34,8 @@ object HistoryProductSummaryCalculator {
         rows: List<Pair<LocalDate, FoodEntry>>,
         rawQuery: String,
         limit: Int = 10,
-        daysInRange: Int? = null
+        daysInRange: Int? = null,
+        throughDate: LocalDate? = null
     ): List<HistoryProductSummary> {
         require(daysInRange == null || daysInRange in 1..3660) {
             "History range must be between 1 and 3660 days."
@@ -59,6 +63,11 @@ object HistoryProductSummaryCalculator {
                 if (!totalAmount.isFinite() || count == 0) return@mapNotNull null
                 val total = DailyNutritionCalculator.sum(productRows.map { it.second })
                 val dates = productRows.map { it.first }
+                val uniqueDates = dates.distinct().sorted()
+                val usageGaps = uniqueDates.zipWithNext { previous, next ->
+                    java.time.temporal.ChronoUnit.DAYS.between(previous, next).toInt()
+                }
+                val lastUsed = uniqueDates.lastOrNull() ?: return@mapNotNull null
                 HistoryProductSummary(
                     productId = productId,
                     productName = first.second.product.name,
@@ -74,10 +83,15 @@ object HistoryProductSummaryCalculator {
                     averageCaloriesPerEntry = total.caloriesKcal / count,
                     averageCaloriesPerDayUsed = total.caloriesKcal / dates.distinct().size.coerceAtLeast(1),
                     usagePercentOfRange = daysInRange?.let {
-                        (dates.distinct().size * 100.0 / it).toInt().coerceIn(0, 100)
+                        (uniqueDates.size * 100.0 / it).toInt().coerceIn(0, 100)
                     } ?: 0,
-                    firstUsed = dates.minOrNull() ?: return@mapNotNull null,
-                    lastUsed = dates.maxOrNull() ?: return@mapNotNull null,
+                    averageDaysBetweenUses = usageGaps.average().takeIf { it.isFinite() } ?: 0.0,
+                    longestGapBetweenUses = usageGaps.maxOrNull() ?: 0,
+                    daysSinceLastUsed = throughDate?.let {
+                        java.time.temporal.ChronoUnit.DAYS.between(lastUsed, it).toInt().coerceAtLeast(0)
+                    } ?: 0,
+                    firstUsed = uniqueDates.first(),
+                    lastUsed = lastUsed,
                     amountUnit = if (first.second.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                 )
             }
