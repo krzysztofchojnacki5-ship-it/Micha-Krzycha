@@ -1383,6 +1383,13 @@ private fun BodyWeightCard(
                 regressionTrend?.let {
                     val sign = if (it > 0) "+" else ""
                     Text("Wygładzony trend z wszystkich pomiarów: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                    val directionLabel = when (BodyWeightTrendCalculator.direction(it)) {
+                        pl.michakrzycha.app.data.BodyWeightTrendDirection.DECREASING -> "Trend spadkowy"
+                        pl.michakrzycha.app.data.BodyWeightTrendDirection.STABLE -> "Trend stabilny"
+                        pl.michakrzycha.app.data.BodyWeightTrendDirection.INCREASING -> "Trend wzrostowy"
+                        null -> "Brak wystarczających danych do oceny trendu"
+                    }
+                    Text("$directionLabel · klasyfikacja uwzględnia pasmo neutralne ±0,10 kg/tydzień", color = Pale, fontSize = 10.sp)
                 }
             } else {
                 Text("Potrzebne są co najmniej dwa pomiary w wybranym okresie, aby narysować wykres.", color = Pale, fontSize = 11.sp)
