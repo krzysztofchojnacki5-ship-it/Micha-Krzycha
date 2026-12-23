@@ -277,6 +277,9 @@ object MealIngredientSuggestionEngine {
         // and chicken breast must not resolve to a stock cube or a ready-made sauce.
         if (ingredient == "maslo" && "orzechowe" in productTokens) return false
         if (ingredient.contains("kurczaka") && productTokens.any { it in setOf("kostka", "bulion", "sos") }) return false
+        if (ingredient == "bialko wpc 80" && productTokens.any {
+                it in setOf("smak", "smakowy", "wanilia", "waniliowy", "truskawkowy", "czekoladowy", "slodzony")
+            }) return false
         return searchTermsForIngredient(ingredientName).any { term ->
             val normalizedTerm = normalize(term)
             if (normalizedTerm.isBlank()) return@any false
