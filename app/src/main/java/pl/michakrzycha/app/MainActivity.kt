@@ -3395,7 +3395,7 @@ private fun FoodCatalog(
                 onClick = { autoOnlineSearch = !autoOnlineSearch },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (autoOnlineSearch) "✓ Automatyczne wyszukiwanie online · aktywne" else "Włącz automatyczne wyszukiwanie online") }
-            Text(if (autoOnlineSearch) "Po wpisaniu co najmniej 3 znaków aplikacja wyszuka produkty po krótkiej pauzie. Wyniki są buforowane, aby ograniczyć powtarzane zapytania." else "Wyszukiwanie online uruchamiasz ręcznie przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
+            Text(if (autoOnlineSearch) "Automatyczne wyszukiwanie ruszy po wpisaniu co najmniej 4 znaków i 2 sekundach przerwy w pisaniu. Wyniki są buforowane." else "Wyszukiwanie online uruchamiasz ręcznie przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
             Button(
                 onClick = {
                     val query = search.trim()
