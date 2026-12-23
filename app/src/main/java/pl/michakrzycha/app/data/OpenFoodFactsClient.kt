@@ -8,6 +8,11 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.net.URL
 import java.net.URLEncoder
 
@@ -158,7 +163,17 @@ object OpenFoodFactsClient {
             setRequestProperty("Accept", "application/json")
         }
 
-    /** Honors numeric Retry-After values so rate-limit feedback is actionable. */
+    /** Accepts both numeric seconds and the HTTP-date form of Retry-After. */
+    private fun parseRetryAfterSeconds(rawHeader: String?): Long? {
+        val raw = rawHeader?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        raw.toLongOrNull()?.let { return it.takeIf { seconds -> seconds in 1..3600 } }
+        return runCatching {
+            val retryAt = ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()
+            Duration.between(Instant.now(), retryAt).seconds
+        }.getOrNull()?.takeIf { it in 1..3600 }
+    }
+
+    /** Honors numeric or date-form Retry-After values so rate-limit feedback is actionable. */
     private fun requireSuccessfulResponse(connection: HttpURLConnection, rateLimitMessage: String) {
         val status = try {
             connection.responseCode
@@ -170,11 +185,12 @@ object OpenFoodFactsClient {
             throw TransientServiceException("Połączenie z bazą produktów zostało przerwane. Ponawiam próbę.")
         } catch (_: UnknownHostException) {
             throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
+        } catch (_: IOException) {
+            throw TransientServiceException("Wystąpił przejściowy błąd komunikacji z bazą produktów. Ponawiam próbę.")
         }
         if (status !in 200..299) {
             if (status == 429) {
-                val retryAfterSeconds = connection.getHeaderField("Retry-After")
-                    ?.trim()?.toLongOrNull()?.takeIf { it in 1..3600 }
+                val retryAfterSeconds = parseRetryAfterSeconds(connection.getHeaderField("Retry-After"))
                 if (retryAfterSeconds != null && retryAfterSeconds <= 15L) {
                     throw TransientServiceException(
                         "$rateLimitMessage Serwer prosi o odczekanie $retryAfterSeconds s przed ponowieniem.",
@@ -208,6 +224,8 @@ object OpenFoodFactsClient {
             throw TransientServiceException("Wystąpił problem z połączeniem podczas pobierania produktów. Ponawiam próbę.")
         } catch (_: UnknownHostException) {
             throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
+        } catch (_: IOException) {
+            throw TransientServiceException("Pobieranie z bazy produktów zostało przerwane. Ponawiam próbę.")
         }
     }
 
