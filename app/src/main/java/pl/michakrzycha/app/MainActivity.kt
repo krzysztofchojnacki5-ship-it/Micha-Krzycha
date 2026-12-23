@@ -1591,7 +1591,6 @@ private fun BodyWeightCard(
                 if (undoDateOccupied) {
                     Text("Nie można cofnąć: w historii istnieje już inny pomiar z tej daty. Aplikacja nie nadpisze go automatycznie.", color = Color(0xFFFFB36B), fontSize = 10.sp)
                 }
-                }
             }
             if (entries.size > 7) {
                 TextButton(onClick = { showAllWeightEntries = !showAllWeightEntries }, modifier = Modifier.fillMaxWidth()) {
@@ -1876,7 +1875,7 @@ private fun NutritionHistoryCard(
                             val grouped = withContext(Dispatchers.IO) {
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
-                            val historyRows = grouped.flatMap { (date, rows) -> rows.map { date to it } }
+                            val historyRows = grouped.flatMap { (date, rows) -> rows.map { java.time.LocalDate.parse(date) to it } }
                             val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10, daysInRange = days, throughDate = through, fromDate = from)
                             if (requestId == productSearchRequestId) {
                                 productResults = results
