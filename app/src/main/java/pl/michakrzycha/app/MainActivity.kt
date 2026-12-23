@@ -1826,7 +1826,7 @@ private fun NutritionHistoryCard(
     calorieTarget: Double
 ) {
     var productSearch by remember { mutableStateOf("") }
-    var productResults by remember { mutableStateOf<List<Pair<String, NutritionTotals>>>(emptyList()) }
+    var productResults by remember { mutableStateOf<List<HistoryProductSummary>>(emptyList()) }
     var productSearchMessage by remember { mutableStateOf<String?>(null) }
     var searchingProducts by remember { mutableStateOf(false) }
     var productSearchRequestId by remember { mutableIntStateOf(0) }
@@ -1874,18 +1874,8 @@ private fun NutritionHistoryCard(
                             val grouped = withContext(Dispatchers.IO) {
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
-                            val normalizedQuery = FoodProductSearchRanking.normalize(query)
-                            val queryTokens = normalizedQuery.split(' ').filter(String::isNotBlank)
-                            val matches = grouped.values.flatten()
-                                .filter { entry ->
-                                    val normalizedName = FoodProductSearchRanking.normalize(entry.product.name)
-                                    normalizedName.contains(normalizedQuery) ||
-                                        queryTokens.all { token -> normalizedName.split(' ').any { it.startsWith(token) } }
-                                }
-                                .groupBy { FoodProductSearchRanking.normalize(it.product.name) }
-                            val results = matches.values.map { rows ->
-                                rows.first().product.name to DailyNutritionCalculator.sum(rows)
-                            }.sortedByDescending { it.second.caloriesKcal }.take(10)
+                            val historyRows = grouped.flatMap { (date, rows) -> rows.map { date to it } }
+                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10)
                             if (requestId == productSearchRequestId) {
                                 productResults = results
                                 if (results.isEmpty()) productSearchMessage = "Brak pasujących produktów w okresie ${from} – ${through}."
@@ -1901,10 +1891,21 @@ private fun NutritionHistoryCard(
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (searchingProducts) "Szukam…" else "Szukaj w historii") }
             if (productResults.isNotEmpty()) Text("Znalezione produkty w historii: ${productResults.size}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            productResults.forEach { (name, totals) ->
+            productResults.forEach { item ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(name, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-                    Text("${totals.caloriesKcal.toInt()} kcal  ·  B ${formatAmount(totals.proteinGrams)} g  ·  T ${formatAmount(totals.fatGrams)} g  ·  W ${formatAmount(totals.carbohydratesGrams)} g", color = Mint, fontSize = 10.sp)
+                    Text(item.productName, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                    Text(
+                        "${item.entryCount} wpisów · ${item.daysUsed} dni · ostatnio ${item.lastUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}",
+                        color = Pale, fontSize = 10.sp
+                    )
+                    Text(
+                        "${item.total.caloriesKcal.toInt()} kcal  ·  B ${formatAmount(item.total.proteinGrams)} g  ·  T ${formatAmount(item.total.fatGrams)} g  ·  W ${formatAmount(item.total.carbohydratesGrams)} g",
+                        color = Mint, fontSize = 10.sp
+                    )
+                    Text(
+                        "Średnia porcja: ${formatAmount(item.averageAmount)} ${item.amountUnit} · ${item.averageCaloriesPerEntry.toInt()} kcal/wpis",
+                        color = Pale, fontSize = 10.sp
+                    )
                 }
             }
             productSearchMessage?.let { Text(it, color = Pale, fontSize = 11.sp) }
