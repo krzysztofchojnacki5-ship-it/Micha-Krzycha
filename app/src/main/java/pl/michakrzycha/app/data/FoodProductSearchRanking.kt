@@ -35,7 +35,19 @@ object FoodProductSearchRanking {
                         // Collapse only identical barcodes, not every same-name branded product.
                         add("ean:$normalizedBarcode")
                     } else {
-                        add("name:" + normalize(product.name) + "|brand:" + normalize(product.brand.orEmpty()) + "|stores:" + normalize(product.stores.orEmpty()))
+                        // Without a GTIN, collapse only nutritionally identical catalogue copies.
+                        // Same-name products with different recipes/macros remain selectable.
+                        val nutritionKey = listOf(
+                            product.nutritionBasis.name,
+                            product.caloriesPer100,
+                            product.proteinPer100,
+                            product.fatPer100,
+                            product.carbohydratesPer100
+                        ).joinToString(":") { value ->
+                            if (value is Double) "%.1f".format(Locale.ROOT, value) else value.toString()
+                        }
+                        add("name:" + normalize(product.name) + "|brand:" + normalize(product.brand.orEmpty()) +
+                            "|stores:" + normalize(product.stores.orEmpty()) + "|nutrition:" + nutritionKey)
                     }
                 }
                 if (keys.any(seenKeys::contains)) false else {
@@ -128,6 +140,54 @@ object FoodProductSearchRanking {
         }.toSet()
     }
 
+    private data class VariantQualifier(val alternatives: List<Set<String>>) {
+        fun matchingAlternative(words: List<String>): Int = alternatives.indexOfFirst { aliases ->
+            aliases.any { alias ->
+                val aliasWords = alias.split(' ')
+                words.size >= aliasWords.size && words.windowed(aliasWords.size).any { it == aliasWords }
+            }
+        }
+    }
+
+    // Only explicit, mutually exclusive labels affect ranking; missing labels are neutral.
+    private val variantQualifiers = listOf(
+        VariantQualifier(listOf(
+            setOf("bez cukru", "zero cukru", "bez dodatku cukru", "sugar free", "no added sugar"),
+            setOf("z cukrem", "cukier", "with sugar", "sweetened")
+        )),
+        VariantQualifier(listOf(
+            setOf("bez laktozy", "lactose free", "lactose-free"),
+            setOf("z laktoza", "lactose")
+        )),
+        VariantQualifier(listOf(
+            setOf("bez glutenu", "gluten free", "gluten-free"),
+            setOf("z glutenem", "gluten")
+        )),
+        VariantQualifier(listOf(
+            setOf("pelnoziarnisty", "pelnoziarniste", "wholegrain", "whole wheat"),
+            setOf("bialy", "pszenne", "white bread", "refined wheat")
+        )),
+        VariantQualifier(listOf(
+            setOf("w oleju", "in oil"),
+            setOf("w sosie wlasnym", "w zalewie", "in brine", "in water")
+        ))
+    )
+
+    private fun variantQualifierScore(queryWords: List<String>, productWords: List<String>): Int {
+        var score = 0
+        for (qualifier in variantQualifiers) {
+            val requestedAlternative = qualifier.matchingAlternative(queryWords)
+            if (requestedAlternative < 0) continue
+            val productAlternative = qualifier.matchingAlternative(productWords)
+            when {
+                productAlternative == requestedAlternative -> score += 190
+                productAlternative >= 0 -> score -= 260
+                // OFF names often omit claims; absence is not evidence of the opposite variant.
+            }
+        }
+        return score
+    }
+
     private fun score(
         query: String,
         terms: List<String>,
@@ -205,6 +265,8 @@ object FoodProductSearchRanking {
         score += nameExactMatches * 180
         score += namePrefixMatches * 105
         score += nameFuzzyMatches * 48
+        // Explicit preparation and dietary variants should outrank near-identical alternatives.
+        score += variantQualifierScore(terms, nameWords)
         if (orderedNameMatch) score += 420
         else if (orderedNameSubsequence) score += 210
         if (startsWithAllNameTerms) score += 260
