@@ -136,6 +136,32 @@ object FoodProductSearchRanking {
             (queryWord.length >= 2 && candidateWord.startsWith(queryWord)) ||
             (queryWord.length >= 4 && polishStem(queryWord) == polishStem(candidateWord))
 
+    // High-confidence everyday food vocabulary. Search aliases never rewrite
+    // catalogue names, barcode data or nutrition values.
+    private val foodSynonymGroups: List<Set<String>> = listOf(
+        setOf("ziemniak", "ziemniaki", "kartofel", "kartofle"),
+        setOf("twarog", "ser bialy", "bialy ser"),
+        setOf("serek wiejski", "twarozek ziarnisty", "serek ziarnisty"),
+        setOf("piers z kurczaka", "filet z kurczaka", "filet drobiowy"),
+        setOf("szczypiorek", "szczypior"),
+        setOf("jajko", "jaja"),
+        setOf("mandarynka", "mandarynki"),
+        setOf("burak", "buraczki"),
+        setOf("fasolka szparagowa", "szparagowka"),
+        setOf("soda oczyszczona", "wodoroweglan sodu")
+    )
+
+    private val foodSynonymsByToken: Map<String, Set<String>> = buildMap {
+        for (group in foodSynonymGroups) {
+            val tokens = group.flatMap { it.split(' ') }.toSet()
+            for (token in tokens) put(token, tokens)
+        }
+    }
+
+    private fun wordMatchesSearch(queryWord: String, candidateWord: String): Boolean =
+        wordMatches(queryWord, candidateWord) ||
+            candidateWord in foodSynonymsByToken[queryWord].orEmpty()
+
     private fun isInflectionMatch(queryWord: String, candidateWord: String): Boolean =
         queryWord != candidateWord &&
             !(queryWord.length >= 2 && candidateWord.startsWith(queryWord)) &&
@@ -247,7 +273,7 @@ object FoodProductSearchRanking {
             candidateQuantities.any(requestedQuantities::contains)
         val hasConflictingPackageSize = requestedQuantities.isNotEmpty() &&
             candidateQuantities.isNotEmpty() && !hasMatchingPackageSize
-        val nameExactMatches = terms.count { term -> nameWords.any { it == term } }
+        val nameExactMatches = terms.count { term -> nameWords.any { wordMatchesSearch(term, it) } }
         val namePrefixMatches = terms.count { term ->
             term.length >= 2 && nameWords.any { it.startsWith(term) && it != term }
         }
@@ -257,7 +283,7 @@ object FoodProductSearchRanking {
             nameWords.any { isInflectionMatch(term, it) }
         }
         val metadataExactMatches = terms.count { term ->
-            brandWords.contains(term) || retailerWords.contains(term)
+            brandWords.any { wordMatchesSearch(term, it) } || retailerWords.any { wordMatchesSearch(term, it) }
         }
         val metadataPrefixMatches = terms.count { term ->
             term.length >= 2 && (
@@ -283,18 +309,18 @@ object FoodProductSearchRanking {
         }
         val nameCoverage = nameExactMatches + namePrefixMatches + nameInflectionMatches + nameFuzzyMatches
         val totalCoverage = terms.count { term ->
-            nameWords.any { wordMatches(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
-                brandWords.any { wordMatches(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
-                retailerWords.any { wordMatches(term, it) || (term.length >= 5 && isOneEditAway(term, it)) }
+            nameWords.any { wordMatchesSearch(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
+                brandWords.any { wordMatchesSearch(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
+                retailerWords.any { wordMatchesSearch(term, it) || (term.length >= 5 && isOneEditAway(term, it)) }
         }
         val phraseInName = (" $name ").contains(" $query ")
         val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
-            .any { window -> window.zip(terms).all { (candidate, requested) -> wordMatches(requested, candidate) } }
+            .any { window -> window.zip(terms).all { (candidate, requested) -> wordMatchesSearch(requested, candidate) } }
         // Product titles often insert flavour, size or preparation details between
         // the words typed by the user; accept the same ordered words with gaps.
         var orderedCursor = 0
         val orderedNameSubsequence = terms.size > 1 && terms.all { term ->
-            val matchIndex = nameWords.indexOfFirstFrom(orderedCursor) { wordMatches(term, it) }
+            val matchIndex = nameWords.indexOfFirstFrom(orderedCursor) { wordMatchesSearch(term, it) }
             if (matchIndex < 0) false else {
                 orderedCursor = matchIndex + 1
                 true
@@ -302,7 +328,7 @@ object FoodProductSearchRanking {
         }
         val startsWithAllNameTerms = terms.isNotEmpty() &&
             nameWords.take(terms.size).zip(terms).all { (word, term) ->
-                wordMatches(term, word)
+                wordMatchesSearch(term, word)
             }
 
         // Name relevance always dominates incidental matches in brand/store metadata.
@@ -324,7 +350,7 @@ object FoodProductSearchRanking {
         else if (orderedNameSubsequence) score += 210
         if (startsWithAllNameTerms) score += 260
         if (brand == query) score += 220
-        if (brand.isNotBlank() && nameWords.any { it in terms } && brandWords.any { it in terms }) score += 150
+        if (brand.isNotBlank() && nameWords.any { nameWord -> terms.any { wordMatchesSearch(it, nameWord) } } && brandWords.any { brandWord -> terms.any { wordMatchesSearch(it, brandWord) } }) score += 150
         // Full-name coverage is valuable for multi-word queries. For a single
         // token, a loose name prefix (e.g. "Pilosowy" for "Pilos") must not
         // outrank an exact brand or retailer metadata match.
