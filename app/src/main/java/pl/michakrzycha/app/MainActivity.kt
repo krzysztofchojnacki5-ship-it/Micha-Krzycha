@@ -3718,13 +3718,16 @@ private fun FoodCatalog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("WARTOŚCI ODŻYWCZE / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("WARTOŚCI ODŻYWCZE / 100 ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${product.brand?.takeIf { it.isNotBlank() } ?: "bez podanej marki"}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("${product.caloriesPer100.toInt()} kcal", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Białko  ${formatAmount(product.proteinPer100)} g     Tłuszcz  ${formatAmount(product.fatPer100)} g     Węglowodany  ${formatAmount(product.carbohydratesPer100)} g", color = Pale, fontSize = 11.sp)
                             }
                         }
                         lastUsedAmount?.let { previousAmount ->
-                            Text("Ostatnio użyta porcja: ${formatAmount(previousAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 10.sp)
+                            Text(
+                                "Ostatnio użyta porcja: ${formatAmount(previousAmount)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${(product.caloriesPer100 * previousAmount / 100.0).toInt()} kcal",
+                                color = Pale, fontSize = 10.sp
+                            )
                         }
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF173B30)),
@@ -3774,7 +3777,7 @@ private fun FoodCatalog(
                     color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
                 if (amountMode != "piece") {
-                    Text("SZYBKA KOREKTA ILOŚCI", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("SZYBKA KOREKTA ILOŚCI · ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         MealQuantityAdjustmentPolicy.steps(product).forEach { step ->
                             OutlinedButton(
@@ -3815,7 +3818,12 @@ private fun FoodCatalog(
                                 amount = formatAmount(preset)
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("${formatAmount(preset)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp) }
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${formatAmount(preset)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
+                                Text("${(product.caloriesPer100 * preset / 100.0).toInt()} kcal", fontSize = 9.sp, color = Mint)
+                            }
+                        }
                     }
                 }
                 if (householdMeasures.isNotEmpty()) {
@@ -3902,7 +3910,10 @@ private fun FoodCatalog(
                                     amountMode = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                                     amount = formatAmount(portion.amountGrams)
                                 }) {
-                                    Text("${portion.name} · ${formatAmount(portion.amountGrams)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("${portion.name} · ${formatAmount(portion.amountGrams)} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 10.sp)
+                                        Text("${(product.caloriesPer100 * portion.amountGrams / 100.0).toInt()} kcal", fontSize = 9.sp, color = Mint)
+                                    }
                                 }
                                 TextButton(onClick = {
                                     scope.launch {
