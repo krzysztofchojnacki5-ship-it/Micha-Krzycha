@@ -2380,7 +2380,13 @@ private fun FoodCatalog(
         }
         delay(ProductSearchPolicy.ONLINE_DEBOUNCE_MS)
         if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@LaunchedEffect
-        val cached = FoodSearchCache.get(query)
+        // A manually entered EAN/UPC must use the dedicated exact barcode endpoint,
+        // not a text search that can return unrelated products with similar digits.
+        val barcode = if (query.all { it.isDigit() || it.isWhitespace() || it in "-_." }) {
+            FoodBarcodeValidator.normalize(query)
+        } else null
+        val cacheKey = barcode?.let { "ean:$it" } ?: query
+        val cached = FoodSearchCache.get(cacheKey)
         onlineSearchTerm = query
         if (cached != null) {
             onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
@@ -2398,10 +2404,14 @@ private fun FoodCatalog(
         onlineProducts = emptyList()
         message = null
         try {
-            val results = OpenFoodFactsClient.search(query)
+            val results = if (barcode != null) {
+                listOfNotNull(OpenFoodFactsClient.lookupBarcode(barcode))
+            } else {
+                OpenFoodFactsClient.search(query)
+            }
             if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@LaunchedEffect
             onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
-            FoodSearchCache.put(query, results)
+            FoodSearchCache.put(cacheKey, results)
             if (results.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
                     runCatching { database.importProducts(results, updateExisting = false) }.getOrNull()
@@ -2413,9 +2423,9 @@ private fun FoodCatalog(
             throw error
         } catch (error: Exception) {
             if (requestId == onlineRequestId) {
-                val staleResults = FoodSearchCache.getStale(query)
+                val staleResults = FoodSearchCache.getStale(cacheKey)
                 if (!staleResults.isNullOrEmpty()) {
-                    onlineProducts = staleResults
+                    onlineProducts = FoodProductSearchRanking.rank(staleResults, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
                     message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
                 } else {
                     message = error.message ?: "Nie udało się połączyć z bazą produktów."
