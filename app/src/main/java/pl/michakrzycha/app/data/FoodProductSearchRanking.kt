@@ -109,6 +109,25 @@ object FoodProductSearchRanking {
         return -1
     }
 
+    /** Converts package quantities to comparable base units for variant matching. */
+    private fun quantitySignatures(value: String): Set<String> {
+        val pattern = Regex("(\\d+(?:[.,]\\d+)?)\\s*(kg|g|mg|l|ml)\\b")
+        return pattern.findAll(value).mapNotNull { match ->
+            val amount = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
+            val unit = match.groupValues[2]
+            val normalized = when (unit) {
+                "kg" -> amount * 1000.0 to "g"
+                "mg" -> amount to "mg"
+                "g" -> amount to "g"
+                "l" -> amount * 1000.0 to "ml"
+                "ml" -> amount to "ml"
+                else -> return@mapNotNull null
+            }
+            val rounded = (normalized.first * 1000.0).toLong() / 1000.0
+            "${rounded} ${normalized.second}"
+        }.toSet()
+    }
+
     private fun score(
         query: String,
         terms: List<String>,
@@ -120,6 +139,12 @@ object FoodProductSearchRanking {
         val nameWords = name.split(' ').filter(String::isNotBlank)
         val brandWords = brand.split(' ').filter(String::isNotBlank)
         val retailerWords = retailer.split(' ').filter(String::isNotBlank)
+        val requestedQuantities = quantitySignatures(query)
+        val candidateQuantities = quantitySignatures(name)
+        val hasMatchingPackageSize = requestedQuantities.isNotEmpty() &&
+            candidateQuantities.any(requestedQuantities::contains)
+        val hasConflictingPackageSize = requestedQuantities.isNotEmpty() &&
+            candidateQuantities.isNotEmpty() && !hasMatchingPackageSize
         val nameExactMatches = terms.count { term -> nameWords.any { it == term } }
         val namePrefixMatches = terms.count { term ->
             term.length >= 2 && nameWords.any { it.startsWith(term) && it != term }
@@ -197,6 +222,11 @@ object FoodProductSearchRanking {
 
         // Avoid promoting a long, noisy title when a shorter title matches equally well.
         if (nameWords.size > terms.size + 3) score -= (nameWords.size - terms.size - 3) * 12
+        // A requested pack size is a variant constraint, not just another search word.
+        // Normalize kg/g and l/ml so equivalent quantities rank together.
+        if (hasMatchingPackageSize) score += 300
+        if (hasConflictingPackageSize) score -= 340
+
         if (terms.size > 1 && totalCoverage < terms.size) {
             // Multi-word searches should not fill the list with products matching only
             // one incidental word; retain partial matches only when their name is strong.
