@@ -784,13 +784,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 } else false
             },
             onRestore = { entry ->
-                if (database.restoreBodyWeightEntry(entry)) {
-                    val today = LocalDate.now()
-                    bodyWeightEntries = database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), today.toString())
-                    true
-                } else false
-            },
-            onRestore = { entry ->
                 val restored = database.restoreBodyWeightEntry(entry)
                 if (restored) {
                     val today = LocalDate.now()
