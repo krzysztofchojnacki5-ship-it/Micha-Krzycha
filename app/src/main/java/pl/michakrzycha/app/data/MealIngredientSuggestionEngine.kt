@@ -47,7 +47,7 @@ object MealIngredientSuggestionEngine {
         MealSuggestionTemplate(
             id = "cheese_toast",
             title = "Tosty z serem",
-            aliases = setOf("tosty", "tost", "tost z serem", "tosty z serem", "kanapka z tostera", "serowe tosty"),
+            aliases = setOf("tosty", "tost", "tost z serem", "tosty z serem", "tosty z serem zoltym", "tosty serowe", "kanapka z tostera", "tosty z tostera", "serowe tosty"),
             ingredients = listOf(
                 item("Chleb tostowy pszenny", 56.0, "2 kromki po około 28 g — pieczywo"),
                 item("Ser żółty typu Gouda", 40.0, "2 plastry po około 20 g — środek tostów")
@@ -329,6 +329,7 @@ object MealIngredientSuggestionEngine {
         val alternatives = when {
             normalized.startsWith("jajko cale surowe") -> listOf("jajko", "jaja")
             normalized.startsWith("maslo") -> listOf("maslo")
+            normalized.startsWith("chleb tostowy") -> listOf("chleb tostowy", "chleb pszenny", "chleb")
             normalized.startsWith("chleb pszenny") -> listOf("chleb pszenny", "chleb")
             normalized.startsWith("bulka pszenna") -> listOf("bulka pszenna", "bulka")
             normalized.startsWith("ser zolty typu") -> listOf("ser zolty", "ser gouda", "gouda", "ser edamski")
