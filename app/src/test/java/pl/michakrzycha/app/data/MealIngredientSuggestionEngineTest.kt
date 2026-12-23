@@ -237,14 +237,17 @@ class MealIngredientSuggestionEngineTest {
         assertEquals(
             listOf(
                 "Kanapka",
+                "Bułka z serem, szynką i warzywami",
                 "Filet z kurczaka w panierce na maśle",
                 "Filet z kurczaka bez panierki na maśle",
                 "Ziemniaki z kurczakiem",
                 "Ziemniaki ze schabem",
                 "Ryż z kurczakiem",
                 "Makaron z kurczakiem",
-                "Owsianka z bananem i skyrem",
-                "Twaróg z bananem"
+                "Jajecznica na maśle",
+                "Kanapka z serkiem wiejskim",
+                "Jajko sadzone na maśle",
+                "Sałatka z tuńczykiem"
             ),
             titles
         )
