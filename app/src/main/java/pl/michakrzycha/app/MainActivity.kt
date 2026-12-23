@@ -2114,6 +2114,110 @@ private fun FoodCatalog(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text("Wyszukaj produkt lokalnie lub online", color = Pale, fontSize = 11.sp)
+            if (showSandwichAddOns && selectedMeal == MealType.BREAKFAST) {
+                Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("DODAJ DODATKI DO PIECZYWA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Wybierz tylko te składniki, które faktycznie dodajesz. Ilości są orientacyjne i możesz je zmienić.", color = Pale, fontSize = 10.sp)
+                        listOf(
+                            "Masło" to 5.0,
+                            "Ser żółty" to 20.0,
+                            "Szynka" to 20.0,
+                            "Jajko gotowane" to 50.0,
+                            "Pomidor" to 30.0,
+                            "Ogórek" to 30.0,
+                            "Sałata" to 10.0
+                        ).chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                row.forEach { (ingredient, defaultAmount) ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            search = ingredient
+                                            suggestedIngredientName = ingredient
+                                            pendingSuggestedIngredient = ingredient
+                                            suggestedAmountForSelection = defaultAmount
+                                            searchSuggestionsDismissed = false
+                                            message = "Wybierz właściwy wariant: $ingredient."
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(ingredient, fontSize = 9.sp) }
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = {
+                    search = it.take(100)
+                    showSandwichAddOns = false
+                    searchSuggestionsDismissed = false
+                    suggestedIngredientName = null
+                    suggestedAmountForSelection = null
+                    pendingSuggestedIngredient = null
+                    // A product search should not silently inherit filters from category browsing.
+                    if (it.isNotBlank()) {
+                        favoritesOnly = false
+                        basisFilter = "ALL"
+                        benefitCategory = FoodBenefitCategory.ALL
+                        catalogGroup = FoodCatalogGroup.ALL
+                        sortMode = "NAME"
+                    }
+                },
+                label = { Text("Szukaj produktu…") },
+                leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
+                trailingIcon = {
+                    if (search.isNotBlank()) {
+                        TextButton(onClick = { search = ""; searchSuggestionsDismissed = false; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            if (search.trim().length >= 2) {
+                when {
+                    onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
+                    onlineSearchTerm == search.trim() && visibleOnlineProducts.isNotEmpty() ->
+                        Text("Znaleziono ${visibleOnlineProducts.size} produktów online", color = Mint, fontSize = 11.sp)
+                    onlineSearchTerm == search.trim() && message != null -> {
+                        Text(message.orEmpty(), color = Pale, fontSize = 11.sp)
+                        TextButton(onClick = { searchRetryNonce++ }) {
+                            Text("Spróbuj ponownie", color = Mint, fontSize = 11.sp)
+                        }
+                    }
+                    else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
+                }
+            }
+            DropdownMenu(
+                expanded = search.trim().isNotEmpty() && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
+                onDismissRequest = { searchSuggestionsDismissed = true },
+                modifier = Modifier.heightIn(max = 320.dp),
+                containerColor = ForestCard
+            ) {
+                visibleProducts.take(10).forEach { local ->
+                    DropdownMenuItem(
+                        modifier = Modifier.fillMaxWidth().background(ForestCard),
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("${local.caloriesPer100.toInt()} kcal · B ${formatAmount(local.proteinPer100)} g · ${local.brand.orEmpty()}", color = Pale, fontSize = 10.sp, maxLines = 1)
+                            }
+                        },
+                        onClick = {
+                            searchSuggestionsDismissed = true
+                            selectedProduct = local
+                            amount = recentAmounts[local.id]?.let(::formatAmount) ?: "100"
+                            amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                            unitWeight = local.unitWeightGrams?.toString() ?: ""
+                            message = "Produkt wybrany z lokalnej bazy."
+                        }
+                    )
+                }
+            }
+            }
             Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2363,110 +2467,6 @@ private fun FoodCatalog(
                         }
                     }
                 }
-            }
-            if (showSandwichAddOns && selectedMeal == MealType.BREAKFAST) {
-                Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("DODAJ DODATKI DO PIECZYWA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        Text("Wybierz tylko te składniki, które faktycznie dodajesz. Ilości są orientacyjne i możesz je zmienić.", color = Pale, fontSize = 10.sp)
-                        listOf(
-                            "Masło" to 5.0,
-                            "Ser żółty" to 20.0,
-                            "Szynka" to 20.0,
-                            "Jajko gotowane" to 50.0,
-                            "Pomidor" to 30.0,
-                            "Ogórek" to 30.0,
-                            "Sałata" to 10.0
-                        ).chunked(3).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                row.forEach { (ingredient, defaultAmount) ->
-                                    OutlinedButton(
-                                        onClick = {
-                                            search = ingredient
-                                            suggestedIngredientName = ingredient
-                                            pendingSuggestedIngredient = ingredient
-                                            suggestedAmountForSelection = defaultAmount
-                                            searchSuggestionsDismissed = false
-                                            message = "Wybierz właściwy wariant: $ingredient."
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text(ingredient, fontSize = 9.sp) }
-                                }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
-            }
-            Box(Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = {
-                    search = it.take(100)
-                    showSandwichAddOns = false
-                    searchSuggestionsDismissed = false
-                    suggestedIngredientName = null
-                    suggestedAmountForSelection = null
-                    pendingSuggestedIngredient = null
-                    // A product search should not silently inherit filters from category browsing.
-                    if (it.isNotBlank()) {
-                        favoritesOnly = false
-                        basisFilter = "ALL"
-                        benefitCategory = FoodBenefitCategory.ALL
-                        catalogGroup = FoodCatalogGroup.ALL
-                        sortMode = "NAME"
-                    }
-                },
-                label = { Text("Szukaj produktu…") },
-                leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
-                trailingIcon = {
-                    if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; searchSuggestionsDismissed = false; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            if (search.trim().length >= 2) {
-                when {
-                    onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == search.trim() && visibleOnlineProducts.isNotEmpty() ->
-                        Text("Znaleziono ${visibleOnlineProducts.size} produktów online", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == search.trim() && message != null -> {
-                        Text(message.orEmpty(), color = Pale, fontSize = 11.sp)
-                        TextButton(onClick = { searchRetryNonce++ }) {
-                            Text("Spróbuj ponownie", color = Mint, fontSize = 11.sp)
-                        }
-                    }
-                    else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
-                }
-            }
-            DropdownMenu(
-                expanded = search.trim().isNotEmpty() && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
-                onDismissRequest = { searchSuggestionsDismissed = true },
-                modifier = Modifier.heightIn(max = 320.dp),
-                containerColor = ForestCard
-            ) {
-                visibleProducts.take(10).forEach { local ->
-                    DropdownMenuItem(
-                        modifier = Modifier.fillMaxWidth().background(ForestCard),
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text("${local.caloriesPer100.toInt()} kcal · B ${formatAmount(local.proteinPer100)} g · ${local.brand.orEmpty()}", color = Pale, fontSize = 10.sp, maxLines = 1)
-                            }
-                        },
-                        onClick = {
-                            searchSuggestionsDismissed = true
-                            selectedProduct = local
-                            amount = recentAmounts[local.id]?.let(::formatAmount) ?: "100"
-                            amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                            unitWeight = local.unitWeightGrams?.toString() ?: ""
-                            message = "Produkt wybrany z lokalnej bazy."
-                        }
-                    )
-                }
-            }
             }
             if (onlineProducts.isNotEmpty() && visibleOnlineProducts.isEmpty()) {
                 Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
