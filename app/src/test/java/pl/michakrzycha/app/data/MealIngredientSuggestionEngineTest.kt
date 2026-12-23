@@ -232,6 +232,26 @@ class MealIngredientSuggestionEngineTest {
     }
 
     @Test
+    fun quickAccessShowsOnlyTheDishesRequestedForTheMainMealBuilder() {
+        val titles = MealIngredientSuggestionEngine.quickAccessTemplates.map { it.title }
+        assertEquals(
+            listOf(
+                "Kanapka",
+                "Filet z kurczaka w panierce na maśle",
+                "Filet z kurczaka bez panierki na maśle",
+                "Ziemniaki z kurczakiem",
+                "Ziemniaki ze schabem",
+                "Ryż z kurczakiem",
+                "Makaron z kurczakiem",
+                "Owsianka z bananem i skyrem",
+                "Twaróg z bananem"
+            ),
+            titles
+        )
+        assertTrue(MealIngredientSuggestionEngine.suggestForDish("mizeria") != null)
+    }
+
+    @Test
     fun unknownDishDoesNotInventIngredientsAndReturnedValuesAreIndependent() {
         assertNull(MealIngredientSuggestionEngine.suggestForDish("nieznane danie"))
         val first = MealIngredientSuggestionEngine.editableIngredients("kanapka").toMutableList()
