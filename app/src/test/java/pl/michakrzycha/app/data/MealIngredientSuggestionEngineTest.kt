@@ -237,6 +237,7 @@ class MealIngredientSuggestionEngineTest {
         assertEquals(
             listOf(
                 "Kanapka",
+                "Tosty z serem",
                 "Bułka z serem, szynką i warzywami",
                 "Filet z kurczaka w panierce na maśle",
                 "Filet z kurczaka bez panierki na maśle",
