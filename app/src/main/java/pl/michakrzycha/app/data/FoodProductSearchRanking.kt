@@ -114,6 +114,34 @@ object FoodProductSearchRanking {
         return edits == 1
     }
 
+    // Conservative Polish inflection handling: strip only common endings and keep a
+    // minimum four-character stem, so short words such as "ser" are never conflated.
+    private val polishInflectionEndings = listOf(
+        "owego", "owych", "owej", "owej", "owym", "ami", "ach", "owie",
+        "iego", "iej", "emu", "ego", "ych", "owi", "owa", "owe",
+        "ów", "om", "em", "ie", "a", "u", "y", "i", "ę", "ą"
+    ).distinct().sortedByDescending { it.length }
+
+    private fun polishStem(word: String): String {
+        if (word.length < 6) return word
+        val ending = polishInflectionEndings.firstOrNull { suffix ->
+            word.endsWith(suffix) && word.length - suffix.length >= 4
+        } ?: return word
+        return word.dropLast(ending.length)
+    }
+
+    /** Exact, prefix and conservative inflection match for one token. */
+    private fun wordMatches(queryWord: String, candidateWord: String): Boolean =
+        queryWord == candidateWord ||
+            (queryWord.length >= 2 && candidateWord.startsWith(queryWord)) ||
+            (queryWord.length >= 4 && polishStem(queryWord) == polishStem(candidateWord))
+
+    private fun isInflectionMatch(queryWord: String, candidateWord: String): Boolean =
+        queryWord != candidateWord &&
+            !(queryWord.length >= 2 && candidateWord.startsWith(queryWord)) &&
+            queryWord.length >= 4 &&
+            polishStem(queryWord) == polishStem(candidateWord)
+
     private fun List<String>.indexOfFirstFrom(startIndex: Int, predicate: (String) -> Boolean): Int {
         for (index in startIndex.coerceAtLeast(0) until size) {
             if (predicate(this[index])) return index
@@ -223,6 +251,11 @@ object FoodProductSearchRanking {
         val namePrefixMatches = terms.count { term ->
             term.length >= 2 && nameWords.any { it.startsWith(term) && it != term }
         }
+        // Inflected forms (e.g. "pomidorów" vs "pomidor") get a useful,
+        // but deliberately lower, score than exact and prefix matches.
+        val nameInflectionMatches = terms.count { term ->
+            nameWords.any { isInflectionMatch(term, it) }
+        }
         val metadataExactMatches = terms.count { term ->
             brandWords.contains(term) || retailerWords.contains(term)
         }
@@ -231,6 +264,9 @@ object FoodProductSearchRanking {
                 brandWords.any { it.startsWith(term) && it != term } ||
                     retailerWords.any { it.startsWith(term) && it != term }
                 )
+        }
+        val metadataInflectionMatches = terms.count { term ->
+            (brandWords + retailerWords).any { isInflectionMatch(term, it) }
         }
         // One-character typo tolerance is deliberately conservative: only longer words
         // qualify, and fuzzy matches carry much less weight than exact/prefix matches.
@@ -245,20 +281,20 @@ object FoodProductSearchRanking {
                 retailerWords.none { it == term || it.startsWith(term) } &&
                 (brandWords + retailerWords).any { isOneEditAway(term, it) }
         }
-        val nameCoverage = nameExactMatches + namePrefixMatches + nameFuzzyMatches
+        val nameCoverage = nameExactMatches + namePrefixMatches + nameInflectionMatches + nameFuzzyMatches
         val totalCoverage = terms.count { term ->
-            nameWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) } ||
-                brandWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) } ||
-                retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) }
+            nameWords.any { wordMatches(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
+                brandWords.any { wordMatches(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
+                retailerWords.any { wordMatches(term, it) || (term.length >= 5 && isOneEditAway(term, it)) }
         }
         val phraseInName = (" $name ").contains(" $query ")
         val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
-            .any { window -> window == terms }
+            .any { window -> window.zip(terms).all { (candidate, requested) -> wordMatches(requested, candidate) } }
         // Product titles often insert flavour, size or preparation details between
         // the words typed by the user; accept the same ordered words with gaps.
         var orderedCursor = 0
         val orderedNameSubsequence = terms.size > 1 && terms.all { term ->
-            val matchIndex = nameWords.indexOfFirstFrom(orderedCursor) { it == term || (term.length >= 2 && it.startsWith(term)) }
+            val matchIndex = nameWords.indexOfFirstFrom(orderedCursor) { wordMatches(term, it) }
             if (matchIndex < 0) false else {
                 orderedCursor = matchIndex + 1
                 true
@@ -266,7 +302,7 @@ object FoodProductSearchRanking {
         }
         val startsWithAllNameTerms = terms.isNotEmpty() &&
             nameWords.take(terms.size).zip(terms).all { (word, term) ->
-                word == term || (term.length >= 2 && word.startsWith(term))
+                wordMatches(term, word)
             }
 
         // Name relevance always dominates incidental matches in brand/store metadata.
@@ -280,6 +316,7 @@ object FoodProductSearchRanking {
         }
         score += nameExactMatches * 180
         score += namePrefixMatches * 105
+        score += nameInflectionMatches * 125
         score += nameFuzzyMatches * 48
         // Explicit preparation and dietary variants should outrank near-identical alternatives.
         score += variantQualifierScore(terms, nameWords)
@@ -297,6 +334,7 @@ object FoodProductSearchRanking {
         // Brand/store matches help identify a product but cannot outrank a clear name match.
         score += metadataExactMatches * 65
         score += metadataPrefixMatches * 18
+        score += metadataInflectionMatches * 24
         score += metadataFuzzyMatches * 10
         if (brand == query) score += 90
         if (retailer == query) score += 35
