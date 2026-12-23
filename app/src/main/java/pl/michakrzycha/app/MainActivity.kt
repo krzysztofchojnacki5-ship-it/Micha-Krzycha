@@ -2039,7 +2039,7 @@ private fun FoodCatalog(
     LaunchedEffect(search, autoOnlineSearch, searchRetryNonce) {
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
-        val query = search.trim()
+        val query = ProductSearchPolicy.normalizedQuery(search)
         onlineProducts = emptyList()
         onlineSearchTerm = null
         message = null
@@ -2102,7 +2102,8 @@ private fun FoodCatalog(
     }
     LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts, suggestedProducts) {
         // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
-        if (search.isNotBlank()) delay(ProductSearchPolicy.LOCAL_DEBOUNCE_MS)
+        val normalizedSearch = ProductSearchPolicy.normalizedQuery(search)
+        if (normalizedSearch.isNotBlank()) delay(ProductSearchPolicy.LOCAL_DEBOUNCE_MS)
         val favoriteIds = if (favoritesOnly) withContext(Dispatchers.IO) {
             database.getFavoriteProductIds()
         } else emptySet()
@@ -2115,7 +2116,7 @@ private fun FoodCatalog(
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }.take(50)
-            } else if (search.isNotBlank() && !ProductSearchPolicy.shouldRunLocalSearch(search)) {
+            } else if (normalizedSearch.isNotBlank() && !ProductSearchPolicy.shouldRunLocalSearch(normalizedSearch)) {
                 // Do not rank the full catalogue for a one-character query.
                 emptyList()
             } else if (search.isBlank() && !showAllProducts) {
@@ -2125,7 +2126,7 @@ private fun FoodCatalog(
                 }
             } else {
                 // Use the bulk favourite snapshot: no SQLite query per result row.
-                FoodProductSearchRanking.rank(products, search, ProductSearchPolicy.MAX_LOCAL_RESULTS).filter { product ->
+                FoodProductSearchRanking.rank(products, normalizedSearch, ProductSearchPolicy.MAX_LOCAL_RESULTS).filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
