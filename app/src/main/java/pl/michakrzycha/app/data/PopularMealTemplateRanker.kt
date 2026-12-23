@@ -7,6 +7,7 @@ package pl.michakrzycha.app.data
  * complete match for a whole dish.
  */
 object PopularMealTemplateRanker {
+    const val HISTORY_WINDOW_DAYS = 30
     private val excludedTemplateIds = setOf("oatmeal_banana_skyr", "quark_banana_bowl")
 
     fun rank(
