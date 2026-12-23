@@ -661,10 +661,11 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                                         Text(entry.product.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                         Text("${formatAmount(entry.amountGrams)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${entry.caloriesKcal.toInt()} kcal", color = Mint, fontSize = 11.sp)
                                         Text("B ${formatAmount(entry.proteinGrams)} g · T ${formatAmount(entry.fatGrams)} g · W ${formatAmount(entry.carbohydratesGrams)} g", color = Pale, fontSize = 10.sp)
+                                        val adjustmentStep = MealQuantityAdjustmentPolicy.steps(entry.product).getOrElse(1) { 10.0 }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             OutlinedButton(onClick = { selectedEntryForEdit = entry; editAmount = formatAmount(entry.amountGrams); editAmountError = null }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
-                                            OutlinedButton(onClick = { adjustEntryAmount(entry, -25.0) }, enabled = entry.amountGrams > 25.0 && updatingEntryAmountId == null, modifier = Modifier.weight(0.7f)) { Text(if (updatingEntryAmountId == entry.id) "…" else "−25") }
-                                            OutlinedButton(onClick = { adjustEntryAmount(entry, 25.0) }, enabled = updatingEntryAmountId == null, modifier = Modifier.weight(0.7f)) { Text(if (updatingEntryAmountId == entry.id) "…" else "+25") }
+                                            OutlinedButton(onClick = { adjustEntryAmount(entry, -adjustmentStep) }, enabled = entry.amountGrams > adjustmentStep && updatingEntryAmountId == null, modifier = Modifier.weight(0.7f)) { Text(if (updatingEntryAmountId == entry.id) "…" else "−${formatAmount(adjustmentStep)}") }
+                                            OutlinedButton(onClick = { adjustEntryAmount(entry, adjustmentStep) }, enabled = updatingEntryAmountId == null, modifier = Modifier.weight(0.7f)) { Text(if (updatingEntryAmountId == entry.id) "…" else "+${formatAmount(adjustmentStep)}") }
                                             OutlinedButton(onClick = { entryPendingDelete = entry }, modifier = Modifier.weight(0.7f)) { Text("Usuń") }
                                         }
                                         Row(Modifier.fillMaxWidth()) {
@@ -1168,15 +1169,16 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                             val separatorIndex = filtered.indexOfFirst { it == '.' || it == ',' }
                             editAmount = if (separatorIndex < 0) filtered else filtered.substring(0, separatorIndex + 1) +
                                 filtered.substring(separatorIndex + 1).filterNot { it == '.' || it == ',' }
+                            editAmountError = null
                         },
                         label = { Text("Ilość w ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(50, 100, 150, 200).forEach { preset ->
-                            OutlinedButton(onClick = { editAmount = preset.toString(); editAmountError = null }, modifier = Modifier.weight(1f)) {
-                                Text("$preset ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 9.sp)
+                        QuickAmountPresetCatalog.forProduct(entry.product).forEach { preset ->
+                            OutlinedButton(onClick = { editAmount = formatAmount(preset); editAmountError = null }, modifier = Modifier.weight(1f)) {
+                                Text("${formatAmount(preset)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 9.sp)
                             }
                         }
                     }
