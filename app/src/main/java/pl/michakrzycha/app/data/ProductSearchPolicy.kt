@@ -6,9 +6,9 @@ package pl.michakrzycha.app.data
  */
 object ProductSearchPolicy {
     const val MIN_LOCAL_QUERY_LENGTH = 2
-    const val MIN_ONLINE_QUERY_LENGTH = 3
+    const val MIN_ONLINE_QUERY_LENGTH = 4
     const val LOCAL_DEBOUNCE_MS = 650L
-    const val ONLINE_DEBOUNCE_MS = 1800L
+    const val ONLINE_DEBOUNCE_MS = 2000L
     const val MAX_LOCAL_RESULTS = 80
     const val MAX_INGREDIENT_RESULTS = 50
     const val MAX_ONLINE_RESULTS = 12
