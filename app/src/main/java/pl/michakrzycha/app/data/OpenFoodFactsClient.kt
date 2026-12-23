@@ -9,10 +9,9 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.io.IOException
-import java.time.Duration
-import java.time.Instant
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import java.net.URL
 import java.net.URLEncoder
 
@@ -168,8 +167,12 @@ object OpenFoodFactsClient {
         val raw = rawHeader?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         raw.toLongOrNull()?.let { return it.takeIf { seconds -> seconds in 1..3600 } }
         return runCatching {
-            val retryAt = ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()
-            Duration.between(Instant.now(), retryAt).seconds
+            val formatter = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("GMT")
+            }
+            val retryAtMillis = formatter.parse(raw)?.time ?: return@runCatching null
+            (retryAtMillis - System.currentTimeMillis()) / 1000L
         }.getOrNull()?.takeIf { it in 1..3600 }
     }
 
