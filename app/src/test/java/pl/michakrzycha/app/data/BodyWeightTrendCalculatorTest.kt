@@ -9,6 +9,40 @@ class BodyWeightTrendCalculatorTest {
     private val today = LocalDate.of(2026, 12, 19)
 
     @Test
+    fun regressionTrendUsesAllMeasurementsInsteadOfOnlyEndpoints() {
+        val entries = listOf(
+            BodyWeightEntry("a", today.minusDays(14), 90.0),
+            BodyWeightEntry("b", today.minusDays(7), 89.0),
+            BodyWeightEntry("c", today, 88.0),
+            BodyWeightEntry("duplicate", today, 100.0)
+        )
+
+        assertEquals(-0.5, BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, today.minusDays(14), today)!!, 0.0001)
+    }
+
+    @Test
+    fun regressionTrendReturnsNullForInsufficientOrInvalidMeasurements() {
+        assertNull(BodyWeightTrendCalculator.linearTrendWeeklyRate(emptyList(), today.minusDays(7), today))
+        assertNull(
+            BodyWeightTrendCalculator.linearTrendWeeklyRate(
+                listOf(BodyWeightEntry("one", today, 85.0)),
+                today.minusDays(7), today
+            )
+        )
+    }
+
+    @Test
+    fun regressionTrendIsIndependentOfInputOrder() {
+        val entries = listOf(
+            BodyWeightEntry("late", today, 88.0),
+            BodyWeightEntry("early", today.minusDays(14), 90.0),
+            BodyWeightEntry("middle", today.minusDays(7), 89.0)
+        )
+
+        assertEquals(-0.5, BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, today.minusDays(14), today)!!, 0.0001)
+    }
+
+    @Test
     fun averageUsesOnlyRecordedMeasurementsInsideRange() {
         val entries = listOf(
             BodyWeightEntry("old", today.minusDays(8), 90.0),
