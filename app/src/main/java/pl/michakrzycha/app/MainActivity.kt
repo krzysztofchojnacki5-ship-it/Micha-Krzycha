@@ -1317,7 +1317,7 @@ private fun BodyWeightCard(
             } ?: Text("Nie masz jeszcze zapisanych pomiarów.", color = Pale, fontSize = 11.sp)
             Text(
                 if (editingWeightId == null) "Możesz dopisać także wcześniejszy pomiar. Ponowny zapis tej samej daty zastąpi poprzedni."
-                else "Tryb edycji: zmień datę lub wagę, a następnie zapisz poprawiony pomiar.",
+                else "Tryb edycji: zmień wagę pomiaru. Data pozostaje bez zmian.",
                 color = Pale,
                 fontSize = 11.sp
             )
@@ -1326,6 +1326,7 @@ private fun BodyWeightCard(
                 onValueChange = { raw -> dateInput = raw.filter { it.isDigit() || it == '-' }.take(10) },
                 label = { Text("Data pomiaru (RRRR-MM-DD)") },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = editingWeightId == null,
                 singleLine = true
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1335,12 +1336,12 @@ private fun BodyWeightCard(
                     "7 dni" to today.minusDays(7),
                     "30 dni" to today.minusDays(30)
                 ).forEach { (label, date) ->
-                    OutlinedButton(onClick = { dateInput = date.toString() }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { dateInput = date.toString() }, enabled = editingWeightId == null, modifier = Modifier.weight(1f)) {
                         Text(label, fontSize = 9.sp)
                     }
                 }
             }
-            selectedDateExisting?.let { existing ->
+            selectedDateExisting?.takeIf { it.id != editingWeightId }?.let { existing ->
                 Text(
                     "Dla wybranej daty zapisano już ${String.format(java.util.Locale.US, "%.2f", existing.weightKg)} kg — nowy zapis zapyta o zastąpienie.",
                     color = Color(0xFFFFB36B),
