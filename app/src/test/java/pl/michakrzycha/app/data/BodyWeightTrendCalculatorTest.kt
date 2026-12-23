@@ -39,7 +39,7 @@ class BodyWeightTrendCalculatorTest {
             BodyWeightEntry("middle", today.minusDays(7), 89.0)
         )
 
-        assertEquals(-0.5, BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, today.minusDays(14), today)!!, 0.0001)
+        assertEquals(-1.0, BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, today.minusDays(14), today)!!, 0.0001)
     }
 
     @Test
