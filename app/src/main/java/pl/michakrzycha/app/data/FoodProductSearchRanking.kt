@@ -272,7 +272,9 @@ object FoodProductSearchRanking {
         // Name relevance always dominates incidental matches in brand/store metadata.
         var score = when {
             name == query -> 2000
-            name.startsWith(query) -> 1650
+            // Prefix means a complete first token/phrase, not an incidental substring
+            // inside a longer word ("pilosowy" must not outrank brand "Pilos").
+            name.startsWith("$query ") -> 1650
             phraseInName -> 1450
             else -> 0
         }
