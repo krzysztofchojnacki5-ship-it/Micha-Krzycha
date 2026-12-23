@@ -68,6 +68,7 @@ import pl.michakrzycha.app.data.QuickProductSuggestionPolicy
 import pl.michakrzycha.app.data.QuickMealSuggestionRows
 import pl.michakrzycha.app.data.PopularMealTemplateRanker
 import pl.michakrzycha.app.data.ProductSearchPolicy
+import pl.michakrzycha.app.data.SandwichAddOnCatalog
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
@@ -2149,28 +2150,20 @@ private fun FoodCatalog(
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("DODAJ DODATKI DO PIECZYWA", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         Text("Wybierz tylko te składniki, które faktycznie dodajesz. Ilości są orientacyjne i możesz je zmienić.", color = Pale, fontSize = 10.sp)
-                        listOf(
-                            "Masło" to 5.0,
-                            "Ser żółty" to 20.0,
-                            "Szynka" to 20.0,
-                            "Jajko gotowane" to 50.0,
-                            "Pomidor" to 30.0,
-                            "Ogórek" to 30.0,
-                            "Sałata" to 10.0
-                        ).chunked(3).forEach { row ->
+                        SandwichAddOnCatalog.items.chunked(3).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                row.forEach { (ingredient, defaultAmount) ->
+                                row.forEach { addOn ->
                                     OutlinedButton(
                                         onClick = {
-                                            search = ingredient
-                                            suggestedIngredientName = ingredient
-                                            pendingSuggestedIngredient = ingredient
-                                            suggestedAmountForSelection = defaultAmount
+                                            search = addOn.productQuery
+                                            suggestedIngredientName = addOn.productQuery
+                                            pendingSuggestedIngredient = addOn.productQuery
+                                            suggestedAmountForSelection = addOn.defaultAmountGrams
                                             searchSuggestionsDismissed = false
-                                            message = "Wybierz właściwy wariant: $ingredient."
+                                            message = "Wybierz właściwy wariant: ${addOn.productQuery}."
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text(ingredient, fontSize = 9.sp) }
+                                    ) { Text(addOn.productQuery, fontSize = 9.sp) }
                                 }
                                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
