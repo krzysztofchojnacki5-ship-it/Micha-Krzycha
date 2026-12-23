@@ -19,13 +19,15 @@ object OpenFoodFactsClient {
     private const val ENDPOINT = "https://world.openfoodfacts.org/cgi/search.pl"
     private const val USER_AGENT = "MichaKrzycha Android nutrition tracker"
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+    private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
+    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,brands,stores,nutriments"
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = FoodSearchQueryNormalizer.normalize(term)
         require(FoodSearchQueryNormalizer.isValid(query)) { "Wpisz od 2 do 120 znaków, zawierających co najmniej dwie litery lub cyfry." }
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val fields = URLEncoder.encode("code,product_name,product_name_pl,product_name_en,brands,stores,nutriments", "UTF-8")
+        val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
         val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
@@ -46,23 +48,38 @@ object OpenFoodFactsClient {
     suspend fun lookupBarcode(rawBarcode: String): FoodProduct? = withContext(Dispatchers.IO) {
         val barcode = FoodBarcodeValidator.normalize(rawBarcode)
             ?: throw IllegalArgumentException("Kod musi mieć 8, 12, 13 lub 14 cyfr i poprawną sumę kontrolną.")
-        val fields = URLEncoder.encode("code,product_name,product_name_pl,product_name_en,brands,stores,nutriments", "UTF-8")
-        val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
+        val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
+        val url = URL(BARCODE_ENDPOINT + barcode + ".json?fields=" + fields)
         retryTransient {
             val connection = openJsonConnection(url)
             try {
                 requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
                 val root = JSONObject(readResponseBody(connection))
-                if (root.optInt("status", 0) != 1) null else {
+                val status = root.optInt("status", -1)
+                if (status == 0) {
+                    null
+                } else if (status != 1) {
+                    throw IllegalStateException("Open Food Facts zwrócił nieprawidłową odpowiedź dla kodu produktu.")
+                } else {
                     val product = root.optJSONObject("product")
-                    if (product == null) null else {
-                        if (product.optString("code").isBlank()) product.put("code", barcode)
-                        val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
+                        ?: throw IllegalStateException("Open Food Facts potwierdził kod, ale nie zwrócił danych produktu.")
+                    val returnedCode = product.optString("code").filter(Char::isDigit)
+                    if (returnedCode.isBlank()) {
+                        product.put("code", barcode)
+                    } else if (FoodBarcodeValidator.normalize(returnedCode) != barcode) {
+                        throw IllegalStateException("Baza zwróciła produkt z innym kodem kreskowym. Wynik nie został przypisany do skanowanego produktu.")
+                    }
+                    val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
                         val parsed = parseProducts(wrapper).firstOrNull()
                         if (parsed != null) {
                             parsed
                         } else {
-                            val productName = sanitizeSourceText(product.optString("product_name"), 180)
+                            val productName = sanitizeSourceText(
+                                product.optString("product_name_pl").takeIf { it.isNotBlank() }
+                                    ?: product.optString("product_name").takeIf { it.isNotBlank() }
+                                    ?: product.optString("product_name_en"),
+                                180
+                            )
                             if (productName.isBlank()) null else {
                                 throw IllegalStateException(
                                     "Kod został rozpoznany. Produkt „$productName” jest w Open Food Facts, " +
@@ -88,7 +105,7 @@ object OpenFoodFactsClient {
         val normalizedTag = normalizeCategoryTag(categoryTag)
         val safePage = normalizeCategoryPage(page)
         val safeLimit = limit.coerceIn(1, 100)
-        val fields = URLEncoder.encode("code,product_name,product_name_pl,product_name_en,brands,stores,nutriments", "UTF-8")
+        val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$safePage&page_size=$safeLimit&fields=$fields")
         retryTransient {
@@ -145,6 +162,10 @@ object OpenFoodFactsClient {
             connection.responseCode
         } catch (_: SocketTimeoutException) {
             throw TransientServiceException("Przekroczono czas oczekiwania na bazę produktów. Ponawiam próbę.")
+        } catch (_: java.net.ConnectException) {
+            throw TransientServiceException("Nie udało się połączyć z bazą produktów. Ponawiam próbę.")
+        } catch (_: java.net.SocketException) {
+            throw TransientServiceException("Połączenie z bazą produktów zostało przerwane. Ponawiam próbę.")
         } catch (_: UnknownHostException) {
             throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
         }
@@ -172,6 +193,10 @@ object OpenFoodFactsClient {
             connection.inputStream.use { readBoundedBody(it) }
         } catch (_: SocketTimeoutException) {
             throw TransientServiceException("Pobieranie produktów trwało zbyt długo. Ponawiam próbę.")
+        } catch (_: java.net.ConnectException) {
+            throw TransientServiceException("Połączenie z bazą produktów zostało przerwane podczas pobierania. Ponawiam próbę.")
+        } catch (_: java.net.SocketException) {
+            throw TransientServiceException("Wystąpił problem z połączeniem podczas pobierania produktów. Ponawiam próbę.")
         } catch (_: UnknownHostException) {
             throw IllegalStateException("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.")
         }
