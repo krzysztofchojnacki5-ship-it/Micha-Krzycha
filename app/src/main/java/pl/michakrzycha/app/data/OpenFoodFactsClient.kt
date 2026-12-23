@@ -20,6 +20,7 @@ object OpenFoodFactsClient {
     private const val ENDPOINT = "https://world.openfoodfacts.org/api/v2/search"
     private const val USER_AGENT = "MichaKrzycha Android nutrition tracker"
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+    private const val MAX_PRODUCTS_PER_RESPONSE = 100
     private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
     private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,brands,stores,nutriments"
 
@@ -35,7 +36,7 @@ object OpenFoodFactsClient {
             try {
                 requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
                 FoodProductSearchRanking.rank(
-                    parseProducts(JSONObject(readResponseBody(connection))),
+                    parseSearchResponse(readResponseBody(connection)),
                     query,
                     safeLimit
                 )
@@ -115,7 +116,7 @@ object OpenFoodFactsClient {
             val connection = openJsonConnection(url, readTimeoutMillis = 15000)
             try {
                 requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
-                parseProducts(JSONObject(readResponseBody(connection)))
+                parseSearchResponse(readResponseBody(connection))
             } finally {
                 connection.disconnect()
             }
@@ -133,7 +134,10 @@ object OpenFoodFactsClient {
         return page
     }
 
-    private class TransientServiceException(message: String) : IllegalStateException(message)
+    private class TransientServiceException(
+        message: String,
+        val retryDelayMillis: Long = 500L
+    ) : IllegalStateException(message)
 
     /** Retries only transient gateway/service failures; validation and 4xx errors are not retried. */
     private suspend fun <T> retryTransient(block: suspend () -> T): T {
@@ -143,7 +147,7 @@ object OpenFoodFactsClient {
                 return block()
             } catch (error: TransientServiceException) {
                 if (attempt >= 2) throw error
-                delay(500L * (1L shl attempt))
+                delay(error.retryDelayMillis.coerceIn(500L, 15_000L))
                 attempt++
             }
         }
@@ -176,10 +180,17 @@ object OpenFoodFactsClient {
             if (status == 429) {
                 val retryAfterSeconds = connection.getHeaderField("Retry-After")
                     ?.trim()?.toLongOrNull()?.takeIf { it in 1..3600 }
-                val suffix = retryAfterSeconds?.let { " Spróbuj ponownie za około $it s." } ?: " Spróbuj ponownie później."
+                if (retryAfterSeconds != null && retryAfterSeconds <= 15L) {
+                    throw TransientServiceException(
+                        "$rateLimitMessage Serwer prosi o odczekanie $retryAfterSeconds s przed ponowieniem.",
+                        retryAfterSeconds * 1000L
+                    )
+                }
+                val suffix = retryAfterSeconds?.let { " Spróbuj ponownie za około $it s." }
+                    ?: " Spróbuj ponownie później."
                 throw IllegalStateException(rateLimitMessage + suffix)
             }
-            if (status in setOf(502, 503, 504)) {
+            if (status in setOf(408, 425, 500, 502, 503, 504)) {
                 throw TransientServiceException("Usługa produktów jest chwilowo niedostępna (HTTP $status).")
             }
             throw IllegalStateException("Baza produktów zwróciła błąd HTTP $status.")
@@ -226,10 +237,27 @@ object OpenFoodFactsClient {
             .trim()
             .take(maxLength)
 
+    private fun parseSearchResponse(body: String): List<FoodProduct> {
+        if (body.isBlank()) {
+            throw IllegalStateException("Open Food Facts zwrócił pustą odpowiedź. Spróbuj ponownie.")
+        }
+        val root = try {
+            JSONObject(body)
+        } catch (_: org.json.JSONException) {
+            throw IllegalStateException("Open Food Facts zwrócił nieprawidłowe dane zamiast odpowiedzi JSON.")
+        }
+        val products = root.optJSONArray("products")
+            ?: throw IllegalStateException("Odpowiedź Open Food Facts nie zawiera listy produktów. Spróbuj ponownie.")
+        if (products.length() > MAX_PRODUCTS_PER_RESPONSE) {
+            throw IllegalStateException("Open Food Facts zwrócił zbyt wiele produktów w jednej odpowiedzi.")
+        }
+        return parseProducts(root)
+    }
+
     internal fun parseProducts(root: JSONObject): List<FoodProduct> {
         val products = root.optJSONArray("products") ?: return emptyList()
         return buildList {
-            for (index in 0 until products.length()) {
+            for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
                 val item = products.optJSONObject(index) ?: continue
                 val name = sanitizeSourceText(
                     item.optString("product_name_pl").takeIf { it.isNotBlank() }
