@@ -109,7 +109,8 @@ object BodyWeightTrendCalculator {
         require(windowDays in 1..3660) { "Window must be between 1 and 3660 days." }
         val ordered = values(entries, from, through)
         return ordered.map { current ->
-            val windowStart = current.date.minusDays((windowDays - 1).toLong())
+            val trailingStart = current.date.minusDays((windowDays - 1).toLong())
+            val windowStart = if (trailingStart.isBefore(from)) from else trailingStart
             val windowValues = values(entries, windowStart, current.date).map { it.weightKg }.sorted()
             val middle = windowValues.size / 2
             val median = if (windowValues.size % 2 == 1) windowValues[middle]
