@@ -2085,6 +2085,9 @@ private fun FoodCatalog(
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }.take(50)
+            } else if (search.isNotBlank() && search.trim().length < 2) {
+                // Do not rank the full catalogue for a one-character query.
+                emptyList()
             } else if (search.isBlank() && !showAllProducts) {
                 suggestedProducts.take(12).filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
