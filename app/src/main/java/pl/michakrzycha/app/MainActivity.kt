@@ -713,6 +713,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     FoodCatalog(
                         products = products,
                         database = database,
+                        historyRefresh = historyRefresh,
                         selectedMeal = selectedMeal,
                         onMealChange = { selectedMeal = it },
                         onProductsChanged = { products = withContext(Dispatchers.IO) { database.getAllProducts() } },
@@ -1780,6 +1781,7 @@ private fun ProgressBar(progress: Double) {
 private fun FoodCatalog(
     products: List<FoodProduct>,
     database: FoodDatabaseHelper,
+    historyRefresh: Int,
     selectedMeal: MealType,
     onMealChange: (MealType) -> Unit,
     onProductsChanged: suspend () -> Unit,
