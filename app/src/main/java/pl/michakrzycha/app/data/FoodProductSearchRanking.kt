@@ -5,12 +5,15 @@ import java.util.Locale
 
 /** Deterministic relevance ranking for catalogue search; it never changes nutrition values. */
 object FoodProductSearchRanking {
-    fun normalize(value: String): String = Normalizer.normalize(
-        value.trim().lowercase(Locale.ROOT).replace('ł', 'l'),
-        Normalizer.Form.NFD
-    ).replace(Regex("\\p{Mn}+"), "")
-        .replace(Regex("[^a-z0-9]+"), " ")
-        .trim().replace(Regex("\\s+"), " ")
+    fun normalize(value: String): String {
+        val separatedUnits = value.trim().lowercase(Locale.ROOT).replace('ł', 'l')
+            // Treat "500g", "500 g" and "500-g" as the same searchable quantity.
+            .replace(Regex("(\\\\d)(kg|mg|ml|kcal|kj|g|l)\\\\b"), "$1 $2")
+        return Normalizer.normalize(separatedUnits, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim().replace(Regex("\\s+"), " ")
+    }
 
     fun rank(products: List<FoodProduct>, rawQuery: String, maxResults: Int = 50): List<FoodProduct> {
         val limit = maxResults.coerceIn(1, 500)
@@ -99,6 +102,13 @@ object FoodProductSearchRanking {
         return edits == 1
     }
 
+    private fun List<String>.indexOfFirstFrom(startIndex: Int, predicate: (String) -> Boolean): Int {
+        for (index in startIndex.coerceAtLeast(0) until size) {
+            if (predicate(this[index])) return index
+        }
+        return -1
+    }
+
     private fun score(
         query: String,
         terms: List<String>,
@@ -145,6 +155,16 @@ object FoodProductSearchRanking {
         val phraseInName = name.contains(query)
         val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
             .any { window -> window == terms }
+        // Product titles often insert flavour, size or preparation details between
+        // the words typed by the user; accept the same ordered words with gaps.
+        var orderedCursor = 0
+        val orderedNameSubsequence = terms.size > 1 && terms.all { term ->
+            val matchIndex = nameWords.indexOfFirstFrom(orderedCursor) { it == term || (term.length >= 2 && it.startsWith(term)) }
+            if (matchIndex < 0) false else {
+                orderedCursor = matchIndex + 1
+                true
+            }
+        }
         val startsWithAllNameTerms = terms.isNotEmpty() &&
             nameWords.take(terms.size).zip(terms).all { (word, term) ->
                 word == term || (term.length >= 2 && word.startsWith(term))
@@ -161,7 +181,10 @@ object FoodProductSearchRanking {
         score += namePrefixMatches * 105
         score += nameFuzzyMatches * 48
         if (orderedNameMatch) score += 420
+        else if (orderedNameSubsequence) score += 210
         if (startsWithAllNameTerms) score += 260
+        if (brand == query) score += 220
+        if (brand.isNotBlank() && nameWords.any { it in terms } && brandWords.any { it in terms }) score += 150
         if (terms.isNotEmpty() && nameCoverage == terms.size) score += 360
         if (terms.isNotEmpty() && totalCoverage == terms.size) score += 100
 
