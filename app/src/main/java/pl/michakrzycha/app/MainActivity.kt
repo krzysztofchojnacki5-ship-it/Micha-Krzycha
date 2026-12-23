@@ -67,6 +67,7 @@ import pl.michakrzycha.app.data.QuickAmountPresetCatalog
 import pl.michakrzycha.app.data.QuickProductSuggestionPolicy
 import pl.michakrzycha.app.data.QuickMealSuggestionRows
 import pl.michakrzycha.app.data.PopularMealTemplateRanker
+import pl.michakrzycha.app.data.ProductSearchPolicy
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
@@ -1861,7 +1862,7 @@ private fun FoodCatalog(
                     template.ingredients.mapNotNull { ingredient ->
                         val candidates = MealIngredientSuggestionEngine.searchTermsForIngredient(ingredient.ingredientName)
                             .asSequence()
-                            .flatMap { alias -> FoodProductSearchRanking.rank(products, alias, 50).asSequence() }
+                            .flatMap { alias -> FoodProductSearchRanking.rank(products, alias, ProductSearchPolicy.MAX_INGREDIENT_RESULTS).asSequence() }
                             .distinctBy { it.id }
                             .toList()
                         val match = candidates.firstOrNull {
@@ -2042,7 +2043,7 @@ private fun FoodCatalog(
         onlineProducts = emptyList()
         onlineSearchTerm = null
         message = null
-        if (query.length < 3) {
+        if (!ProductSearchPolicy.shouldRunOnlineSearch(query)) {
             onlineProducts = emptyList()
             onlineSearchTerm = null
             onlineLoading = false
@@ -2052,12 +2053,12 @@ private fun FoodCatalog(
             onlineLoading = false
             return@LaunchedEffect
         }
-        delay(900)
+        delay(ProductSearchPolicy.ONLINE_DEBOUNCE_MS)
         if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
         val cached = FoodSearchCache.get(query)
         onlineSearchTerm = query
         if (cached != null) {
-            onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = 12)
+            onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             if (cached.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
                     runCatching { database.importProducts(cached, updateExisting = false) }.getOrNull()
@@ -2074,7 +2075,7 @@ private fun FoodCatalog(
         try {
             val results = OpenFoodFactsClient.search(query)
             if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
-            onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = 12)
+            onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             FoodSearchCache.put(query, results)
             if (results.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
@@ -2101,7 +2102,7 @@ private fun FoodCatalog(
     }
     LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts, suggestedProducts) {
         // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
-        if (search.isNotBlank()) delay(300)
+        if (search.isNotBlank()) delay(ProductSearchPolicy.LOCAL_DEBOUNCE_MS)
         val favoriteIds = if (favoritesOnly) withContext(Dispatchers.IO) {
             database.getFavoriteProductIds()
         } else emptySet()
@@ -2109,12 +2110,12 @@ private fun FoodCatalog(
             val ingredientAliases = suggestedIngredientName?.let(MealIngredientSuggestionEngine::searchTermsForIngredient).orEmpty()
             val source = if (ingredientAliases.isNotEmpty()) {
                 ingredientAliases.flatMap { alias ->
-                    FoodProductSearchRanking.rank(products, alias, 50)
+                    FoodProductSearchRanking.rank(products, alias, ProductSearchPolicy.MAX_INGREDIENT_RESULTS)
                 }.distinctBy { it.id }.filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }.take(50)
-            } else if (search.isNotBlank() && search.trim().length < 2) {
+            } else if (search.isNotBlank() && !ProductSearchPolicy.shouldRunLocalSearch(search)) {
                 // Do not rank the full catalogue for a one-character query.
                 emptyList()
             } else if (search.isBlank() && !showAllProducts) {
@@ -2124,7 +2125,7 @@ private fun FoodCatalog(
                 }
             } else {
                 // Use the bulk favourite snapshot: no SQLite query per result row.
-                FoodProductSearchRanking.rank(products, search, 80).filter { product ->
+                FoodProductSearchRanking.rank(products, search, ProductSearchPolicy.MAX_LOCAL_RESULTS).filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
                 }
@@ -3208,7 +3209,7 @@ private fun FoodCatalog(
                     }
                 }
             }
-            visibleProducts.filter { search.isBlank() || search.trim().length < 2 }.forEach { product ->
+            visibleProducts.filter { search.isBlank() || !ProductSearchPolicy.shouldRunLocalSearch(search) }.forEach { product ->
                 val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Forest),
