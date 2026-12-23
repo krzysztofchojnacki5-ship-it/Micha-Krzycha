@@ -1267,6 +1267,7 @@ private fun BodyWeightCard(
     var message by remember { mutableStateOf<String?>(null) }
     var pendingWeightDeleteId by remember { mutableStateOf<String?>(null) }
     var pendingWeightOverwrite by remember { mutableStateOf<Pair<LocalDate, Double>?>(null) }
+    var editingWeightId by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now()
     val from = today.minusDays((selectedRange - 1).toLong())
     val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
@@ -1313,7 +1314,12 @@ private fun BodyWeightCard(
                     Text("Zmiana względem poprzedniego pomiaru: $prefix${String.format(java.util.Locale("pl", "PL"), "%.2f", delta)} kg", color = if (delta > 0) Color(0xFFFFB36B) else Mint, fontSize = 11.sp)
                 }
             } ?: Text("Nie masz jeszcze zapisanych pomiarów.", color = Pale, fontSize = 11.sp)
-            Text("Możesz dopisać także wcześniejszy pomiar. Ponowny zapis tej samej daty zastąpi poprzedni.", color = Pale, fontSize = 11.sp)
+            Text(
+                if (editingWeightId == null) "Możesz dopisać także wcześniejszy pomiar. Ponowny zapis tej samej daty zastąpi poprzedni."
+                else "Tryb edycji: zmień datę lub wagę, a następnie zapisz poprawiony pomiar.",
+                color = Pale,
+                fontSize = 11.sp
+            )
             OutlinedTextField(
                 value = dateInput,
                 onValueChange = { raw -> dateInput = raw.filter { it.isDigit() || it == '-' }.take(10) },
@@ -1361,14 +1367,20 @@ private fun BodyWeightCard(
                         message = "Podaj prawidłową datę nie późniejszą niż dziś."
                     } else if (parsed == null || !parsed.isFinite() || parsed !in 25.0..350.0) {
                         message = "Podaj prawidłową wagę od 25 do 350 kg."
-                    } else if (entries.any { it.date == date }) {
-                        pendingWeightOverwrite = date to parsed
-                    } else if (onSave(date, parsed)) {
-                        weightInput = ""
-                        dateInput = today.toString()
-                        message = "Zapisano pomiar."
-                    } else message = "Nie udało się zapisać pomiaru."
-                }, enabled = weightInput.isNotBlank()) { Text("Zapisz") }
+                    } else {
+                        val existingOnDate = entries.firstOrNull { it.date == date }
+                        if (existingOnDate != null && existingOnDate.id != editingWeightId) {
+                            pendingWeightOverwrite = date to parsed
+                        } else if (onSave(date, parsed)) {
+                            weightInput = ""
+                            dateInput = today.toString()
+                            editingWeightId = null
+                            message = if (editingWeightId == null) "Zapisano pomiar." else "Zaktualizowano pomiar."
+                        } else message = "Nie udało się zapisać pomiaru."
+                    }
+                }, enabled = weightInput.isNotBlank()) {
+                    Text(if (editingWeightId == null) "Zapisz" else "Zapisz zmiany")
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (latest != null) {
@@ -1474,9 +1486,26 @@ private fun BodyWeightCard(
             }
             recent.forEach { entry ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${entry.date} · ${String.format(java.util.Locale.US, "%.2f", entry.weightKg)} kg", color = Color.White, fontSize = 12.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text("${entry.date} · ${String.format(java.util.Locale.US, "%.2f", entry.weightKg)} kg", color = Color.White, fontSize = 12.sp)
+                        if (editingWeightId == entry.id) Text("Aktualnie edytujesz ten pomiar", color = Mint, fontSize = 9.sp)
+                    }
+                    TextButton(onClick = {
+                        dateInput = entry.date.toString()
+                        weightInput = String.format(java.util.Locale.US, "%.2f", entry.weightKg)
+                        editingWeightId = entry.id
+                        message = "Wczytano pomiar do edycji."
+                    }) { Text("Edytuj") }
                     TextButton(onClick = { pendingWeightDeleteId = entry.id }) { Text("Usuń") }
                 }
+            }
+            if (editingWeightId != null) {
+                TextButton(onClick = {
+                    editingWeightId = null
+                    weightInput = ""
+                    dateInput = today.toString()
+                    message = "Anulowano edycję."
+                }, modifier = Modifier.fillMaxWidth()) { Text("Anuluj edycję") }
             }
             message?.let { Text(it, color = Pale, fontSize = 11.sp) }
         }
@@ -1496,12 +1525,15 @@ private fun BodyWeightCard(
                     if (onSave(overwriteDate, overwriteValue)) {
                         weightInput = ""
                         dateInput = today.toString()
-                        message = "Zastąpiono pomiar z wybranej daty."
+                        editingWeightId = null
+                        message = "Zapisano pomiar z wybranej daty."
                     } else message = "Nie udało się zapisać pomiaru."
                     pendingWeightOverwrite = null
                 }) { Text("Zastąp pomiar") }
             },
-            dismissButton = { TextButton(onClick = { pendingWeightOverwrite = null }) { Text("Anuluj") } }
+            dismissButton = {
+                TextButton(onClick = { pendingWeightOverwrite = null }) { Text("Anuluj") }
+            }
         )
     }
     pendingWeightDeleteId?.let { id ->
