@@ -2694,6 +2694,7 @@ private fun FoodCatalog(
                     }
                 }
             }
+            }
             Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             val templateRows = QuickMealSuggestionRows.split(quickMealTemplates)
             templateRows.forEach { rowTemplates ->
