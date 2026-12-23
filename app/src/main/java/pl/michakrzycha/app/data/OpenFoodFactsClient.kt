@@ -49,7 +49,7 @@ object OpenFoodFactsClient {
         val barcode = FoodBarcodeValidator.normalize(rawBarcode)
             ?: throw IllegalArgumentException("Kod musi mieć 8, 12, 13 lub 14 cyfr i poprawną sumę kontrolną.")
         val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
-        val url = URL(BARCODE_ENDPOINT + barcode + ".json?fields=" + fields)
+        val url = URL(BARCODE_ENDPOINT + barcode + "?fields=" + fields)
         retryTransient {
             val connection = openJsonConnection(url)
             try {
