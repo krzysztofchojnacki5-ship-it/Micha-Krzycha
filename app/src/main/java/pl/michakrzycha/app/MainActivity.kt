@@ -2225,7 +2225,7 @@ private fun FoodCatalog(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MealIngredientSuggestionEngine.templates.forEach { template ->
+                MealIngredientSuggestionEngine.quickAccessTemplates.forEach { template ->
                     Button(
                         onClick = {
                             if (draftMealEntries.isNotEmpty()) pendingMealTemplateId = template.id
@@ -2235,7 +2235,7 @@ private fun FoodCatalog(
                     ) { Text(if (isLoadingMealTemplate) "Przygotowuję…" else "＋ ${template.title}", fontSize = 10.sp) }
                 }
                 pendingMealTemplateId?.let { pendingId ->
-                    val pendingTemplate = MealIngredientSuggestionEngine.templates.firstOrNull { it.id == pendingId }
+                    val pendingTemplate = MealIngredientSuggestionEngine.quickAccessTemplates.firstOrNull { it.id == pendingId }
                     if (pendingTemplate != null) {
                         AlertDialog(
                             onDismissRequest = { pendingMealTemplateId = null },
@@ -2254,7 +2254,7 @@ private fun FoodCatalog(
                 }
             }
             selectedIngredientTemplate?.let { templateId ->
-                MealIngredientSuggestionEngine.templates.firstOrNull { it.id == templateId }?.let { template ->
+                MealIngredientSuggestionEngine.quickAccessTemplates.firstOrNull { it.id == templateId }?.let { template ->
                     Text("Liczba porcji dania", color = Pale, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { changeSuggestionServings(suggestionServings - 1) }, enabled = suggestionServings > 1) { Text("−") }
