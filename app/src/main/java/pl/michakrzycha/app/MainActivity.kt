@@ -2165,10 +2165,21 @@ private fun FoodCatalog(
                 draftMealEntries = newDraft
                 completedSuggestedIngredients = resolved.map { it.first.ingredientName }.toSet()
                 val missing = template.ingredients.map { it.ingredientName }.filter { name -> resolved.none { it.first.ingredientName == name } }
-                message = if (missing.isEmpty()) {
-                    "Przygotowano ${template.title}. Sprawdź składniki i wartości, a następnie zapisz całe danie."
+                if (missing.isEmpty() && newDraft.isNotEmpty()) {
+                    // Selecting a fully resolvable suggested dish is an explicit add action:
+                    // persist it immediately instead of leaving it only in the temporary preview.
+                    val saved = onAddMeal(newDraft)
+                    if (saved) {
+                        lastUsedAmountsRefresh++
+                        draftMealEntries = emptyList()
+                        completedSuggestedIngredients = emptySet()
+                        selectedIngredientTemplate = null
+                        message = "Dodano do dziennika: ${template.title} · ${newDraft.size} składników · ${newDraft.sumOf { it.caloriesKcal }.toInt()} kcal."
+                    } else {
+                        message = "Nie udało się zapisać ${template.title}. Składniki pozostają w podglądzie — użyj przycisku zapisu."
+                    }
                 } else {
-                    "Przygotowano część dania. Brakujące produkty: ${missing.joinToString()}. Możesz je uzupełnić poniżej."
+                    message = "Przygotowano podgląd ${template.title}, ale NIE dodano go jeszcze do dnia. Brakujące produkty: ${missing.joinToString()}. Uzupełnij skład i użyj przycisku zapisu."
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -2646,11 +2657,47 @@ private fun FoodCatalog(
                         ingredientNames, completedSuggestedIngredients, skippedSuggestedIngredients
                     )
                     Text(
-                        "Postęp składania: ${progress.completed}/${progress.total} dodano · ${progress.skipped} pominięto · ${progress.remaining} pozostało",
+                        "Postęp składania: ${progress.completed}/${progress.total} przygotowano · ${progress.skipped} pominięto · ${progress.remaining} pozostało",
                         color = if (progress.remaining == 0) Mint else Pale,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    if (draftMealEntries.isNotEmpty()) {
+                        Button(
+                            onClick = {
+                                val entriesToSave = draftMealEntries.toList()
+                                val validationError = DraftMealOperations.validationError(entriesToSave)
+                                if (validationError != null) {
+                                    message = validationError
+                                } else {
+                                    scope.launch {
+                                        isAddingSuggestedIngredient = true
+                                        try {
+                                            val saved = onAddMeal(entriesToSave)
+                                            if (saved) {
+                                                lastUsedAmountsRefresh++
+                                                draftMealEntries = emptyList()
+                                                completedSuggestedIngredients = emptySet()
+                                                selectedIngredientTemplate = null
+                                                pendingSuggestedIngredient = null
+                                                message = "Zapisano do dziennika: ${entriesToSave.size} składników · ${entriesToSave.sumOf { it.caloriesKcal }.toInt()} kcal."
+                                            } else {
+                                                message = "Nie udało się zapisać dania. Składniki pozostały w podglądzie — spróbuj ponownie."
+                                            }
+                                        } catch (error: Exception) {
+                                            message = "Błąd zapisu dania: ${error.message ?: "spróbuj ponownie"}"
+                                        } finally {
+                                            isAddingSuggestedIngredient = false
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = draftMealEntries.isNotEmpty() && !isAddingSuggestedIngredient,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isAddingSuggestedIngredient) "Zapisywanie…" else "＋ DODAJ CAŁE DANIE DO DZIENNIKA")
+                        }
+                    }
                     Box(
                         Modifier.fillMaxWidth().height(6.dp)
                             .background(Color(0xFF40564A), RoundedCornerShape(8.dp))
@@ -2710,7 +2757,7 @@ private fun FoodCatalog(
                                                 val entry = FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
                                                 draftMealEntries = DraftMealOperations.add(draftMealEntries, entry)
                                                 completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
-                                                message = "Dodano składnik do przygotowywanego dania: ${product.name} · ${formatAmount(ingredient.amountGrams)} g."
+                                                message = "Dodano do podglądu dania (jeszcze nie do dziennika): ${product.name} · ${formatAmount(ingredient.amountGrams)} g."
                                             } else {
                                                 search = ingredient.ingredientName
                                                 suggestedIngredientName = ingredient.ingredientName
@@ -2834,38 +2881,7 @@ private fun FoodCatalog(
                                     }) { Text("Usuń") }
                                 }
                             }
-                            Button(
-                                onClick = {
-                                    val entriesToSave = draftMealEntries.toList()
-                                    val validationError = DraftMealOperations.validationError(entriesToSave)
-                                    if (validationError != null) {
-                                        message = validationError
-                                    } else {
-                                        scope.launch {
-                                            isAddingSuggestedIngredient = true
-                                            try {
-                                                val saved = onAddMeal(entriesToSave)
-                                                if (saved) {
-                                                    lastUsedAmountsRefresh++
-                                                    draftMealEntries = emptyList()
-                                                    completedSuggestedIngredients = emptySet()
-                                                    selectedIngredientTemplate = null
-                                                    pendingSuggestedIngredient = null
-                                                    message = "Zapisano całe danie: ${entriesToSave.size} składników · ${entriesToSave.sumOf { it.caloriesKcal }.toInt()} kcal."
-                                                } else {
-                                                    message = "Nie udało się zapisać dania. Składniki pozostały w podglądzie — spróbuj ponownie."
-                                                }
-                                            } catch (error: Exception) {
-                                                message = "Błąd zapisu dania: ${error.message ?: "spróbuj ponownie"}"
-                                            } finally {
-                                                isAddingSuggestedIngredient = false
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = draftMealEntries.isNotEmpty() && !isAddingSuggestedIngredient,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (isAddingSuggestedIngredient) "Zapisywanie…" else "Zapisz całe danie do dziennika") }
+
                             editingDraftEntry?.let { draftEntry ->
                                 AlertDialog(
                                     onDismissRequest = { editingDraftEntry = null },
