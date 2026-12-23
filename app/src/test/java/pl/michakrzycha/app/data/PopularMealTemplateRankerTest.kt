@@ -40,6 +40,29 @@ class PopularMealTemplateRankerTest {
     }
 
     @Test
+    fun diaryMealWithSeveralMatchingIngredientsRaisesThatTemplate() {
+        val catalog = FoodCatalogSeeder.starterProducts
+        val bread = catalog.first { MealIngredientSuggestionEngine.matchesIngredientProduct("Chleb", it.name) }
+        val butter = catalog.first { MealIngredientSuggestionEngine.matchesIngredientProduct("Masło", it.name) }
+        val ham = catalog.first { MealIngredientSuggestionEngine.matchesIngredientProduct("Szynka", it.name) }
+        val journal = mapOf(
+            "2026-12-20" to listOf(
+                FoodEntry("bread", bread, 70.0, MealType.BREAKFAST),
+                FoodEntry("butter", butter, 5.0, MealType.BREAKFAST),
+                FoodEntry("ham", ham, 20.0, MealType.BREAKFAST)
+            )
+        )
+
+        val ranked = PopularMealTemplateRanker.rank(
+            MealIngredientSuggestionEngine.quickAccessTemplates,
+            journal,
+            limit = 9
+        )
+
+        assertEquals("sandwich", ranked.first().id)
+    }
+
+    @Test
     fun providesMoreThanNineCandidatesSoHistoryCanPersonalizeTheVisibleList() {
         assertEquals(12, MealIngredientSuggestionEngine.quickAccessTemplates.size)
     }
