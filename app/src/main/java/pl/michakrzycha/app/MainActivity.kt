@@ -2300,6 +2300,43 @@ private fun FoodCatalog(
                     }
                     Text("Zmiana liczby porcji proporcjonalnie przelicza już dodane składniki. Każdą ilość możesz też poprawić ręcznie.", color = Pale, fontSize = 10.sp)
                     val scaledIngredients = MealIngredientSuggestionEngine.scaledIngredients(template.title, suggestionServings)
+                    val ingredientNames = scaledIngredients.map { it.ingredientName }
+                    val progress = MealIngredientProgress.summarize(
+                        ingredientNames, completedSuggestedIngredients, skippedSuggestedIngredients
+                    )
+                    val nextIngredient = MealIngredientProgress.next(
+                        ingredientNames, completedSuggestedIngredients, skippedSuggestedIngredients
+                    )
+                    Text(
+                        "Postęp składania: ${progress.completed}/${progress.total} dodano · ${progress.skipped} pominięto · ${progress.remaining} pozostało",
+                        color = if (progress.remaining == 0) Mint else Pale,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (nextIngredient != null) {
+                        OutlinedButton(
+                            onClick = {
+                                search = nextIngredient
+                                suggestedIngredientName = nextIngredient
+                                pendingSuggestedIngredient = nextIngredient
+                                suggestedAmountForSelection = scaledIngredients.firstOrNull {
+                                    it.ingredientName == nextIngredient
+                                }?.amountGrams
+                                favoritesOnly = false
+                                basisFilter = "ALL"
+                                benefitCategory = FoodBenefitCategory.ALL
+                                catalogGroup = FoodCatalogGroup.ALL
+                                sortMode = "NAME"
+                                onlineProducts = emptyList()
+                                onlineSearchTerm = null
+                                searchSuggestionsDismissed = false
+                                message = "Następny składnik: $nextIngredient. Wybierz pasujący produkt."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("＋ Następny składnik: $nextIngredient", fontSize = 11.sp) }
+                    } else {
+                        Text("Wszystkie składniki zostały dodane lub pominięte. Możesz zapisać danie.", color = Mint, fontSize = 10.sp)
+                    }
                     scaledIngredients.forEach { ingredient ->
                         val skipped = ingredient.ingredientName in skippedSuggestedIngredients
                         val completed = ingredient.ingredientName in completedSuggestedIngredients
