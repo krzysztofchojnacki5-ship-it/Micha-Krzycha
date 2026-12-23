@@ -17,32 +17,40 @@ object PopularMealTemplateRanker {
     ): List<MealSuggestionTemplate> {
         val candidates = templates.filterNot { it.id in excludedTemplateIds }
         if (candidates.isEmpty()) return emptyList()
-        val scores = candidates.associate { it.id to 0.0 }.toMutableMap()
+        val scores = candidates.associate { it.id to 0 }.toMutableMap()
+        // Collapse repeated diary rows before matching. A user may log the same
+        // ingredient several times in one meal; it should not multiply the work
+        // or make a template look more popular than it is.
+        val mealProductNames = journalByDate.values.flatMap { dayEntries ->
+            dayEntries.groupBy { it.meal }.values.map { mealEntries ->
+                mealEntries.asSequence()
+                    .map { it.product.name }
+                    .distinct()
+                    .toList()
+            }
+        }
 
-        journalByDate.values.forEach { dayEntries ->
-            dayEntries.groupBy { it.meal }.values.forEach { mealEntries ->
-                candidates.forEach { template ->
-                    val matchedIngredients = template.ingredients.count { ingredient ->
-                        mealEntries.any { entry ->
-                            MealIngredientSuggestionEngine.matchesIngredientProduct(
-                                ingredient.ingredientName,
-                                entry.product.name
-                            )
-                        }
+        mealProductNames.forEach { productNames ->
+            candidates.forEach { template ->
+                val matchedIngredients = template.ingredients.count { ingredient ->
+                    productNames.any { productName ->
+                        MealIngredientSuggestionEngine.matchesIngredientProduct(
+                            ingredient.ingredientName,
+                            productName
+                        )
                     }
-                    if (matchedIngredients >= 2) {
-                        // Prefer repeatable multi-ingredient matches; avoid single-item bias.
-                        scores[template.id] = (scores[template.id] ?: 0.0) +
-                            matchedIngredients.toDouble() * matchedIngredients
-                    }
+                }
+                if (matchedIngredients >= 2) {
+                    scores[template.id] = (scores[template.id] ?: 0) +
+                        matchedIngredients * matchedIngredients
                 }
             }
         }
 
-        val ranked = candidates.sortedWith(
-            compareByDescending<MealSuggestionTemplate> { scores[it.id] ?: 0.0 }
-                .thenBy { candidates.indexOf(it) }
-        )
+        val ranked = candidates.withIndex().sortedWith(
+            compareByDescending<IndexedValue<MealSuggestionTemplate>> { scores[it.value.id] ?: 0 }
+                .thenBy { it.index }
+        ).map { it.value }
         return ranked.take(limit.coerceIn(1, candidates.size))
     }
 }
