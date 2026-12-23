@@ -25,7 +25,7 @@ object OpenFoodFactsClient {
         require(FoodSearchQueryNormalizer.isValid(query)) { "Wpisz od 2 do 120 znaków, zawierających co najmniej dwie litery lub cyfry." }
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
+        val fields = URLEncoder.encode("code,product_name,product_name_pl,product_name_en,brands,stores,nutriments", "UTF-8")
         val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
@@ -46,7 +46,7 @@ object OpenFoodFactsClient {
     suspend fun lookupBarcode(rawBarcode: String): FoodProduct? = withContext(Dispatchers.IO) {
         val barcode = FoodBarcodeValidator.normalize(rawBarcode)
             ?: throw IllegalArgumentException("Kod musi mieć 8, 12, 13 lub 14 cyfr i poprawną sumę kontrolną.")
-        val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
+        val fields = URLEncoder.encode("code,product_name,product_name_pl,product_name_en,brands,stores,nutriments", "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
@@ -56,6 +56,7 @@ object OpenFoodFactsClient {
                 if (root.optInt("status", 0) != 1) null else {
                     val product = root.optJSONObject("product")
                     if (product == null) null else {
+                        if (product.optString("code").isBlank()) product.put("code", barcode)
                         val wrapper = JSONObject().put("products", org.json.JSONArray().put(product))
                         val parsed = parseProducts(wrapper).firstOrNull()
                         if (parsed != null) {
@@ -87,7 +88,7 @@ object OpenFoodFactsClient {
         val normalizedTag = normalizeCategoryTag(categoryTag)
         val safePage = normalizeCategoryPage(page)
         val safeLimit = limit.coerceIn(1, 100)
-        val fields = URLEncoder.encode("code,product_name,brands,stores,nutriments", "UTF-8")
+        val fields = URLEncoder.encode("code,product_name,product_name_pl,product_name_en,brands,stores,nutriments", "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
         val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$safePage&page_size=$safeLimit&fields=$fields")
         retryTransient {
@@ -202,7 +203,12 @@ object OpenFoodFactsClient {
         return buildList {
             for (index in 0 until products.length()) {
                 val item = products.optJSONObject(index) ?: continue
-                val name = sanitizeSourceText(item.optString("product_name"), 180)
+                val name = sanitizeSourceText(
+                    item.optString("product_name_pl").takeIf { it.isNotBlank() }
+                        ?: item.optString("product_name").takeIf { it.isNotBlank() }
+                        ?: item.optString("product_name_en"),
+                    180
+                )
                 val code = item.optString("code").filterNot(Char::isISOControl).trim()
                 val nutrients = item.optJSONObject("nutriments") ?: continue
                 val gramCalories = firstNumber(nutrients, "energy-kcal_100g")
