@@ -251,7 +251,7 @@ object FoodProductSearchRanking {
                 brandWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) } ||
                 retailerWords.any { it == term || (term.length >= 2 && it.startsWith(term)) || (term.length >= 5 && isOneEditAway(term, it)) }
         }
-        val phraseInName = name.contains(query)
+        val phraseInName = (" $name ").contains(" $query ")
         val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
             .any { window -> window == terms }
         // Product titles often insert flavour, size or preparation details between
