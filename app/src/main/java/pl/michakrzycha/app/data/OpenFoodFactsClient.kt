@@ -89,7 +89,6 @@ object OpenFoodFactsClient {
                             }
                         }
                     }
-                }
             } finally {
                 connection.disconnect()
             }
