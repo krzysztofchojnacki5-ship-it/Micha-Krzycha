@@ -2066,6 +2066,7 @@ private fun FoodCatalog(
     var submittedSearch by rememberSaveable { mutableStateOf("") }
     var searchSuggestionsDismissed by remember { mutableStateOf(false) }
     var showLocalSearchSuggestions by remember { mutableStateOf(true) }
+    var showMoreLocalResults by remember { mutableStateOf(false) }
     var showSandwichAddOns by remember { mutableStateOf(false) }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
@@ -2646,59 +2647,52 @@ private fun FoodCatalog(
                 submittedSearch == ProductSearchPolicy.normalizedQuery(search) &&
                 !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null
             ) {
+                val localRows = visibleProducts.take(if (showMoreLocalResults) 8 else 4).chunked(2)
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF243B50)),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text(
-                            "BAZA W TELEFONIE · OFFLINE · ${visibleProducts.size} WYNIKÓW",
-                            color = Color(0xFF9CCBFF),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "To produkty zapisane w aplikacji. Nie wymagają internetu.",
-                            color = Pale,
-                            fontSize = 10.sp
-                        )
-                        visibleProducts.take(8).forEach { local ->
-                            Button(
-                                onClick = {
-                                    searchSuggestionsDismissed = true
-                                    selectedProduct = local
-                                    val rememberedAmount = recentAmounts[local.id]
-                                    amount = rememberedAmount?.let(::formatAmount) ?: "100"
-                                    lastUsedAmount = rememberedAmount
-                                    amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
-                                    unitWeight = local.unitWeightGrams?.toString() ?: ""
-                                    unitLabel = "szt."
-                                    message = "Produkt wybrany z lokalnej bazy. Ustaw porcję lub użyj ostatniej ilości."
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.Start,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text(
-                                        "${local.caloriesPer100.toInt()} kcal/100 ${if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · B ${formatAmount(local.proteinPer100)} g · T ${formatAmount(local.fatPer100)} g · W ${formatAmount(local.carbohydratesPer100)} g",
-                                        color = Pale,
-                                        fontSize = 10.sp,
-                                        maxLines = 1
-                                    )
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("W TELEFONIE · OFFLINE", color = Color(0xFF9CCBFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("${visibleProducts.size} wyników", color = Pale, fontSize = 9.sp)
+                        }
+                        localRows.forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { local ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            searchSuggestionsDismissed = true
+                                            selectedProduct = local
+                                            val rememberedAmount = recentAmounts[local.id]
+                                            amount = rememberedAmount?.let(::formatAmount) ?: "100"
+                                            lastUsedAmount = rememberedAmount
+                                            amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                            unitWeight = local.unitWeightGrams?.toString() ?: ""
+                                            unitLabel = "szt."
+                                            message = "Wybrano z lokalnej bazy. Ustaw porcję lub użyj ostatniej ilości."
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text(local.name, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                                            Text("${local.caloriesPer100.toInt()} kcal/100 ${if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", color = Pale, fontSize = 9.sp, maxLines = 1)
+                                        }
+                                    }
                                 }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        if (visibleProducts.size > 4) {
+                            TextButton(onClick = { showMoreLocalResults = !showMoreLocalResults }, modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                Text(if (showMoreLocalResults) "Pokaż mniej" else "Więcej wyników (${visibleProducts.size - 4})", color = Color(0xFF9CCBFF), fontSize = 10.sp)
                             }
                         }
                     }
                 }
-            }
             }
             Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             val templateRows = QuickMealSuggestionRows.split(quickMealTemplates)
