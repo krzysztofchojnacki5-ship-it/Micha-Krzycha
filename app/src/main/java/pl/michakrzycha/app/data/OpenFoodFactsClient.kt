@@ -16,7 +16,8 @@ import java.net.URLEncoder
  * Search is explicit (button press), never per keystroke, to respect API rate limits.
  */
 object OpenFoodFactsClient {
-    private const val ENDPOINT = "https://world.openfoodfacts.org/cgi/search.pl"
+    // Use the documented Open Food Facts v2 search endpoint instead of the legacy CGI route.
+    private const val ENDPOINT = "https://world.openfoodfacts.org/api/v2/search"
     private const val USER_AGENT = "MichaKrzycha Android nutrition tracker"
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
     private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
@@ -28,7 +29,7 @@ object OpenFoodFactsClient {
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
-        val url = URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=$safeLimit&fields=$fields")
+        val url = URL("$ENDPOINT?search_terms=$encoded&page=1&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
             try {
