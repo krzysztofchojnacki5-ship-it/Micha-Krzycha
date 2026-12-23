@@ -2392,27 +2392,18 @@ private fun FoodCatalog(
             return@LaunchedEffect
         }
 
-        // Barcode lookup checks the indexed local SQLite database first. Only a miss
-        // falls through to the exact Open Food Facts barcode endpoint.
+        // Barcode scans always query Open Food Facts first. The local SQLite catalogue
+        // is a fallback only when OFF reports no product or the network request fails.
         val barcode = if (query.all { it.isDigit() || it.isWhitespace() || it in "-_." }) {
             FoodBarcodeValidator.normalize(query)
         } else null
-        if (barcode != null) {
-            val localProduct = withContext(Dispatchers.IO) { database.findProductByBarcode(barcode) }
-            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(submittedSearch) != query) return@LaunchedEffect
-            if (localProduct != null) {
-                onlineSearchTerm = query
-                onlineProducts = emptyList()
-                message = "Znaleziono produkt w lokalnej bazie telefonu."
-                onlineLoading = false
-                return@LaunchedEffect
-            }
-        }
 
         val cacheKey = barcode?.let { "ean:$it" } ?: query
         val cached = FoodSearchCache.get(cacheKey)
         onlineSearchTerm = query
-        if (cached != null) {
+        // Text searches may use cache immediately. Barcode scans deliberately bypass it
+        // so each scan checks the live Open Food Facts record first.
+        if (barcode == null && cached != null) {
             onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             if (cached.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
@@ -2425,10 +2416,18 @@ private fun FoodCatalog(
             return@LaunchedEffect
         }
         onlineLoading = true
-        message = null
+        message = if (barcode != null) "Szukam kodu bezpośrednio w Open Food Facts…" else null
+        var usedLocalBarcodeFallback = false
         try {
             val results = if (barcode != null) {
-                listOfNotNull(OpenFoodFactsClient.lookupBarcode(barcode))
+                val remoteProduct = OpenFoodFactsClient.lookupBarcode(barcode)
+                if (remoteProduct != null) {
+                    listOf(remoteProduct)
+                } else {
+                    val localProduct = withContext(Dispatchers.IO) { database.findProductByBarcode(barcode) }
+                    usedLocalBarcodeFallback = localProduct != null
+                    listOfNotNull(localProduct)
+                }
             } else {
                 OpenFoodFactsClient.search(query)
             }
@@ -2441,17 +2440,32 @@ private fun FoodCatalog(
                 }
                 if ((imported?.inserted ?: 0) > 0) onProductsChanged()
             }
-            if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+            if (usedLocalBarcodeFallback) {
+                message = "Nie znaleziono kodu w Open Food Facts. Pokazuję produkt z lokalnej bazy telefonu."
+            } else if (results.isEmpty()) {
+                message = if (barcode != null) "Nie znaleziono tego kodu w Open Food Facts ani w lokalnej bazie telefonu."
+                    else "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             if (requestId == onlineRequestId) {
-                val staleResults = FoodSearchCache.getStale(cacheKey)
-                if (!staleResults.isNullOrEmpty()) {
-                    onlineProducts = FoodProductSearchRanking.rank(staleResults, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
-                    message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
-                } else {
-                    message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                val localBarcodeFallback = barcode?.let {
+                    withContext(Dispatchers.IO) { database.findProductByBarcode(it) }
+                }
+                val staleResults = if (localBarcodeFallback == null) FoodSearchCache.getStale(cacheKey) else null
+                when {
+                    localBarcodeFallback != null -> {
+                        onlineProducts = listOf(localBarcodeFallback)
+                        message = "Nie udało się połączyć z Open Food Facts. Pokazuję produkt z lokalnej bazy."
+                    }
+                    !staleResults.isNullOrEmpty() -> {
+                        onlineProducts = FoodProductSearchRanking.rank(staleResults, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
+                        message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
+                    }
+                    else -> {
+                        message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                    }
                 }
             }
         } finally {
@@ -3382,7 +3396,7 @@ private fun FoodCatalog(
                                 sortMode = "NAME"
                                 onlineProducts = emptyList()
                                 onlineSearchTerm = null
-                                message = "Odczytano kod. Sprawdzam najpierw lokalną bazę, a potem bazę online…"
+                                message = "Odczytano kod. Szukam bezpośrednio w Open Food Facts…"
                                 searchRetryNonce++
                             }
                         }
@@ -3413,14 +3427,14 @@ private fun FoodCatalog(
                             sortMode = "NAME"
                             onlineProducts = emptyList()
                             onlineSearchTerm = null
-                            message = "Sprawdzam kod w lokalnej bazie, a następnie online…"
+                            message = "Szukam kodu bezpośrednio w Open Food Facts…"
                             searchRetryNonce++
                         }
                     },
                     enabled = FoodBarcodeValidator.normalize(barcodeQuery) != null
                 ) { Text("Szukaj") }
             }
-            Text("Wyniki lokalne i online uruchamiają się razem po zatwierdzeniu nazwy. Kody kreskowe są sprawdzane najpierw lokalnie, a potem online.", color = Pale, fontSize = 10.sp)
+            Text("Wyszukiwanie nazwy uruchamia się po zatwierdzeniu. Po skanowaniu kod jest sprawdzany najpierw w Open Food Facts, a lokalna baza służy jako zapasowa.", color = Pale, fontSize = 10.sp)
             if (onlineLoading) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Mint, strokeWidth = 2.dp)
