@@ -64,6 +64,9 @@ object FoodProductSearchRanking {
             .filter { it.second > 0 }
             .sortedWith(
                 compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
+                    // When relevance is equal, prefer concise names with fewer unrelated tokens.
+                    .thenBy { normalize(it.first.name).split(' ').size }
+                    .thenBy { normalize(it.first.name).length }
                     .thenByDescending { it.first.nutrientProfile.availableNutrientCount }
                     .thenByDescending { !it.first.barcode.isNullOrBlank() }
                     .thenBy { it.third }
