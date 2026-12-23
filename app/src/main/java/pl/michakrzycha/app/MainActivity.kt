@@ -1336,15 +1336,15 @@ private fun BodyWeightCard(
                 enabled = editingWeightId == null,
                 singleLine = true
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf(
-                    "Dziś" to today,
-                    "Wczoraj" to today.minusDays(1),
-                    "7 dni" to today.minusDays(7),
-                    "30 dni" to today.minusDays(30)
-                ).forEach { (label, date) ->
-                    OutlinedButton(onClick = { dateInput = date.toString() }, enabled = editingWeightId == null, modifier = Modifier.weight(1f)) {
-                        Text(label, fontSize = 9.sp)
+            listOf(
+                listOf("Dziś" to today, "Wczoraj" to today.minusDays(1), "7 dni" to today.minusDays(7)),
+                listOf("14 dni" to today.minusDays(14), "30 dni" to today.minusDays(30), "90 dni" to today.minusDays(90))
+            ).forEach { dateRow ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    dateRow.forEach { (label, date) ->
+                        OutlinedButton(onClick = { dateInput = date.toString() }, enabled = editingWeightId == null, modifier = Modifier.weight(1f)) {
+                            Text(label, fontSize = 9.sp)
+                        }
                     }
                 }
             }
@@ -1503,7 +1503,12 @@ private fun BodyWeightCard(
             recent.forEach { entry ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("${entry.date} · ${String.format(java.util.Locale.US, "%.2f", entry.weightKg)} kg", color = Color.White, fontSize = 12.sp)
+                        val dateLabel = when (entry.date) {
+                            today -> "Dziś"
+                            today.minusDays(1) -> "Wczoraj"
+                            else -> entry.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                        }
+                        Text("$dateLabel · ${String.format(java.util.Locale.US, "%.2f", entry.weightKg)} kg", color = Color.White, fontSize = 12.sp)
                         if (editingWeightId == entry.id) Text("Aktualnie edytujesz ten pomiar", color = Mint, fontSize = 9.sp)
                     }
                     TextButton(onClick = {
