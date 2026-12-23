@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
@@ -59,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DraftMealOperations
@@ -2066,6 +2068,7 @@ private fun FoodCatalog(
     onAddMeal: suspend (List<FoodEntry>) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
+    var submittedSearch by rememberSaveable { mutableStateOf("") }
     var searchSuggestionsDismissed by remember { mutableStateOf(false) }
     var showSandwichAddOns by remember { mutableStateOf(false) }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
@@ -2216,9 +2219,7 @@ private fun FoodCatalog(
     var onlineLoading by remember { mutableStateOf(false) }
     var onlineRequestId by remember { mutableIntStateOf(0) }
     var searchRetryNonce by remember { mutableIntStateOf(0) }
-    var autoOnlineSearch by rememberSaveable { mutableStateOf(false) }
     var barcodeQuery by remember { mutableStateOf("") }
-    var barcodeLoading by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("NAME") }
     var basisFilter by remember { mutableStateOf("ALL") }
@@ -2248,7 +2249,7 @@ private fun FoodCatalog(
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
     var productDisplayLimit by rememberSaveable { mutableIntStateOf(40) }
     val productsForDisplay = visibleProducts.filter {
-        search.isBlank() || !ProductSearchPolicy.shouldRunLocalSearch(search)
+        submittedSearch.isBlank() || !ProductSearchPolicy.shouldRunLocalSearch(submittedSearch)
     }
     val displayedProducts = productsForDisplay.take(productDisplayLimit)
     LaunchedEffect(database) {
@@ -2377,32 +2378,37 @@ private fun FoodCatalog(
         }
     }
 
-    LaunchedEffect(search, autoOnlineSearch, searchRetryNonce) {
+    LaunchedEffect(submittedSearch, searchRetryNonce) {
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
-        val query = ProductSearchPolicy.normalizedQuery(search)
-        message = null
+        val query = ProductSearchPolicy.normalizedQuery(submittedSearch)
         if (!ProductSearchPolicy.shouldRunOnlineSearch(query)) {
-            // Keep the last completed result set visible while the user is still typing.
-            // Clearing the field explicitly clears it; a short partial query does not.
             if (query.isBlank()) {
                 onlineProducts = emptyList()
                 onlineSearchTerm = null
+                message = null
             }
             onlineLoading = false
             return@LaunchedEffect
         }
-        if (!autoOnlineSearch) {
-            onlineLoading = false
-            return@LaunchedEffect
-        }
-        delay(ProductSearchPolicy.ONLINE_DEBOUNCE_MS)
-        if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@LaunchedEffect
-        // A manually entered EAN/UPC must use the dedicated exact barcode endpoint,
-        // not a text search that can return unrelated products with similar digits.
+
+        // Barcode lookup checks the indexed local SQLite database first. Only a miss
+        // falls through to the exact Open Food Facts barcode endpoint.
         val barcode = if (query.all { it.isDigit() || it.isWhitespace() || it in "-_." }) {
             FoodBarcodeValidator.normalize(query)
         } else null
+        if (barcode != null) {
+            val localProduct = withContext(Dispatchers.IO) { database.findProductByBarcode(barcode) }
+            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(submittedSearch) != query) return@LaunchedEffect
+            if (localProduct != null) {
+                onlineSearchTerm = query
+                onlineProducts = emptyList()
+                message = "Znaleziono produkt w lokalnej bazie telefonu."
+                onlineLoading = false
+                return@LaunchedEffect
+            }
+        }
+
         val cacheKey = barcode?.let { "ean:$it" } ?: query
         val cached = FoodSearchCache.get(cacheKey)
         onlineSearchTerm = query
@@ -2419,8 +2425,6 @@ private fun FoodCatalog(
             return@LaunchedEffect
         }
         onlineLoading = true
-        // Do not blank the previous result list during the debounce/network round-trip.
-        // Its query label remains visible until fresh results replace it.
         message = null
         try {
             val results = if (barcode != null) {
@@ -2428,14 +2432,14 @@ private fun FoodCatalog(
             } else {
                 OpenFoodFactsClient.search(query)
             }
-            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@LaunchedEffect
+            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(submittedSearch) != query) return@LaunchedEffect
             onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             FoodSearchCache.put(cacheKey, results)
             if (results.isNotEmpty()) {
                 val imported = withContext(Dispatchers.IO) {
                     runCatching { database.importProducts(results, updateExisting = false) }.getOrNull()
                 }
-                if (imported?.inserted ?: 0 > 0) onProductsChanged()
+                if ((imported?.inserted ?: 0) > 0) onProductsChanged()
             }
             if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
         } catch (error: CancellationException) {
@@ -2454,10 +2458,8 @@ private fun FoodCatalog(
             if (requestId == onlineRequestId) onlineLoading = false
         }
     }
-    LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts, suggestedProducts) {
-        // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
-        val normalizedSearch = ProductSearchPolicy.normalizedQuery(search)
-        if (normalizedSearch.isNotBlank()) delay(ProductSearchPolicy.LOCAL_DEBOUNCE_MS)
+    LaunchedEffect(products, submittedSearch, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts, suggestedProducts) {
+        val normalizedSearch = ProductSearchPolicy.normalizedQuery(submittedSearch)
         val favoriteIds = if (favoritesOnly) withContext(Dispatchers.IO) {
             database.getFavoriteProductIds()
         } else emptySet()
@@ -2473,7 +2475,7 @@ private fun FoodCatalog(
             } else if (normalizedSearch.isNotBlank() && !ProductSearchPolicy.shouldRunLocalSearch(normalizedSearch)) {
                 // Do not rank the full catalogue for a one-character query.
                 emptyList()
-            } else if (search.isBlank() && !showAllProducts) {
+            } else if (submittedSearch.isBlank() && !showAllProducts) {
                 suggestedProducts.take(12).filter { product ->
                     (!favoritesOnly || product.id in favoriteIds) &&
                         (basisFilter == "ALL" || product.nutritionBasis.name == basisFilter)
@@ -2497,7 +2499,7 @@ private fun FoodCatalog(
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Baza produktów", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Wyszukaj produkt lokalnie lub online", color = Pale, fontSize = 11.sp)
+            Text("Wpisz pełną nazwę i naciśnij Enter lub Szukaj. Wyszukiwanie nie uruchamia się podczas pisania.", color = Pale, fontSize = 11.sp)
             if (showSandwichAddOns && selectedMeal == MealType.BREAKFAST) {
                 Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2525,6 +2527,7 @@ private fun FoodCatalog(
                 }
             }
             Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = search,
                 onValueChange = {
@@ -2547,21 +2550,42 @@ private fun FoodCatalog(
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
                     if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; searchSuggestionsDismissed = false; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
+                        TextButton(onClick = { search = ""; submittedSearch = ""; searchSuggestionsDismissed = false; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    val query = ProductSearchPolicy.normalizedQuery(search)
+                    if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH) {
+                        submittedSearch = query
+                        searchSuggestionsDismissed = false
+                        searchRetryNonce++
+                    }
+                })
             )
-            if (ProductSearchPolicy.shouldRunLocalSearch(search)) {
+            Button(
+                onClick = {
+                    val query = ProductSearchPolicy.normalizedQuery(search)
+                    if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH) {
+                        submittedSearch = query
+                        searchSuggestionsDismissed = false
+                        searchRetryNonce++
+                    }
+                },
+                enabled = ProductSearchPolicy.normalizedQuery(search).length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH
+            ) { Text("Szukaj") }
+            }
+            if (ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) && submittedSearch == ProductSearchPolicy.normalizedQuery(search)) {
                 if (onlineSearchTerm != null && onlineSearchTerm != ProductSearchPolicy.normalizedQuery(search)) {
                     Text("Wyniki online dla poprzedniej frazy: ${onlineSearchTerm}", color = Pale, fontSize = 10.sp)
                 }
                 when {
                     onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == search.trim() && visibleOnlineProducts.isNotEmpty() ->
+                    onlineSearchTerm == submittedSearch && visibleOnlineProducts.isNotEmpty() ->
                         Text("Znaleziono ${visibleOnlineProducts.size} produktów online", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == search.trim() && message != null -> {
+                    onlineSearchTerm == submittedSearch && message != null -> {
                         Text(message.orEmpty(), color = Pale, fontSize = 11.sp)
                         TextButton(onClick = { searchRetryNonce++ }) {
                             Text("Spróbuj ponownie", color = Mint, fontSize = 11.sp)
@@ -2571,7 +2595,9 @@ private fun FoodCatalog(
                 }
             }
             DropdownMenu(
-                expanded = ProductSearchPolicy.shouldRunLocalSearch(search) && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
+                expanded = ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) &&
+                    submittedSearch == ProductSearchPolicy.normalizedQuery(search) &&
+                    !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
                 onDismissRequest = { searchSuggestionsDismissed = true },
                 modifier = Modifier.heightIn(max = 320.dp),
                 containerColor = ForestCard
@@ -3390,8 +3416,8 @@ private fun FoodCatalog(
                         .addOnFailureListener { error -> message = error.message ?: "Nie udało się uruchomić skanera." }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !barcodeLoading
-            ) { Text(if (barcodeLoading) "Szukam kodu…" else "▦ Skanuj kod kreskowy aparatem") }
+                enabled = !onlineLoading
+            ) { Text(if (onlineLoading) "Szukam kodu…" else "▦ Skanuj kod kreskowy aparatem") }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     barcodeQuery, { barcodeQuery = it.filter(Char::isDigit).take(14) },
@@ -3446,54 +3472,7 @@ private fun FoodCatalog(
                     enabled = !barcodeLoading && FoodBarcodeValidator.normalize(barcodeQuery) != null
                 ) { Text("Szukaj") }
             }
-            OutlinedButton(
-                onClick = { autoOnlineSearch = !autoOnlineSearch },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (autoOnlineSearch) "✓ Automatyczne wyszukiwanie online · aktywne" else "Włącz automatyczne wyszukiwanie online") }
-            Text(if (autoOnlineSearch) "Automatyczne wyszukiwanie ruszy po wpisaniu co najmniej 4 znaków i 2 sekundach przerwy w pisaniu. Wyniki są buforowane." else "Wyszukiwanie online uruchamiasz ręcznie przyciskiem poniżej.", color = Pale, fontSize = 10.sp)
-            Button(
-                onClick = {
-                    val query = search.trim()
-                    val requestId = onlineRequestId + 1
-                    onlineRequestId = requestId
-                    scope.launch {
-                        onlineSearchTerm = query
-                        message = null
-                        val cached = FoodSearchCache.get(query)
-                        if (cached != null) {
-                            onlineProducts = cached
-                            message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
-                            onlineLoading = false
-                            return@launch
-                        }
-                        onlineLoading = true
-                        onlineProducts = emptyList()
-                        try {
-                            val results = OpenFoodFactsClient.search(query)
-                            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(search) != query) return@launch
-                            onlineProducts = FoodProductSearchRanking.rank(results, query)
-                            FoodSearchCache.put(query, results)
-                            if (results.isEmpty()) message = "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            if (requestId == onlineRequestId) {
-                                val staleResults = FoodSearchCache.getStale(query)
-                                if (!staleResults.isNullOrEmpty()) {
-                                    onlineProducts = staleResults
-                                    message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
-                                } else {
-                                    message = error.message ?: "Nie udało się połączyć z bazą produktów."
-                                }
-                            }
-                        } finally {
-                            if (requestId == onlineRequestId) onlineLoading = false
-                        }
-                    }
-                },
-                enabled = !onlineLoading && search.trim().length >= 2,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (onlineLoading) "Szukam online…" else "🌐 Szukaj w bazie online") }
+            Text("Wyniki lokalne i online uruchamiają się razem po zatwierdzeniu nazwy. Kody kreskowe są sprawdzane najpierw lokalnie, a potem online.", color = Pale, fontSize = 10.sp)
             if (onlineLoading) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Mint, strokeWidth = 2.dp)
