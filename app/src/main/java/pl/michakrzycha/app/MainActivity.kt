@@ -1877,7 +1877,7 @@ private fun NutritionHistoryCard(
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
                             val historyRows = grouped.flatMap { (date, rows) -> rows.map { date to it } }
-                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10, daysInRange = days)
+                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10, daysInRange = days, throughDate = through)
                             if (requestId == productSearchRequestId) {
                                 productResults = results
                                 if (results.isEmpty()) productSearchMessage = "Brak pasujących produktów w okresie ${from} – ${through}."
@@ -1918,6 +1918,10 @@ private fun NutritionHistoryCard(
                     )
                     Text(
                         "Używany w ${item.daysUsed}/${days} dni (${item.usagePercentOfRange}%) · okres: ${item.firstUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}–${item.lastUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}",
+                        color = Pale, fontSize = 10.sp
+                    )
+                    Text(
+                        "Ostatnio: ${if (item.daysSinceLastUsed == 0) "dziś" else "${item.daysSinceLastUsed} dni temu"} · średni odstęp: ${formatAmount(item.averageDaysBetweenUses)} dni · najdłuższa przerwa: ${item.longestGapBetweenUses} dni",
                         color = Pale, fontSize = 10.sp
                     )
                 }
