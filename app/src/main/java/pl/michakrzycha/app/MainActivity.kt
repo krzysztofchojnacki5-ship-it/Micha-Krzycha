@@ -2537,12 +2537,13 @@ private fun FoodCatalog(
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = search,
                 onValueChange = {
-                    search = it.take(100)
+                    search = it.take(ProductSearchPolicy.MAX_QUERY_LENGTH)
+                    showLocalSearchSuggestions = true
                     if (ProductSearchPolicy.normalizedQuery(it) != submittedSearch) {
                         onlineProducts = emptyList()
                         onlineSearchTerm = null
@@ -2566,7 +2567,17 @@ private fun FoodCatalog(
                 leadingIcon = { Text("⌕", color = Mint, fontSize = 22.sp) },
                 trailingIcon = {
                     if (search.isNotBlank()) {
-                        TextButton(onClick = { search = ""; submittedSearch = ""; searchSuggestionsDismissed = false; suggestedIngredientName = null; onlineProducts = emptyList(); onlineSearchTerm = null; message = null }) { Text("Wyczyść") }
+                        TextButton(onClick = {
+                            search = ""
+                            submittedSearch = ""
+                            showLocalSearchSuggestions = true
+                            searchSuggestionsDismissed = false
+                            suggestedIngredientName = null
+                            onlineProducts = emptyList()
+                            onlineSearchTerm = null
+                            onlineLoading = false
+                            message = null
+                        }) { Text("Wyczyść") }
                     }
                 },
                 modifier = Modifier.weight(1f),
@@ -2586,7 +2597,7 @@ private fun FoodCatalog(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
                     val query = ProductSearchPolicy.normalizedQuery(search)
-                    if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH) {
+                    if (ProductSearchPolicy.shouldRunLocalSearch(query)) {
                         submittedSearch = query
                         showLocalSearchSuggestions = true
                         searchSuggestionsDismissed = false
@@ -2598,19 +2609,19 @@ private fun FoodCatalog(
             Button(
                 onClick = {
                     val query = ProductSearchPolicy.normalizedQuery(search)
-                    if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH && !onlineLoading) {
+                    if (ProductSearchPolicy.shouldRunOnlineSearch(query) && !onlineLoading) {
                         submittedSearch = query
                         showLocalSearchSuggestions = false
                         searchSuggestionsDismissed = true
                         searchRetryNonce++
                     }
                 },
-                enabled = ProductSearchPolicy.normalizedQuery(search).length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH && !onlineLoading,
+                enabled = ProductSearchPolicy.shouldRunOnlineSearch(search) && !onlineLoading,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (onlineLoading) "Łączenie z Open Food Facts…" else "🌐 Szukaj online w Open Food Facts")
             }
-            if (ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) && submittedSearch == ProductSearchPolicy.normalizedQuery(search)) {
+            if (ProductSearchPolicy.shouldRunOnlineSearch(submittedSearch) && submittedSearch == ProductSearchPolicy.normalizedQuery(search)) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1D3329)),
                     shape = RoundedCornerShape(10.dp),
@@ -2635,7 +2646,7 @@ private fun FoodCatalog(
                                     Text("↻ Ponów wyszukiwanie online", color = Mint, fontSize = 11.sp)
                                 }
                             }
-                            else -> Text("Naciśnij „Szukaj online”, aby pobrać aktualne wyniki z Open Food Facts.", color = Pale, fontSize = 10.sp)
+                            else -> Text("Wpisz co najmniej ${ProductSearchPolicy.MIN_ONLINE_QUERY_LENGTH} znaki i wybierz „Szukaj online”.", color = Pale, fontSize = 10.sp)
                         }
                     }
                 }
