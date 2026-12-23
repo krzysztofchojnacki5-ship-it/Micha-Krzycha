@@ -188,6 +188,20 @@ object FoodProductSearchRanking {
         return score
     }
 
+    /** Rewards a complete phrase in metadata without letting loose token matches dominate. */
+    private fun metadataPhraseScore(query: String, field: String, brandField: Boolean): Int {
+        if (query.isBlank() || field.isBlank()) return 0
+        val boundaryPhrase = " $field "
+        val paddedQuery = " $query "
+        return when {
+            field == query -> 0 // Exact metadata matches already have their dedicated score.
+            field.startsWith(query) -> if (brandField) 115 else 65
+            boundaryPhrase.contains(paddedQuery) -> if (brandField) 90 else 45
+            query.startsWith("$field ") -> if (brandField) 35 else 18
+            else -> 0
+        }
+    }
+
     private fun score(
         query: String,
         terms: List<String>,
@@ -281,6 +295,9 @@ object FoodProductSearchRanking {
         score += metadataFuzzyMatches * 10
         if (brand == query) score += 90
         if (retailer == query) score += 35
+        // Match complete brand/store phrases such as multi-word brand and retailer names.
+        score += metadataPhraseScore(query, brand, brandField = true)
+        score += metadataPhraseScore(query, retailer, brandField = false)
 
         // Avoid promoting a long, noisy title when a shorter title matches equally well.
         if (nameWords.size > terms.size + 3) score -= (nameWords.size - terms.size - 3) * 12
@@ -288,6 +305,11 @@ object FoodProductSearchRanking {
         // Normalize kg/g and l/ml so equivalent quantities rank together.
         if (hasMatchingPackageSize) score += 300
         if (hasConflictingPackageSize) score -= 340
+
+        if (terms.size > 1 && nameCoverage == 0 && totalCoverage < terms.size) {
+            // Avoid filling multi-word searches with records matching only fragments in metadata.
+            score -= (terms.size - totalCoverage) * 90
+        }
 
         if (terms.size > 1 && totalCoverage < terms.size) {
             // Multi-word searches should not fill the list with products matching only
