@@ -251,12 +251,10 @@ object OpenFoodFactsClient {
         val nameTokens = FoodProductSearchRanking.normalize(name).split(' ').filter(String::isNotBlank)
         val quantityTokens = FoodProductSearchRanking.normalize(quantity).split(' ').filter(String::isNotBlank)
         val quantityAlreadyInName = quantityTokens.isNotEmpty() &&
-            nameTokens.windowedOrEmpty(quantityTokens.size).any { it == quantityTokens }
+            quantityTokens.size <= nameTokens.size &&
+            nameTokens.windowed(quantityTokens.size).any { it == quantityTokens }
         return if (quantityAlreadyInName) name else "$name · $quantity"
     }
-
-    private fun <T> List<T>.windowedOrEmpty(size: Int): List<List<T>> =
-        if (size <= 0 || size > this.size) emptyList() else windowed(size)
 
     private fun parseSearchResponse(body: String): List<FoodProduct> {
         if (body.isBlank()) {
