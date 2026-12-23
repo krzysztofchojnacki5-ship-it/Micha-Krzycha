@@ -1810,7 +1810,7 @@ private fun FoodCatalog(
     }
     LaunchedEffect(database, historyRefresh) {
         val through = LocalDate.now()
-        val from = through.minusDays(29)
+        val from = through.minusDays((PopularMealTemplateRanker.HISTORY_WINDOW_DAYS - 1).toLong())
         try {
             val journal = withContext(Dispatchers.IO) {
                 database.getEntriesBetweenDates(from.toString(), through.toString())
