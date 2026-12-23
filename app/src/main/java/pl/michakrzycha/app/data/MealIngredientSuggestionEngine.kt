@@ -229,8 +229,11 @@ object MealIngredientSuggestionEngine {
                 "potatoes_with_pork",
                 "rice_with_chicken",
                 "pasta_with_chicken",
-                "oatmeal_banana_skyr",
-                "quark_banana_bowl"
+                "scrambled_eggs_butter",
+                "roll_with_cheese_ham_and_vegetables",
+                "cottage_cheese_sandwich",
+                "fried_egg_butter",
+                "tuna_salad"
             )
             return templates.filter { it.id in allowedIds }
         }
