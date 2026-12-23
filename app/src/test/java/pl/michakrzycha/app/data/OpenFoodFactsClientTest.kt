@@ -6,6 +6,19 @@ import org.junit.Test
 
 class OpenFoodFactsClientTest {
     @Test
+    fun buildsFullTextSearchAgainstSupportedLegacyEndpoint() {
+        val url = OpenFoodFactsClient.buildSearchUrl("mleko", 12)
+        assertEquals("world.openfoodfacts.org", url.host)
+        assertEquals("/cgi/search.pl", url.path)
+        val query = url.query
+        assertEquals(true, query.contains("search_terms=mleko"))
+        assertEquals(true, query.contains("search_simple=1"))
+        assertEquals(true, query.contains("action=process"))
+        assertEquals(true, query.contains("json=1"))
+        assertEquals(true, query.contains("page_size=12"))
+    }
+
+    @Test
     fun keepsProductNameAndSeparatesBrandAndSourceRetailer() {
         val root = JSONObject(
             """{"products":[{"code":"5901234123457","product_name":"Jogurt naturalny","brands":"Pilos","stores":"Lidl","nutriments":{"energy-kcal_100g":96,"proteins_100g":4.2,"fat_100g":3.1,"carbohydrates_100g":12.0}}]}"""
