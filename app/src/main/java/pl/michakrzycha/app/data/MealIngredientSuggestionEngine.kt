@@ -111,7 +111,7 @@ object MealIngredientSuggestionEngine {
             aliases = setOf("schab z ziemniakami", "ziemniaki i schab"),
             ingredients = listOf(
                 item("Ziemniaki", 250.0, "dodatek skrobiowy"),
-                item("Schab wieprzowy", 160.0, "mięso — masa surowa"),
+                item("Schab wieprzowy surowy", 160.0, "mięso — masa surowa"),
                 item("Olej rzepakowy", 5.0, "smażenie"),
                 item("Surówka", 100.0, "warzywa")
             )
@@ -278,8 +278,15 @@ object MealIngredientSuggestionEngine {
         val ingredient = normalize(ingredientName)
         // Avoid dangerous near-matches: plain butter must not resolve to peanut butter,
         // and chicken breast must not resolve to a stock cube or a ready-made sauce.
-        if (ingredient == "maslo" && "orzechowe" in productTokens) return false
+        if (ingredient.startsWith("maslo") && "orzechowe" in productTokens) return false
         if (ingredient.contains("kurczaka") && productTokens.any { it in setOf("kostka", "bulion", "sos") }) return false
+        val cookedTerms = setOf("gotowane", "gotowany", "smazone", "smazona", "smazony", "pieczone", "pieczona", "pieczony", "grillowane", "grillowana", "grillowany")
+        if (ingredient.startsWith("jajko cale surowe") && productTokens.any { it in cookedTerms }) return false
+        if (ingredient.startsWith("schab wieprzowy surowy") && productTokens.any { it in cookedTerms }) return false
+        if (ingredient.contains("bez panierki") && productTokens.any { it in setOf("panierka", "panierowany", "panierowana", "bulka", "tarta") }) return false
+        if (ingredient.contains("bez tluszczu") && productTokens.any { it in setOf("maslo", "olej", "oliwa") }) return false
+        if (ingredient.startsWith("tunczyk w sosie wlasnym") && productTokens.any { it in setOf("olej", "olejowy", "olejowym") }) return false
+        if (ingredient.startsWith("serek wiejski") && productTokens.any { it in setOf("smakowy", "owocowy", "waniliowy", "czekoladowy") }) return false
         if (ingredient == "bialko wpc 80" && productTokens.any {
                 it in setOf("smak", "smakowy", "wanilia", "waniliowy", "truskawkowy", "czekoladowy", "slodzony")
             }) return false
@@ -298,8 +305,17 @@ object MealIngredientSuggestionEngine {
     /** Search alternatives for common catalogue naming differences; no fuzzy guessing. */
     fun searchTermsForIngredient(name: String): List<String> {
         val normalized = normalize(name)
-        val alternatives = when (normalized) {
-            "jajko" -> listOf("jajko", "jaja")
+        val alternatives = when {
+            normalized.startsWith("jajko cale surowe") -> listOf("jajko", "jaja")
+            normalized.startsWith("maslo") -> listOf("maslo")
+            normalized.startsWith("chleb pszenny") -> listOf("chleb pszenny", "chleb")
+            normalized.startsWith("bulka pszenna") -> listOf("bulka pszenna", "bulka")
+            normalized.startsWith("ser zolty typu") -> listOf("ser zolty", "ser gouda", "gouda", "ser edamski")
+            normalized.startsWith("szynka wieprzowa gotowana") -> listOf("szynka wieprzowa gotowana", "szynka gotowana", "szynka")
+            normalized.startsWith("tunczyk w sosie wlasnym") -> listOf("tunczyk w sosie wlasnym", "tunczyk w wodzie")
+            normalized.startsWith("piers z kurczaka smazona bez panierki") -> listOf("piers z kurczaka smazona bez panierki", "filet z kurczaka smazony bez panierki")
+            normalized.startsWith("schab wieprzowy surowy") -> listOf("schab wieprzowy surowy", "schab wieprzowy")
+            normalized == "jajko" -> listOf("jajko", "jaja")
             "ser zolty" -> listOf("ser zolty", "ser gouda", "ser edamski")
             "piers z kurczaka" -> listOf("piers z kurczaka", "filet z kurczaka")
             "bulka tarta" -> listOf("bulka tarta", "tarta bulka")
