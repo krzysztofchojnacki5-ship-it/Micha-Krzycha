@@ -62,6 +62,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DraftMealOperations
+import pl.michakrzycha.app.data.HistoryProductSummary
+import pl.michakrzycha.app.data.HistoryProductSummaryCalculator
 import pl.michakrzycha.app.data.MealServingScaler
 import pl.michakrzycha.app.data.QuickAddAmountResolver
 import pl.michakrzycha.app.data.QuickAmountPresetCatalog
