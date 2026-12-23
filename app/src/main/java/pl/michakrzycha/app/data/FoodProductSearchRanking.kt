@@ -286,8 +286,11 @@ object FoodProductSearchRanking {
         if (startsWithAllNameTerms) score += 260
         if (brand == query) score += 220
         if (brand.isNotBlank() && nameWords.any { it in terms } && brandWords.any { it in terms }) score += 150
-        if (terms.isNotEmpty() && nameCoverage == terms.size) score += 360
-        if (terms.isNotEmpty() && totalCoverage == terms.size) score += 100
+        // Full-name coverage is valuable for multi-word queries. For a single
+        // token, a loose name prefix (e.g. "Pilosowy" for "Pilos") must not
+        // outrank an exact brand or retailer metadata match.
+        if (terms.size > 1 && nameCoverage == terms.size) score += 360
+        if (terms.size > 1 && totalCoverage == terms.size) score += 100
 
         // Brand/store matches help identify a product but cannot outrank a clear name match.
         score += metadataExactMatches * 65
@@ -306,15 +309,10 @@ object FoodProductSearchRanking {
         if (hasMatchingPackageSize) score += 300
         if (hasConflictingPackageSize) score -= 340
 
-        if (terms.size > 1 && nameCoverage == 0 && totalCoverage < terms.size) {
-            // Avoid filling multi-word searches with records matching only fragments in metadata.
-            score -= (terms.size - totalCoverage) * 90
-        }
-
         if (terms.size > 1 && totalCoverage < terms.size) {
-            // Multi-word searches should not fill the list with products matching only
-            // one incidental word; retain partial matches only when their name is strong.
-            score -= (terms.size - totalCoverage) * 180
+            // Apply one bounded partial-coverage penalty. A second overlapping
+            // penalty used to erase legitimate partial matches from the result list.
+            score -= (terms.size - totalCoverage) * 90
         }
         return score
     }
