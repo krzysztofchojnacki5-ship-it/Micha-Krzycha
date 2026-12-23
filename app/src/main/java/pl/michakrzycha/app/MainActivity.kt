@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.michakrzycha.app.data.DraftMealOperations
+import pl.michakrzycha.app.data.MealServingScaler
 import pl.michakrzycha.app.data.QuickAddAmountResolver
 import pl.michakrzycha.app.data.QuickAmountPresetCatalog
 import pl.michakrzycha.app.data.QuickProductSuggestionPolicy
@@ -1792,6 +1793,7 @@ private fun FoodCatalog(
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
     var suggestedIngredientName by remember { mutableStateOf<String?>(null) }
     var suggestionServings by rememberSaveable { mutableIntStateOf(1) }
+    var servingScaleMessage by remember { mutableStateOf<String?>(null) }
     var skippedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var completedSuggestedIngredients by remember { mutableStateOf<Set<String>>(emptySet()) }
     var draftMealEntries by remember { mutableStateOf<List<FoodEntry>>(emptyList()) }
@@ -1899,17 +1901,20 @@ private fun FoodCatalog(
         }
     }
     fun changeSuggestionServings(nextServings: Int) {
-        val next = nextServings.coerceIn(1, 20)
-        val current = suggestionServings
-        if (next == current) return
-        val factor = next.toDouble() / current.toDouble()
-        val scaled = draftMealEntries.map { entry ->
-            val nextAmount = entry.amountGrams * factor
-            if (!nextAmount.isFinite() || nextAmount !in 0.000001..100000.0) return
-            entry.copy(amountGrams = nextAmount)
+        val scaledAmounts = MealServingScaler.scale(
+            amounts = draftMealEntries.map { it.amountGrams },
+            currentServings = suggestionServings,
+            nextServings = nextServings
+        )
+        if (scaledAmounts == null) {
+            servingScaleMessage = "Nie można bezpiecznie przeliczyć porcji. Skład dania pozostał bez zmian."
+            return
         }
-        draftMealEntries = scaled
-        suggestionServings = next
+        draftMealEntries = draftMealEntries.mapIndexed { index, entry ->
+            entry.copy(amountGrams = scaledAmounts[index])
+        }
+        suggestionServings = nextServings
+        servingScaleMessage = null
     }
     var onlineProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     var onlineSearchTerm by remember { mutableStateOf<String?>(null) }
@@ -2299,6 +2304,7 @@ private fun FoodCatalog(
                         OutlinedButton(onClick = { changeSuggestionServings(suggestionServings + 1) }, enabled = suggestionServings < 20) { Text("+") }
                     }
                     Text("Zmiana liczby porcji proporcjonalnie przelicza już dodane składniki. Każdą ilość możesz też poprawić ręcznie.", color = Pale, fontSize = 10.sp)
+                    servingScaleMessage?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp) }
                     val scaledIngredients = MealIngredientSuggestionEngine.scaledIngredients(template.title, suggestionServings)
                     val ingredientNames = scaledIngredients.map { it.ingredientName }
                     val progress = MealIngredientProgress.summarize(
