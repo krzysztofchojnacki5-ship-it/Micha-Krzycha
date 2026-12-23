@@ -366,6 +366,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     }
 
     var selectedTab by rememberSaveable { mutableStateOf("DZIENNIK") }
+    val tabContentScrollState = rememberScrollState()
+    LaunchedEffect(selectedTab) { tabContentScrollState.scrollTo(0) }
 
     LaunchedEffect(foodAddFeedback) {
         if (foodAddFeedback != null) {
@@ -484,7 +486,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 Text(tabDescriptions[selectedTab].orEmpty(), color = Pale, fontSize = 11.sp)
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(tabContentScrollState), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             when (selectedTab) {
                 "DZIENNIK" -> {
                     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
@@ -1881,7 +1883,7 @@ private fun FoodCatalog(
     var onlineLoading by remember { mutableStateOf(false) }
     var onlineRequestId by remember { mutableIntStateOf(0) }
     var searchRetryNonce by remember { mutableIntStateOf(0) }
-    var autoOnlineSearch by rememberSaveable { mutableStateOf(true) }
+    var autoOnlineSearch by rememberSaveable { mutableStateOf(false) }
     var barcodeQuery by remember { mutableStateOf("") }
     var barcodeLoading by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -2011,7 +2013,7 @@ private fun FoodCatalog(
         onlineProducts = emptyList()
         onlineSearchTerm = null
         message = null
-        if (query.length < 2) {
+        if (query.length < 3) {
             onlineProducts = emptyList()
             onlineSearchTerm = null
             onlineLoading = false
@@ -2021,7 +2023,7 @@ private fun FoodCatalog(
             onlineLoading = false
             return@LaunchedEffect
         }
-        delay(350)
+        delay(900)
         if (requestId != onlineRequestId || search.trim() != query) return@LaunchedEffect
         val cached = FoodSearchCache.get(query)
         onlineSearchTerm = query
@@ -2070,7 +2072,7 @@ private fun FoodCatalog(
     }
     LaunchedEffect(products, search, suggestedIngredientName, favoritesOnly, sortMode, basisFilter, benefitCategory, catalogGroup, selectedRetailer, showAllProducts, suggestedProducts) {
         // Wait for a short pause in typing so rapid key strokes do not trigger repeated ranking passes.
-        if (search.isNotBlank()) delay(120)
+        if (search.isNotBlank()) delay(300)
         val favoriteIds = if (favoritesOnly) withContext(Dispatchers.IO) {
             database.getFavoriteProductIds()
         } else emptySet()
