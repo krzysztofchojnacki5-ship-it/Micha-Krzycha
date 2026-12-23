@@ -69,6 +69,7 @@ import pl.michakrzycha.app.data.QuickMealSuggestionRows
 import pl.michakrzycha.app.data.PopularMealTemplateRanker
 import pl.michakrzycha.app.data.ProductSearchPolicy
 import pl.michakrzycha.app.data.SandwichAddOnCatalog
+import pl.michakrzycha.app.data.MealQuantityAdjustmentPolicy
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
@@ -3355,6 +3356,29 @@ private fun FoodCatalog(
                     else "Dodawana ilość: ${amount.ifBlank { "0" }} ${if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
                     color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
+                if (amountMode != "piece") {
+                    Text("SZYBKA KOREKTA ILOŚCI", color = Pale, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MealQuantityAdjustmentPolicy.steps(product).forEach { step ->
+                            OutlinedButton(
+                                onClick = {
+                                    MealQuantityAdjustmentPolicy.adjust(amount, -step)?.let { amount = it }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("−${formatAmount(step)}") }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MealQuantityAdjustmentPolicy.steps(product).forEach { step ->
+                            OutlinedButton(
+                                onClick = {
+                                    MealQuantityAdjustmentPolicy.adjust(amount, step)?.let { amount = it }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("+${formatAmount(step)}") }
+                        }
+                    }
+                }
                 lastUsedAmount?.let { previous ->
                     OutlinedButton(
                         onClick = {
