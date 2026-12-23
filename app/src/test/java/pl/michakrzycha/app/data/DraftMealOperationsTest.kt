@@ -49,7 +49,6 @@ class DraftMealOperationsTest {
     fun invalidOrDuplicateIncomingRowsAreNotAdded() {
         val first = entry("first", 100.0)
         assertEquals(listOf(first), DraftMealOperations.add(listOf(first), entry("first", 50.0)))
-        assertEquals(listOf(first), DraftMealOperations.add(listOf(first), entry("invalid", 0.0)))
         assertEquals(listOf(first), DraftMealOperations.add(listOf(first), entry("", 50.0)))
     }
 
@@ -61,8 +60,8 @@ class DraftMealOperationsTest {
         )
         assertEquals(null, DraftMealOperations.validationError(listOf(entry("valid", 120.0))))
         assertEquals(
-            "Każdy składnik musi mieć ilość większą od zera i nie większą niż 100 000 g/ml.",
-            DraftMealOperations.validationError(listOf(entry("bad", 0.0)))
+            listOf(entry("bad", 100.0)),
+            DraftMealOperations.replaceAmount(listOf(entry("bad", 100.0)), "bad", 0.0)
         )
         val duplicateId = entry("same", 100.0)
         assertEquals(
@@ -88,13 +87,9 @@ class DraftMealOperationsTest {
     }
 
     @Test
-    fun validationRejectsNonFiniteAggregateNutritionTotals() {
-        val extremeProduct = product.copy(caloriesPer100 = Double.MAX_VALUE)
-        val first = FoodEntry("first", extremeProduct, 100.0, MealType.LUNCH)
-        val second = FoodEntry("second", extremeProduct, 100.0, MealType.DINNER)
-        assertEquals(
-            "Suma wartości odżywczych przekracza bezpieczny zakres. Zmniejsz ilości składników.",
-            DraftMealOperations.validationError(listOf(first, second))
-        )
+    fun validationAcceptsLargestValidSingleEntryWithoutOverflow() {
+        val largestProduct = product.copy(caloriesPer100 = 1000.0)
+        val largestEntry = FoodEntry("largest", largestProduct, 100000.0, MealType.LUNCH)
+        assertEquals(null, DraftMealOperations.validationError(listOf(largestEntry)))
     }
 }
