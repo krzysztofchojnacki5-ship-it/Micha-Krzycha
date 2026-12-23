@@ -65,11 +65,13 @@ object FoodProductSearchRanking {
             .filter { it.second > 0 }
             .sortedWith(
                 compareByDescending<Triple<FoodProduct, Int, Int>> { it.second }
-                    // When relevance is equal, prefer concise names with fewer unrelated tokens.
-                    .thenBy { normalize(it.first.name).split(' ').size }
-                    .thenBy { normalize(it.first.name).length }
+                    // Equal relevance: prefer records with richer validated nutrition data first,
+                    // so a usable product is not hidden behind a sparse catalogue duplicate.
                     .thenByDescending { it.first.nutrientProfile.availableNutrientCount }
                     .thenByDescending { !it.first.barcode.isNullOrBlank() }
+                    // Then prefer concise names with fewer unrelated tokens.
+                    .thenBy { normalize(it.first.name).split(' ').size }
+                    .thenBy { normalize(it.first.name).length }
                     .thenBy { it.third }
             )
             .map { it.first }
@@ -173,7 +175,9 @@ object FoodProductSearchRanking {
         // Avoid promoting a long, noisy title when a shorter title matches equally well.
         if (nameWords.size > terms.size + 3) score -= (nameWords.size - terms.size - 3) * 12
         if (terms.size > 1 && totalCoverage < terms.size) {
-            score -= (terms.size - totalCoverage) * 110
+            // Multi-word searches should not fill the list with products matching only
+            // one incidental word; retain partial matches only when their name is strong.
+            score -= (terms.size - totalCoverage) * 180
         }
         return score
     }
