@@ -288,20 +288,20 @@ object FoodProductSearchRanking {
         )),
         // Explicit dairy fat labels are mutually exclusive when present.
         VariantQualifier(listOf(
-            setOf("mleko odtluszczone", "mleko 0", "0 procent tluszczu", "0 0 procent"),
-            setOf("mleko pelne", "mleko 3 2", "3 2 procent tluszczu")
+            setOf("mleko odtluszczone", "mleko 0", "0 procent tluszczu", "skimmed milk", "fat free milk"),
+            setOf("mleko pelne", "mleko 3 2", "3 2 procent tluszczu", "whole milk", "full fat milk")
         )),
         VariantQualifier(listOf(
-            setOf("jogurt naturalny", "naturalny jogurt"),
-            setOf("jogurt owocowy", "jogurt smakowy", "o smaku")
+            setOf("jogurt naturalny", "naturalny jogurt", "plain yogurt", "natural yogurt"),
+            setOf("jogurt owocowy", "jogurt smakowy", "o smaku", "fruit yogurt", "flavoured yogurt")
         )),
         VariantQualifier(listOf(
-            setOf("ryz brazowy", "ryz pelnoziarnisty", "brown rice"),
-            setOf("ryz bialy", "white rice")
+            setOf("ryz brazowy", "ryz pelnoziarnisty", "brown rice", "wholegrain rice"),
+            setOf("ryz bialy", "white rice", "polished rice")
         )),
         VariantQualifier(listOf(
-            setOf("twarog chudy", "twarog odtluszczony"),
-            setOf("twarog tlusty", "twarog pelnotlusty")
+            setOf("twarog chudy", "twarog odtluszczony", "lean quark"),
+            setOf("twarog tlusty", "twarog pelnotlusty", "full fat quark")
         ))
     )
 
