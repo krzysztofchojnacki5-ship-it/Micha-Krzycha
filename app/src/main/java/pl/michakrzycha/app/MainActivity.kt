@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -2064,6 +2065,7 @@ private fun FoodCatalog(
     var search by remember { mutableStateOf("") }
     var submittedSearch by rememberSaveable { mutableStateOf("") }
     var searchSuggestionsDismissed by remember { mutableStateOf(false) }
+    var showLocalSearchSuggestions by remember { mutableStateOf(true) }
     var showSandwichAddOns by remember { mutableStateOf(false) }
     var selectedIngredientTemplate by remember { mutableStateOf<String?>(null) }
     var suggestedAmountForSelection by remember { mutableStateOf<Double?>(null) }
@@ -2568,12 +2570,25 @@ private fun FoodCatalog(
                     }
                 },
                 modifier = Modifier.weight(1f),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White, fontSize = 17.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    cursorColor = Mint,
+                    focusedBorderColor = Mint,
+                    unfocusedBorderColor = Pale,
+                    focusedLabelColor = Mint,
+                    unfocusedLabelColor = Pale,
+                    focusedContainerColor = ForestCard,
+                    unfocusedContainerColor = ForestCard
+                ),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
                     val query = ProductSearchPolicy.normalizedQuery(search)
                     if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH) {
                         submittedSearch = query
+                        showLocalSearchSuggestions = true
                         searchSuggestionsDismissed = false
                         searchRetryNonce++
                     }
@@ -2585,7 +2600,8 @@ private fun FoodCatalog(
                     val query = ProductSearchPolicy.normalizedQuery(search)
                     if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH && !onlineLoading) {
                         submittedSearch = query
-                        searchSuggestionsDismissed = false
+                        showLocalSearchSuggestions = false
+                        searchSuggestionsDismissed = true
                         searchRetryNonce++
                     }
                 },
@@ -2625,7 +2641,8 @@ private fun FoodCatalog(
                 }
             }
             DropdownMenu(
-                expanded = ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) &&
+                expanded = showLocalSearchSuggestions &&
+                    ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) &&
                     submittedSearch == ProductSearchPolicy.normalizedQuery(search) &&
                     !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
                 onDismissRequest = { searchSuggestionsDismissed = true },
