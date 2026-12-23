@@ -65,6 +65,7 @@ import pl.michakrzycha.app.data.DraftMealOperations
 import pl.michakrzycha.app.data.QuickAddAmountResolver
 import pl.michakrzycha.app.data.QuickAmountPresetCatalog
 import pl.michakrzycha.app.data.QuickProductSuggestionPolicy
+import pl.michakrzycha.app.data.QuickMealSuggestionRows
 import pl.michakrzycha.app.data.PopularMealTemplateRanker
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
@@ -2246,7 +2247,7 @@ private fun FoodCatalog(
             }
             }
             Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            val templateRows = quickMealTemplates.chunked(((quickMealTemplates.size + 1) / 2).coerceAtLeast(1)).take(2)
+            val templateRows = QuickMealSuggestionRows.split(quickMealTemplates)
             templateRows.forEach { rowTemplates ->
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
