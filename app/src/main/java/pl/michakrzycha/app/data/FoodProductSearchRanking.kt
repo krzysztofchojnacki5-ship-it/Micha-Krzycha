@@ -150,7 +150,19 @@ object FoodProductSearchRanking {
         "ziemniory" to "ziemniaki",
         "pyry" to "ziemniaki",
         "kuraka" to "kurczak",
-        "kurak" to "kurczak"
+        "kurak" to "kurczak",
+        // Common, unambiguous shopping-list abbreviations.
+        "jog nat" to "jogurt naturalny",
+        "jogurt nat" to "jogurt naturalny",
+        "jog nat" to "jogurt naturalny",
+        "mleko bez lak" to "mleko bez laktozy",
+        "bez lakto" to "bez laktozy",
+        "bez glut" to "bez glutenu",
+        "oliwa extra verg" to "oliwa extra vergine",
+        "olej rzep" to "olej rzepakowy",
+        "makar pelnoz" to "makaron pelnoziarnisty",
+        "chleb pelnoz" to "chleb pelnoziarnisty",
+        "ser zolty" to "ser zolty"
     )
 
     private fun normalizeEverydayFoodQuery(query: String): String {
