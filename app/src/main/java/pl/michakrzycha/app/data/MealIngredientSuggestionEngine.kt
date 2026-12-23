@@ -280,13 +280,24 @@ object MealIngredientSuggestionEngine {
         // and chicken breast must not resolve to a stock cube or a ready-made sauce.
         if (ingredient.startsWith("maslo") && "orzechowe" in productTokens) return false
         if (ingredient.contains("kurczaka") && productTokens.any { it in setOf("kostka", "bulion", "sos") }) return false
-        val cookedTerms = setOf("gotowane", "gotowany", "smazone", "smazona", "smazony", "pieczone", "pieczona", "pieczony", "grillowane", "grillowana", "grillowany")
-        if (ingredient.startsWith("jajko cale surowe") && productTokens.any { it in cookedTerms }) return false
+        val cookedTerms = setOf(
+            "gotowane", "gotowany", "smazone", "smazona", "smazony",
+            "pieczone", "pieczona", "pieczony", "grillowane", "grillowana", "grillowany",
+            "duszone", "duszony", "wedzone", "wedzony", "wedzona", "marynowany"
+        )
+        if (ingredient.startsWith("jajko cale surowe") &&
+            (productTokens.any { it in cookedTerms || it in setOf("sadzone", "jajecznica", "omlet", "proszek", "proszku") })
+        ) return false
         if (ingredient.startsWith("schab wieprzowy surowy") && productTokens.any { it in cookedTerms }) return false
         if (ingredient.contains("bez panierki") && productTokens.any { it in setOf("panierka", "panierowany", "panierowana", "bulka", "tarta") }) return false
-        if (ingredient.contains("bez tluszczu") && productTokens.any { it in setOf("maslo", "olej", "oliwa") }) return false
-        if (ingredient.startsWith("tunczyk w sosie wlasnym") && productTokens.any { it in setOf("olej", "olejowy", "olejowym") }) return false
-        if (ingredient.startsWith("serek wiejski") && productTokens.any { it in setOf("smakowy", "owocowy", "waniliowy", "czekoladowy") }) return false
+        if (ingredient.contains("bez tluszczu") && productTokens.any { it in setOf("maslo", "olej", "oleju", "oliwa", "oliwie") }) return false
+        if (ingredient.startsWith("tunczyk w sosie wlasnym") &&
+            productTokens.any { it in setOf("olej", "oleju", "olejowy", "olejowym", "slonecznikowym", "roslinnym") }
+        ) return false
+        val flavouredTerms = setOf("smakowy", "owocowy", "waniliowy", "czekoladowy", "truskawkowy", "jagodowy")
+        if ((ingredient.startsWith("serek wiejski") || ingredient.startsWith("jogurt naturalny") || ingredient.startsWith("maslanka")) &&
+            productTokens.any { it in flavouredTerms }
+        ) return false
         if (ingredient == "bialko wpc 80" && productTokens.any {
                 it in setOf("smak", "smakowy", "wanilia", "waniliowy", "truskawkowy", "czekoladowy", "slodzony")
             }) return false
