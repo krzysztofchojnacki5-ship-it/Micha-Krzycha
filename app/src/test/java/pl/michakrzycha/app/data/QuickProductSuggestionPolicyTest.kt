@@ -29,7 +29,11 @@ class QuickProductSuggestionPolicyTest {
             "Masło orzechowe",
             "Sok jabłkowy",
             "Kawałki kurczaka",
-            "Napój białkowy smak waniliowy"
+            "Napój białkowy smak waniliowy",
+            "WPC 80 waniliowe",
+            "Jogurt naturalny truskawkowy",
+            "Kefir smakowy",
+            "Mleko czekoladowe"
         ).forEach { assertFalse("$it nie powinien być proponowany", QuickProductSuggestionPolicy.isAllowed(it)) }
     }
 
