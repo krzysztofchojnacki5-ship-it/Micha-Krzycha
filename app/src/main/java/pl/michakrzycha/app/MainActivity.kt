@@ -1804,6 +1804,29 @@ private fun FoodCatalog(
     var showAddForm by remember { mutableStateOf(false) }
     var showCatalogTools by rememberSaveable { mutableStateOf(false) }
     var suggestedProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
+    var quickMealTemplates by remember {
+        mutableStateOf(MealIngredientSuggestionEngine.quickAccessTemplates.take(9))
+    }
+    LaunchedEffect(database, historyRefresh) {
+        val through = LocalDate.now()
+        val from = through.minusDays(29)
+        try {
+            val journal = withContext(Dispatchers.IO) {
+                database.getEntriesBetweenDates(from.toString(), through.toString())
+            }
+            quickMealTemplates = withContext(Dispatchers.Default) {
+                PopularMealTemplateRanker.rank(
+                    MealIngredientSuggestionEngine.quickAccessTemplates,
+                    journal,
+                    limit = 9
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep the curated fallback list if diary history cannot be read.
+        }
+    }
     LaunchedEffect(products) {
         // Build the small quick-access strip from the already-loaded catalogue.
         // Do not query or surface arbitrary recent products here.
@@ -2226,7 +2249,7 @@ private fun FoodCatalog(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MealIngredientSuggestionEngine.quickAccessTemplates.forEach { template ->
+                quickMealTemplates.forEach { template ->
                     Button(
                         onClick = {
                             if (draftMealEntries.isNotEmpty()) pendingMealTemplateId = template.id
@@ -2236,7 +2259,7 @@ private fun FoodCatalog(
                     ) { Text(if (isLoadingMealTemplate) "Przygotowuję…" else "＋ ${template.title}", fontSize = 10.sp) }
                 }
                 pendingMealTemplateId?.let { pendingId ->
-                    val pendingTemplate = MealIngredientSuggestionEngine.quickAccessTemplates.firstOrNull { it.id == pendingId }
+                    val pendingTemplate = quickMealTemplates.firstOrNull { it.id == pendingId }
                     if (pendingTemplate != null) {
                         AlertDialog(
                             onDismissRequest = { pendingMealTemplateId = null },
@@ -2255,7 +2278,7 @@ private fun FoodCatalog(
                 }
             }
             selectedIngredientTemplate?.let { templateId ->
-                MealIngredientSuggestionEngine.quickAccessTemplates.firstOrNull { it.id == templateId }?.let { template ->
+                quickMealTemplates.firstOrNull { it.id == templateId }?.let { template ->
                     Text("Liczba porcji dania", color = Pale, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { changeSuggestionServings(suggestionServings - 1) }, enabled = suggestionServings > 1) { Text("−") }
