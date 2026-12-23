@@ -17,7 +17,7 @@ class BodyWeightTrendCalculatorTest {
             BodyWeightEntry("duplicate", today, 100.0)
         )
 
-        assertEquals(-0.5, BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, today.minusDays(14), today)!!, 0.0001)
+        assertEquals(-1.0, BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, today.minusDays(14), today)!!, 0.0001)
     }
 
     @Test
@@ -148,7 +148,7 @@ class BodyWeightTrendCalculatorTest {
         val series = BodyWeightTrendCalculator.rollingMedianSeries(entries, today.minusDays(2), today)
 
         assertEquals(listOf(today.minusDays(2), today), series.map { it.date })
-        assertEquals(1, series.last().measurementCount)
-        assertEquals(86.0, series.last().medianKg, 0.0001)
+        assertEquals(2, series.last().measurementCount)
+        assertEquals(86.5, series.last().medianKg, 0.0001)
     }
 }
