@@ -2210,6 +2210,11 @@ private fun FoodCatalog(
     var catalogGroup by remember { mutableStateOf(FoodCatalogGroup.ALL) }
     var selectedRetailer by rememberSaveable { mutableStateOf(FoodRetailer.ANY) }
     var visibleProducts by remember { mutableStateOf(products) }
+    var favoriteProductIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var retailerProductCounts by remember { mutableStateOf<Map<FoodRetailer, Int>>(emptyMap()) }
+    var catalogGroupCounts by remember { mutableStateOf<Map<FoodCatalogGroup, Int>>(emptyMap()) }
+    var benefitCategoryCounts by remember { mutableStateOf<Map<FoodBenefitCategory, Int>>(emptyMap()) }
+    var localProductIdentityKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val recentAmountProductIds = remember(products, visibleProducts, suggestedProducts, selectedProduct?.id) {
         (suggestedProducts + visibleProducts.take(10) + listOfNotNull(selectedProduct))
             .map { it.id }.distinct()
@@ -2225,14 +2230,43 @@ private fun FoodCatalog(
         }
     }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
-    val localProductIdentityKeys = remember(products) {
-        buildSet {
-            products.forEach { product ->
-                add("id:" + product.id)
-                product.barcode?.takeIf { it.isNotBlank() }?.let { add("ean:" + it) }
-                add("name:" + FoodProductSearchRanking.normalize(product.name))
+    var productDisplayLimit by rememberSaveable { mutableIntStateOf(40) }
+    val productsForDisplay = visibleProducts.filter {
+        search.isBlank() || !ProductSearchPolicy.shouldRunLocalSearch(search)
+    }
+    val displayedProducts = productsForDisplay.take(productDisplayLimit)
+    LaunchedEffect(database) {
+        favoriteProductIds = withContext(Dispatchers.IO) { database.getFavoriteProductIds() }
+    }
+    LaunchedEffect(products) {
+        val metrics = withContext(Dispatchers.Default) {
+            val retailerCounts = FoodRetailer.values().associateWith { retailer ->
+                products.count { product -> retailer.matches(product) }
             }
+            val groupCounts = FoodCatalogGroup.values().associateWith { group ->
+                if (group == FoodCatalogGroup.ALL) products.size
+                else products.count { product -> FoodCatalogGroups.matches(product, group) }
+            }
+            val categoryCounts = FoodBenefitCategory.values().associateWith { category ->
+                if (category == FoodBenefitCategory.ALL) products.size
+                else products.count { product -> FoodBenefitCategories.matches(product, category) }
+            }
+            val identityKeys = buildSet {
+                products.forEach { product ->
+                    add("id:" + product.id)
+                    product.barcode?.takeIf { it.isNotBlank() }?.let { add("ean:" + it) }
+                    add("name:" + FoodProductSearchRanking.normalize(product.name))
+                }
+            }
+            Triple(retailerCounts, groupCounts, Pair(categoryCounts, identityKeys))
         }
+        retailerProductCounts = metrics.first
+        catalogGroupCounts = metrics.second
+        benefitCategoryCounts = metrics.third.first
+        localProductIdentityKeys = metrics.third.second
+    }
+    LaunchedEffect(visibleProducts, search) {
+        productDisplayLimit = 40
     }
     val visibleOnlineProducts = onlineProducts
         .filter { FoodBenefitCategories.matches(it, benefitCategory) }
@@ -3455,7 +3489,7 @@ private fun FoodCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FoodRetailer.values().forEach { retailer ->
-                    val count = products.count { retailer.matches(it) }
+                    val count = retailerProductCounts[retailer] ?: 0
                     val label = retailer.title + " · " + count
                     if (selectedRetailer == retailer) {
                         Button(onClick = { selectedRetailer = retailer }) { Text(label, fontSize = 10.sp, maxLines = 1) }
@@ -3470,7 +3504,7 @@ private fun FoodCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FoodCatalogGroup.values().forEach { group ->
-                    val count = if (group == FoodCatalogGroup.ALL) products.size else products.count { FoodCatalogGroups.matches(it, group) }
+                    val count = catalogGroupCounts[group] ?: if (group == FoodCatalogGroup.ALL) products.size else 0
                     val label = group.title + " · " + count
                     if (catalogGroup == group) {
                         Button(onClick = { catalogGroup = group }) { Text(label, fontSize = 10.sp, maxLines = 1) }
@@ -3485,8 +3519,8 @@ private fun FoodCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FoodBenefitCategory.values().forEach { category ->
-                    val categoryCount = if (category == FoodBenefitCategory.ALL) products.size
-                        else products.count { FoodBenefitCategories.matches(it, category) }
+                    val categoryCount = benefitCategoryCounts[category]
+                        ?: if (category == FoodBenefitCategory.ALL) products.size else 0
                     val categoryLabel = category.title + " · " + categoryCount
                     if (benefitCategory == category) {
                         Button(onClick = { benefitCategory = category }) {
@@ -3551,8 +3585,8 @@ private fun FoodCatalog(
                     }
                 }
             }
-            visibleProducts.filter { search.isBlank() || !ProductSearchPolicy.shouldRunLocalSearch(search) }.forEach { product ->
-                val favorite = remember(product.id) { mutableStateOf(database.isFavorite(product.id)) }
+            displayedProducts.forEach { product ->
+                val favorite = product.id in favoriteProductIds
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Forest),
                     shape = RoundedCornerShape(14.dp)
@@ -3576,9 +3610,14 @@ private fun FoodCatalog(
                                 }
                             }
                             TextButton(onClick = {
-                                database.setFavorite(product.id, !favorite.value)
-                                favorite.value = !favorite.value
-                            }) { Text(if (favorite.value) "★" else "☆", color = Mint, fontSize = 18.sp) }
+                                val nextFavorite = !favorite
+                                favoriteProductIds = if (nextFavorite) favoriteProductIds + product.id else favoriteProductIds - product.id
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        database.setFavorite(product.id, nextFavorite)
+                                    }
+                                }
+                            }) { Text(if (favorite) "★" else "☆", color = Mint, fontSize = 18.sp) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             OutlinedButton(onClick = { editingProduct = product }, modifier = Modifier.weight(1f)) { Text("Edytuj") }
@@ -3615,6 +3654,14 @@ private fun FoodCatalog(
                             ) { Text("Wybierz do: ${selectedMeal.label}") }
                         }
                     }
+                }
+            }
+            if (productsForDisplay.size > productDisplayLimit) {
+                OutlinedButton(
+                    onClick = { productDisplayLimit = (productDisplayLimit + 40).coerceAtMost(productsForDisplay.size) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Pokaż kolejne ${minOf(40, productsForDisplay.size - productDisplayLimit)} produktów · ${productsForDisplay.size - productDisplayLimit} pozostało")
                 }
             }
             selectedProduct?.let { product ->
