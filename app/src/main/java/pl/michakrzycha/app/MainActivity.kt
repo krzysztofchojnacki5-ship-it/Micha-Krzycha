@@ -780,7 +780,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                 if (database.deleteBodyWeightEntry(id)) {
                     val today = LocalDate.now()
                     bodyWeightEntries = database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), today.toString())
-                }
+                    true
+                } else false
             },
             onExport = {
                 pendingBodyWeightCsv = buildString {
@@ -1257,7 +1258,7 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
 private fun BodyWeightCard(
     entries: List<BodyWeightEntry>,
     onSave: (LocalDate, Double) -> Boolean,
-    onDelete: (String) -> Unit,
+    onDelete: (String) -> Boolean,
     onExport: () -> Unit
 ) {
     var weightInput by remember(entries.isEmpty()) { mutableStateOf(if (entries.isEmpty()) "86" else "") }
@@ -1588,12 +1589,11 @@ private fun BodyWeightCard(
             text = { Text(item?.let { "${it.date} · ${String.format(java.util.Locale("pl", "PL"), "%.2f", it.weightKg)} kg" } ?: "Ten pomiar zostanie usunięty z historii.") },
             confirmButton = {
                 TextButton(onClick = {
-                    if (item != null) {
-                        onDelete(id)
+                    if (item != null && onDelete(id)) {
                         deletedWeightForUndo = item
                         message = "Usunięto pomiar z ${item.date}. Możesz cofnąć tę operację."
                     } else {
-                        message = "Nie znaleziono pomiaru do usunięcia."
+                        message = "Nie udało się usunąć pomiaru. Odśwież historię i spróbuj ponownie."
                     }
                     pendingWeightDeleteId = null
                 }) { Text("Usuń pomiar") }
