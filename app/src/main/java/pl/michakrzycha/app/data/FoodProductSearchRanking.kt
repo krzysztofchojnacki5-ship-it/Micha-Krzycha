@@ -302,6 +302,27 @@ object FoodProductSearchRanking {
         VariantQualifier(listOf(
             setOf("twarog chudy", "twarog odtluszczony", "lean quark"),
             setOf("twarog tlusty", "twarog pelnotlusty", "full fat quark")
+        )),
+        // Preparation state changes nutrition materially; never treat raw and cooked as interchangeable.
+        VariantQualifier(listOf(
+            setOf("surowy", "surowa", "surowe", "raw", "uncooked"),
+            setOf("gotowany", "gotowana", "gotowane", "pieczony", "pieczona", "pieczone", "smazony", "smazona", "smazone", "cooked", "roasted", "fried", "boiled")
+        )),
+        VariantQualifier(listOf(
+            setOf("panierowany", "panierowana", "panierowane", "w panierce", "breaded"),
+            setOf("bez panierki", "niepanierowany", "niepanierowana", "niepanierowane", "unbreaded")
+        )),
+        VariantQualifier(listOf(
+            setOf("wedzony", "wedzona", "wedzone", "smoked"),
+            setOf("niewedzony", "niewedzona", "niewedzone", "unsmoked")
+        )),
+        VariantQualifier(listOf(
+            setOf("solony", "solona", "solone", "salted"),
+            setOf("bez soli", "niesolony", "niesolona", "niesolone", "unsalted")
+        )),
+        VariantQualifier(listOf(
+            setOf("ze skora", "ze skorka", "with skin"),
+            setOf("bez skory", "bez skorki", "skinless")
         ))
     )
 
