@@ -8,7 +8,7 @@ object FoodProductSearchRanking {
     fun normalize(value: String): String {
         val separatedUnits = value.trim().lowercase(Locale.ROOT).replace('ł', 'l')
             // Treat "500g", "500 g" and "500-g" as the same searchable quantity.
-            .replace(Regex("((\d)(kg|mg|ml|kcal|kj|g|l)\b"), "$1 $2")
+            .replace(Regex("(\\d)(kg|mg|ml|kcal|kj|g|l)\\b"), "$1 $2")
         return Normalizer.normalize(separatedUnits, Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace(Regex("[^a-z0-9]+"), " ")
