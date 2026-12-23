@@ -963,11 +963,13 @@ class FoodDatabaseHelper(context: Context) :
     }
 
     fun deleteMealTemplate(templateId: String): Boolean {
+        val cleanId = templateId.trim()
+        if (cleanId.isBlank() || cleanId.length > 128) return false
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.delete(TABLE_MEAL_TEMPLATE_ITEMS, "template_id = ?", arrayOf(templateId))
-            val deleted = db.delete(TABLE_MEAL_TEMPLATES, "id = ?", arrayOf(templateId)) == 1
+            db.delete(TABLE_MEAL_TEMPLATE_ITEMS, "template_id = ?", arrayOf(cleanId))
+            val deleted = db.delete(TABLE_MEAL_TEMPLATES, "id = ?", arrayOf(cleanId)) == 1
             db.setTransactionSuccessful()
             return deleted
         } finally { db.endTransaction() }
@@ -975,15 +977,16 @@ class FoodDatabaseHelper(context: Context) :
 
     /** Renames a saved meal template without touching its immutable nutrition items. */
     fun renameMealTemplate(templateId: String, newName: String): Boolean {
-        val cleanName = newName.trim()
-        if (templateId.isBlank() || cleanName.isBlank() || cleanName.length > 100) return false
+        val cleanId = templateId.trim()
+        val cleanName = newName.filterNot(Char::isISOControl).trim().replace(Regex("\\s+"), " ")
+        if (cleanId.isBlank() || cleanId.length > 128 || cleanName.isBlank() || cleanName.length > 60) return false
         return try {
             val values = ContentValues().apply { put("name", cleanName) }
             writableDatabase.update(
                 TABLE_MEAL_TEMPLATES,
                 values,
                 "id = ?",
-                arrayOf(templateId)
+                arrayOf(cleanId)
             ) == 1
         } catch (_: android.database.sqlite.SQLiteConstraintException) {
             false
@@ -996,10 +999,14 @@ class FoodDatabaseHelper(context: Context) :
         servings: Double = 1.0,
         targetMeal: MealType = template.meal
     ): Int {
-        if (template.items.isEmpty() || !servings.isFinite() || servings !in 0.1..100.0) return 0
+        if (!JournalEntryInputValidator.isValidDate(date) ||
+            template.items.isEmpty() || template.items.size > 40 ||
+            !servings.isFinite() || servings !in 0.1..100.0
+        ) return 0
         if (template.items.any { item ->
                 val scaledAmount = item.amountGrams * servings
-                !scaledAmount.isFinite() || scaledAmount !in 0.000001..100000.0
+                !item.amountGrams.isFinite() || item.amountGrams <= 0.0 ||
+                    !scaledAmount.isFinite() || !JournalEntryInputValidator.isValidAmount(scaledAmount)
             }) return 0
         val db = writableDatabase
         var inserted = 0
@@ -1024,9 +1031,11 @@ class FoodDatabaseHelper(context: Context) :
         return inserted
     }
 
-    fun setFavorite(productId: String, favorite: Boolean) {
+    fun setFavorite(productId: String, favorite: Boolean): Boolean {
+        val cleanId = productId.trim()
+        if (cleanId.isBlank() || cleanId.length > 128) return false
         val values = ContentValues().apply { put("favorite", if (favorite) 1 else 0) }
-        writableDatabase.update(TABLE_PRODUCTS, values, "id = ?", arrayOf(productId))
+        return writableDatabase.update(TABLE_PRODUCTS, values, "id = ?", arrayOf(cleanId)) == 1
     }
 
     fun isFavorite(productId: String): Boolean =
@@ -1074,7 +1083,7 @@ class FoodDatabaseHelper(context: Context) :
 
     /** Saves every ingredient of a suggested dish as one transaction, or saves none of them. */
     fun insertEntriesAtomically(entries: List<FoodEntry>, date: String): Boolean {
-        if (entries.isEmpty() || !JournalEntryInputValidator.isValidDate(date) ||
+        if (entries.isEmpty() || entries.size > 40 || !JournalEntryInputValidator.isValidDate(date) ||
             entries.any { !JournalEntryInputValidator.isValidAmount(it.amountGrams) }
         ) return false
         val db = writableDatabase
@@ -1114,8 +1123,10 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
-    fun getEntriesForDate(date: String): List<FoodEntry> =
-        readableDatabase.query(
+    fun getEntriesForDate(date: String): List<FoodEntry> {
+        val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull() ?: return emptyList()
+        if (parsedDate.toString() != date) return emptyList()
+        return readableDatabase.query(
             TABLE_ENTRIES,
             arrayOf(
                 "id", "meal", "product_id", "product_name", "calories_per_100",
@@ -1126,6 +1137,8 @@ class FoodDatabaseHelper(context: Context) :
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
+                    val amount = cursor.getDouble(8)
+                    if (!JournalEntryInputValidator.isValidAmount(amount)) continue
                     val meal = runCatching { MealType.valueOf(cursor.getString(1)) }
                         .getOrDefault(MealType.SNACK)
                     val product = FoodProduct(
@@ -1139,19 +1152,26 @@ class FoodDatabaseHelper(context: Context) :
                         densityGramsPerMl = if (cursor.isNull(10)) null else cursor.getDouble(10),
                         nutrientProfile = decodeNutrientProfile(cursor.getString(11))
                     )
-                    add(FoodEntry(cursor.getString(0), product, cursor.getDouble(8), meal))
+                    add(FoodEntry(cursor.getString(0), product, amount, meal))
                 }
             }
         }
-
-    fun updateEntryAmount(entryId: String, amount: Double): Boolean {
-        if (!amount.isFinite() || amount !in 0.000001..100000.0) return false
-        val values = ContentValues().apply { put("amount", amount) }
-        return writableDatabase.update(TABLE_ENTRIES, values, "id = ?", arrayOf(entryId)) == 1
     }
 
-    fun deleteEntry(entryId: String): Boolean =
-        writableDatabase.delete(TABLE_ENTRIES, "id = ?", arrayOf(entryId)) == 1
+    fun updateEntryAmount(entryId: String, amount: Double): Boolean {
+        val cleanId = entryId.trim()
+        if (cleanId.isBlank() || cleanId.length > 128 ||
+            !amount.isFinite() || !JournalEntryInputValidator.isValidAmount(amount)
+        ) return false
+        val values = ContentValues().apply { put("amount", amount) }
+        return writableDatabase.update(TABLE_ENTRIES, values, "id = ?", arrayOf(cleanId)) == 1
+    }
+
+    fun deleteEntry(entryId: String): Boolean {
+        val cleanId = entryId.trim()
+        if (cleanId.isBlank() || cleanId.length > 128) return false
+        return writableDatabase.delete(TABLE_ENTRIES, "id = ?", arrayOf(cleanId)) == 1
+    }
 
     /** Loads journal snapshots for an inclusive ISO-8601 date range. */
     fun getEntriesBetweenDates(fromDate: String, throughDate: String): Map<String, List<FoodEntry>> {
@@ -1163,6 +1183,9 @@ class FoodDatabaseHelper(context: Context) :
             "Daty muszą mieć format RRRR-MM-DD."
         }
         require(!through.isBefore(from)) { "Start date must not be after end date." }
+        require(java.time.temporal.ChronoUnit.DAYS.between(from, through) <= 730) {
+            "Zakres historii nie może przekraczać 2 lat."
+        }
         val grouped = linkedMapOf<String, MutableList<FoodEntry>>()
         readableDatabase.query(
             TABLE_ENTRIES,
