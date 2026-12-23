@@ -2227,7 +2227,6 @@ private fun FoodCatalog(
     var retailerProductCounts by remember { mutableStateOf<Map<FoodRetailer, Int>>(emptyMap()) }
     var catalogGroupCounts by remember { mutableStateOf<Map<FoodCatalogGroup, Int>>(emptyMap()) }
     var benefitCategoryCounts by remember { mutableStateOf<Map<FoodBenefitCategory, Int>>(emptyMap()) }
-    var localProductIdentityKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val recentAmountProductIds = remember(products, visibleProducts, suggestedProducts, selectedProduct?.id) {
         (suggestedProducts + visibleProducts.take(10) + listOfNotNull(selectedProduct))
             .map { it.id }.distinct()
@@ -2264,19 +2263,11 @@ private fun FoodCatalog(
                 if (category == FoodBenefitCategory.ALL) products.size
                 else products.count { product -> FoodBenefitCategories.matches(product, category) }
             }
-            val identityKeys = buildSet {
-                products.forEach { product ->
-                    add("id:" + product.id)
-                    product.barcode?.takeIf { it.isNotBlank() }?.let { add("ean:" + it) }
-                    add("name:" + FoodProductSearchRanking.normalize(product.name))
-                }
-            }
-            Triple(retailerCounts, groupCounts, Pair(categoryCounts, identityKeys))
+            Triple(retailerCounts, groupCounts, categoryCounts)
         }
         retailerProductCounts = metrics.first
         catalogGroupCounts = metrics.second
-        benefitCategoryCounts = metrics.third.first
-        localProductIdentityKeys = metrics.third.second
+        benefitCategoryCounts = metrics.third
     }
     LaunchedEffect(visibleProducts, search) {
         productDisplayLimit = 40
