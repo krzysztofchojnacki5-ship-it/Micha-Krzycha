@@ -2313,6 +2313,15 @@ private fun FoodCatalog(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    Box(
+                        Modifier.fillMaxWidth().height(6.dp)
+                            .background(Color(0xFF40564A), RoundedCornerShape(8.dp))
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth(progress.fraction.coerceIn(0f, 1f)).height(6.dp)
+                                .background(Mint, RoundedCornerShape(8.dp))
+                        )
+                    }
                     if (nextIngredient != null) {
                         OutlinedButton(
                             onClick = {
