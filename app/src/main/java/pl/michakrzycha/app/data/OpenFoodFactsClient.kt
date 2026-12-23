@@ -53,6 +53,9 @@ object OpenFoodFactsClient {
         retryTransient {
             val connection = openJsonConnection(url)
             try {
+                // Open Food Facts uses HTTP 404 as the normal "product not found" response.
+                // Treat it as an empty lookup, not as a transport/API failure.
+                if (connection.responseCode == HttpURLConnection.HTTP_NOT_FOUND) return@retryTransient null
                 requireSuccessfulResponse(connection, "Limit zapytań Open Food Facts.")
                 val root = JSONObject(readResponseBody(connection))
                 val status = root.optInt("status", -1)
