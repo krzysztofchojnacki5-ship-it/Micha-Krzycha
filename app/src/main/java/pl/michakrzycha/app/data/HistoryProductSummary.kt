@@ -36,10 +36,14 @@ object HistoryProductSummaryCalculator {
         rawQuery: String,
         limit: Int = 10,
         daysInRange: Int? = null,
-        throughDate: LocalDate? = null
+        throughDate: LocalDate? = null,
+        fromDate: LocalDate? = null
     ): List<HistoryProductSummary> {
         require(daysInRange == null || daysInRange in 1..3660) {
             "History range must be between 1 and 3660 days."
+        }
+        require(fromDate == null || throughDate == null || !throughDate.isBefore(fromDate)) {
+            "History end date must not be before its start date."
         }
         val query = FoodProductSearchRanking.normalize(rawQuery)
         if (query.length < 2) return emptyList()
@@ -47,6 +51,10 @@ object HistoryProductSummaryCalculator {
         val safeLimit = limit.coerceIn(1, 50)
 
         return rows.asSequence()
+            .filter { (date, _) ->
+                (fromDate == null || !date.isBefore(fromDate)) &&
+                    (throughDate == null || !date.isAfter(throughDate))
+            }
             .filter { (_, entry) ->
                 val name = FoodProductSearchRanking.normalize(entry.product.name)
                 name.contains(query) || tokens.all { token ->
