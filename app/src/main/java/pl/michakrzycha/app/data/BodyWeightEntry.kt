@@ -59,6 +59,24 @@ object BodyWeightTrendCalculator {
         return ordered.last().weightKg - ordered.first().weightKg
     }
 
+    /**
+     * Least-squares weekly trend across all recorded measurements in the range.
+     * Unlike endpoint pace, this is less sensitive to one unusually high or low reading.
+     */
+    fun linearTrendWeeklyRate(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
+        val ordered = values(entries, from, through)
+        if (ordered.size < 2) return null
+        val origin = ordered.first().date.toEpochDay().toDouble()
+        val x = ordered.map { it.date.toEpochDay().toDouble() - origin }
+        val y = ordered.map { it.weightKg }
+        val meanX = x.average()
+        val meanY = y.average()
+        val denominator = x.sumOf { (it - meanX) * (it - meanX) }
+        if (!denominator.isFinite() || denominator <= 0.0) return null
+        val slopePerDay = x.indices.sumOf { (x[it] - meanX) * (y[it] - meanY) } / denominator
+        return (slopePerDay * 7.0).takeIf { it.isFinite() }
+    }
+
     /** Observed weekly pace between the first and last real measurements in the range. */
     fun weeklyRate(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): Double? {
         val ordered = values(entries, from, through)
