@@ -170,6 +170,28 @@ object FoodProductSearchRanking {
         return -1
     }
 
+    /**
+     * Counts query tokens that can be paired with distinct candidate tokens.
+     * This supports natural word-order variation without allowing one candidate
+     * word to satisfy several repeated query terms.
+     */
+    private fun unorderedTokenCoverage(
+        queryTerms: List<String>,
+        candidateWords: List<String>
+    ): Int {
+        if (queryTerms.isEmpty() || candidateWords.isEmpty()) return 0
+        val used = BooleanArray(candidateWords.size)
+        var matched = 0
+        for (term in queryTerms) {
+            val candidateIndex = candidateWords.indices.firstOrNull { index ->
+                !used[index] && wordMatchesSearch(term, candidateWords[index])
+            } ?: continue
+            used[candidateIndex] = true
+            matched++
+        }
+        return matched
+    }
+
     /** Converts package quantities to comparable base units for variant matching. */
     private fun quantitySignatures(value: String): Set<String> {
         val pattern = Regex("(\\d+(?:[.,]\\d+)?)\\s*(kg|g|mg|l|ml)\\b")
@@ -308,6 +330,11 @@ object FoodProductSearchRanking {
                 brandWords.any { wordMatchesSearch(term, it) || (term.length >= 5 && isOneEditAway(term, it)) } ||
                 retailerWords.any { wordMatchesSearch(term, it) || (term.length >= 5 && isOneEditAway(term, it)) }
         }
+        // Keep separate coverage scores so a brand-only hit cannot masquerade
+        // as a complete product-name match.
+        val unorderedNameCoverage = unorderedTokenCoverage(terms, nameWords)
+        val unorderedBrandCoverage = unorderedTokenCoverage(terms, brandWords)
+        val unorderedRetailerCoverage = unorderedTokenCoverage(terms, retailerWords)
         val phraseInName = (" $name ").contains(" $query ")
         val orderedNameMatch = terms.size > 1 && nameWords.windowed(terms.size)
             .any { window -> window.zip(terms).all { (candidate, requested) -> wordMatchesSearch(requested, candidate) } }
@@ -344,6 +371,13 @@ object FoodProductSearchRanking {
         if (orderedNameMatch) score += 420
         else if (orderedNameSubsequence) score += 210
         if (startsWithAllNameTerms) score += 260
+        // "żółty ser" and "ser żółty" should both find the same product,
+        // while ordered exact/prefix matches retain the stronger relevance bonus.
+        if (terms.size > 1 && unorderedNameCoverage == terms.size &&
+            !orderedNameMatch && !orderedNameSubsequence) score += 300
+        else if (terms.size > 1 && unorderedNameCoverage > 0) {
+            score += unorderedNameCoverage * 42
+        }
         if (brand == query) score += 220
         if (brand.isNotBlank() && nameWords.any { nameWord -> terms.any { wordMatchesSearch(it, nameWord) } } && brandWords.any { brandWord -> terms.any { wordMatchesSearch(it, brandWord) } }) score += 150
         // Full-name coverage is valuable for multi-word queries. For a single
@@ -362,6 +396,12 @@ object FoodProductSearchRanking {
         // Match complete brand/store phrases such as multi-word brand and retailer names.
         score += metadataPhraseScore(query, brand, brandField = true)
         score += metadataPhraseScore(query, retailer, brandField = false)
+        // Reordered brand/store words are useful hints, but remain weaker
+        // than a match against the actual product name.
+        if (terms.size > 1 && unorderedBrandCoverage == terms.size) score += 85
+        else if (terms.size > 1) score += unorderedBrandCoverage * 12
+        if (terms.size > 1 && unorderedRetailerCoverage == terms.size) score += 45
+        else if (terms.size > 1) score += unorderedRetailerCoverage * 7
 
         // Avoid promoting a long, noisy title when a shorter title matches equally well.
         if (nameWords.size > terms.size + 3) score -= (nameWords.size - terms.size - 3) * 12
