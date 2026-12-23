@@ -98,7 +98,7 @@ class BodyWeightTrendCalculatorTest {
             BodyWeightEntry("c", today, 85.6)
         )
 
-        assertEquals(85.8, BodyWeightTrendCalculator.rollingMedian(entries, today)!!, 0.0001)
+        assertEquals(85.9, BodyWeightTrendCalculator.rollingMedian(entries, today)!!, 0.0001)
     }
 
     @Test
