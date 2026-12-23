@@ -14,7 +14,12 @@ data class HistoryProductSummary(
     val daysUsed: Int,
     val totalAmount: Double,
     val averageAmount: Double,
+    val medianAmount: Double,
+    val smallestAmount: Double,
+    val largestAmount: Double,
     val averageCaloriesPerEntry: Double,
+    val averageCaloriesPerDayUsed: Double,
+    val usagePercentOfRange: Int,
     val firstUsed: LocalDate,
     val lastUsed: LocalDate,
     val amountUnit: String
@@ -25,8 +30,12 @@ object HistoryProductSummaryCalculator {
     fun search(
         rows: List<Pair<LocalDate, FoodEntry>>,
         rawQuery: String,
-        limit: Int = 10
+        limit: Int = 10,
+        daysInRange: Int? = null
     ): List<HistoryProductSummary> {
+        require(daysInRange == null || daysInRange in 1..3660) {
+            "History range must be between 1 and 3660 days."
+        }
         val query = FoodProductSearchRanking.normalize(rawQuery)
         if (query.length < 2) return emptyList()
         val tokens = query.split(' ').filter(String::isNotBlank)
@@ -44,7 +53,9 @@ object HistoryProductSummaryCalculator {
                 val first = productRows.firstOrNull() ?: return@mapNotNull null
                 val amounts = productRows.map { it.second.amountGrams }
                 val totalAmount = amounts.sum()
+                val sortedAmounts = amounts.sorted()
                 val count = productRows.size
+                if (amounts.any { !it.isFinite() || it <= 0.0 }) return@mapNotNull null
                 if (!totalAmount.isFinite() || count == 0) return@mapNotNull null
                 val total = DailyNutritionCalculator.sum(productRows.map { it.second })
                 val dates = productRows.map { it.first }
@@ -56,7 +67,15 @@ object HistoryProductSummaryCalculator {
                     daysUsed = dates.distinct().size,
                     totalAmount = totalAmount,
                     averageAmount = totalAmount / count,
+                    medianAmount = if (count % 2 == 1) sortedAmounts[count / 2]
+                        else (sortedAmounts[count / 2 - 1] + sortedAmounts[count / 2]) / 2.0,
+                    smallestAmount = sortedAmounts.first(),
+                    largestAmount = sortedAmounts.last(),
                     averageCaloriesPerEntry = total.caloriesKcal / count,
+                    averageCaloriesPerDayUsed = total.caloriesKcal / dates.distinct().size.coerceAtLeast(1),
+                    usagePercentOfRange = daysInRange?.let {
+                        (dates.distinct().size * 100.0 / it).toInt().coerceIn(0, 100)
+                    } ?: 0,
                     firstUsed = dates.minOrNull() ?: return@mapNotNull null,
                     lastUsed = dates.maxOrNull() ?: return@mapNotNull null,
                     amountUnit = if (first.second.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
@@ -65,6 +84,7 @@ object HistoryProductSummaryCalculator {
             .sortedWith(
                 compareByDescending<HistoryProductSummary> { it.entryCount }
                     .thenByDescending { it.daysUsed }
+                    .thenByDescending { it.lastUsed }
                     .thenByDescending { it.total.caloriesKcal }
                     .thenBy { it.productName.lowercase() }
             )
