@@ -783,6 +783,21 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                     true
                 } else false
             },
+            onRestore = { entry ->
+                if (database.restoreBodyWeightEntry(entry)) {
+                    val today = LocalDate.now()
+                    bodyWeightEntries = database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), today.toString())
+                    true
+                } else false
+            },
+            onRestore = { entry ->
+                val restored = database.restoreBodyWeightEntry(entry)
+                if (restored) {
+                    val today = LocalDate.now()
+                    bodyWeightEntries = database.getBodyWeightEntries(LocalDate.of(1, 1, 1).toString(), today.toString())
+                }
+                restored
+            },
             onExport = {
                 pendingBodyWeightCsv = buildString {
                     append("\uFEFFdata;waga_kg\n")
@@ -1259,6 +1274,7 @@ private fun BodyWeightCard(
     entries: List<BodyWeightEntry>,
     onSave: (LocalDate, Double) -> Boolean,
     onDelete: (String) -> Boolean,
+    onRestore: (BodyWeightEntry) -> Boolean,
     onExport: () -> Unit
 ) {
     var weightInput by remember(entries.isEmpty()) { mutableStateOf(if (entries.isEmpty()) "86" else "") }
@@ -1338,8 +1354,8 @@ private fun BodyWeightCard(
                 singleLine = true
             )
             listOf(
-                listOf("Dziś" to today, "Wczoraj" to today.minusDays(1), "7 dni" to today.minusDays(7)),
-                listOf("14 dni" to today.minusDays(14), "30 dni" to today.minusDays(30), "90 dni" to today.minusDays(90))
+                listOf("Dziś" to today, "Wczoraj" to today.minusDays(1), "7 dni temu" to today.minusDays(7)),
+                listOf("14 dni temu" to today.minusDays(14), "30 dni temu" to today.minusDays(30), "90 dni temu" to today.minusDays(90))
             ).forEach { dateRow ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     dateRow.forEach { (label, date) ->
@@ -1529,11 +1545,11 @@ private fun BodyWeightCard(
                 ) {
                     Text("Usunięto: ${deleted.date} · ${String.format(java.util.Locale.US, "%.2f", deleted.weightKg)} kg", color = Pale, fontSize = 10.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
-                        if (onSave(deleted.date, deleted.weightKg)) {
+                        if (onRestore(deleted)) {
                             message = "Przywrócono pomiar z ${deleted.date}."
                             deletedWeightForUndo = null
                         } else {
-                            message = "Nie udało się przywrócić pomiaru."
+                            message = "Nie przywrócono pomiaru — ta data może już zawierać nowszy wpis."
                         }
                     }) { Text("Cofnij") }
                 }
