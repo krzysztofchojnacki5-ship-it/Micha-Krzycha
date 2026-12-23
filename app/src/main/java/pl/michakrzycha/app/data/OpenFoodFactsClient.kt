@@ -251,7 +251,46 @@ object OpenFoodFactsClient {
         if (products.length() > MAX_PRODUCTS_PER_RESPONSE) {
             throw IllegalStateException("Open Food Facts zwrócił zbyt wiele produktów w jednej odpowiedzi.")
         }
-        return parseProducts(root)
+        val parsed = parseProducts(root)
+        if (products.length() > 0 && parsed.isEmpty()) {
+            val incompleteCount = countProductsMissingCoreNutrition(products)
+            if (incompleteCount > 0) {
+                throw IllegalStateException(
+                    "Open Food Facts znalazł $incompleteCount produkt(ów), ale nie udostępnia kompletu " +
+                        "kalorii, białka, tłuszczu i węglowodanów na 100 g lub 100 ml. " +
+                        "Nie dodaję niepełnych danych do bilansu. Spróbuj pełniejszej nazwy albo kodu kreskowego."
+                )
+            }
+        }
+        return parsed
+    }
+
+    /** Counts named catalogue entries that cannot safely be used for macro calculations. */
+    private fun countProductsMissingCoreNutrition(products: org.json.JSONArray): Int {
+        var incomplete = 0
+        for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
+            val item = products.optJSONObject(index) ?: continue
+            val name = item.optString("product_name_pl").ifBlank {
+                item.optString("product_name").ifBlank { item.optString("product_name_en") }
+            }
+            if (name.isBlank()) continue
+            val nutrients = item.optJSONObject("nutriments") ?: run {
+                incomplete++
+                continue
+            }
+            val hasCompleteGrams = listOf(
+                "energy-kcal_100g", "proteins_100g", "fat_100g", "carbohydrates_100g"
+            ).all { firstNumber(nutrients, it) != null } ||
+                (firstNumber(nutrients, "energy_100g") != null &&
+                    listOf("proteins_100g", "fat_100g", "carbohydrates_100g").all { firstNumber(nutrients, it) != null })
+            val hasCompleteMilliliters = listOf(
+                "energy-kcal_100ml", "proteins_100ml", "fat_100ml", "carbohydrates_100ml"
+            ).all { firstNumber(nutrients, it) != null } ||
+                (firstNumber(nutrients, "energy_100ml") != null &&
+                    listOf("proteins_100ml", "fat_100ml", "carbohydrates_100ml").all { firstNumber(nutrients, it) != null })
+            if (!hasCompleteGrams && !hasCompleteMilliliters) incomplete++
+        }
+        return incomplete
     }
 
     internal fun parseProducts(root: JSONObject): List<FoodProduct> {
