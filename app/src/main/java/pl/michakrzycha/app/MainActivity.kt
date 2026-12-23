@@ -1175,13 +1175,42 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
                     )
+                    val editStep = MealQuantityAdjustmentPolicy.steps(entry.product).firstOrNull() ?: 5.0
+                    val editUnit = if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                editAmount = MealQuantityAdjustmentPolicy.adjust(editAmount, -editStep) ?: editAmount
+                                editAmountError = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("−${formatAmount(editStep)} $editUnit") }
+                        OutlinedButton(
+                            onClick = {
+                                val adjusted = MealQuantityAdjustmentPolicy.adjust(editAmount, editStep)
+                                if (adjusted == null) editAmountError = "Ilość nie może być mniejsza od zera ani przekraczać 100 000 $editUnit."
+                                else { editAmount = adjusted; editAmountError = null }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("+${formatAmount(editStep)} $editUnit") }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         QuickAmountPresetCatalog.forProduct(entry.product).forEach { preset ->
                             OutlinedButton(onClick = { editAmount = formatAmount(preset); editAmountError = null }, modifier = Modifier.weight(1f)) {
-                                Text("${formatAmount(preset)} ${if (entry.product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}", fontSize = 9.sp)
+                                Text("${formatAmount(preset)} $editUnit", fontSize = 9.sp)
                             }
                         }
                     }
+                    editAmount.toDoubleOrNullFlexible()
+                        ?.takeIf { it.isFinite() && it in 0.000001..100000.0 }
+                        ?.let { previewAmount ->
+                            val factor = previewAmount / entry.amountGrams
+                            Text(
+                                "Po zmianie: ${(entry.caloriesKcal * factor).toInt()} kcal · B ${formatAmount(entry.proteinGrams * factor)} g · T ${formatAmount(entry.fatGrams * factor)} g · W ${formatAmount(entry.carbohydratesGrams * factor)} g",
+                                color = Mint,
+                                fontSize = 10.sp
+                            )
+                        }
                     editAmountError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 11.sp) }
                 }
             },
