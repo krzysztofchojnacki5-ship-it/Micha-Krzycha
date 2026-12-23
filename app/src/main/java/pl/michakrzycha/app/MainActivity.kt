@@ -1877,7 +1877,7 @@ private fun NutritionHistoryCard(
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
                             val historyRows = grouped.flatMap { (date, rows) -> rows.map { date to it } }
-                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10)
+                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10, daysInRange = days)
                             if (requestId == productSearchRequestId) {
                                 productResults = results
                                 if (results.isEmpty()) productSearchMessage = "Brak pasujących produktów w okresie ${from} – ${through}."
@@ -1909,7 +1909,15 @@ private fun NutritionHistoryCard(
                         color = Pale, fontSize = 10.sp
                     )
                     Text(
-                        "Średnio ${item.averageCaloriesPerEntry.toInt()} kcal/wpis · okres: ${item.firstUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}–${item.lastUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}",
+                        "Typowa porcja (mediana): ${formatAmount(item.medianAmount)} ${item.amountUnit} · zakres: ${formatAmount(item.smallestAmount)}–${formatAmount(item.largestAmount)} ${item.amountUnit}",
+                        color = Pale, fontSize = 10.sp
+                    )
+                    Text(
+                        "Średnio ${item.averageCaloriesPerEntry.toInt()} kcal/wpis · ${item.averageCaloriesPerDayUsed.toInt()} kcal/dzień użycia",
+                        color = Pale, fontSize = 10.sp
+                    )
+                    Text(
+                        "Używany w ${item.daysUsed}/${days} dni (${item.usagePercentOfRange}%) · okres: ${item.firstUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}–${item.lastUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}",
                         color = Pale, fontSize = 10.sp
                     )
                 }
