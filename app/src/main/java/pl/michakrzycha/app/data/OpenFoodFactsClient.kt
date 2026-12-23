@@ -22,7 +22,7 @@ object OpenFoodFactsClient {
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
     private const val MAX_PRODUCTS_PER_RESPONSE = 100
     private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
-    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,brands,stores,nutriments"
+    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,generic_name,generic_name_pl,generic_name_en,brands,stores,quantity,nutriments"
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = FoodSearchQueryNormalizer.normalize(term)
@@ -79,12 +79,7 @@ object OpenFoodFactsClient {
                         if (parsed != null) {
                             parsed
                         } else {
-                            val productName = sanitizeSourceText(
-                                product.optString("product_name_pl").takeIf { it.isNotBlank() }
-                                    ?: product.optString("product_name").takeIf { it.isNotBlank() }
-                                    ?: product.optString("product_name_en"),
-                                180
-                            )
+                            val productName = productDisplayName(product)
                             if (productName.isBlank()) null else {
                                 throw IllegalStateException(
                                     "Kod został rozpoznany. Produkt „$productName” jest w Open Food Facts, " +
@@ -237,6 +232,17 @@ object OpenFoodFactsClient {
             .trim()
             .take(maxLength)
 
+    /** Prefer a localized label, then a generic product description when the label is absent. */
+    private fun productDisplayName(item: JSONObject): String = sanitizeSourceText(
+        item.optString("product_name_pl").takeIf { it.isNotBlank() }
+            ?: item.optString("product_name").takeIf { it.isNotBlank() }
+            ?: item.optString("product_name_en").takeIf { it.isNotBlank() }
+            ?: item.optString("generic_name_pl").takeIf { it.isNotBlank() }
+            ?: item.optString("generic_name").takeIf { it.isNotBlank() }
+            ?: item.optString("generic_name_en"),
+        180
+    )
+
     private fun parseSearchResponse(body: String): List<FoodProduct> {
         if (body.isBlank()) {
             throw IllegalStateException("Open Food Facts zwrócił pustą odpowiedź. Spróbuj ponownie.")
@@ -270,9 +276,7 @@ object OpenFoodFactsClient {
         var incomplete = 0
         for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
             val item = products.optJSONObject(index) ?: continue
-            val name = item.optString("product_name_pl").ifBlank {
-                item.optString("product_name").ifBlank { item.optString("product_name_en") }
-            }
+            val name = productDisplayName(item)
             if (name.isBlank()) continue
             val nutrients = item.optJSONObject("nutriments")
             if (nutrients == null) {
@@ -299,12 +303,7 @@ object OpenFoodFactsClient {
         return buildList {
             for (index in 0 until minOf(products.length(), MAX_PRODUCTS_PER_RESPONSE)) {
                 val item = products.optJSONObject(index) ?: continue
-                val name = sanitizeSourceText(
-                    item.optString("product_name_pl").takeIf { it.isNotBlank() }
-                        ?: item.optString("product_name").takeIf { it.isNotBlank() }
-                        ?: item.optString("product_name_en"),
-                    180
-                )
+                val name = productDisplayName(item)
                 val code = item.optString("code").filterNot(Char::isISOControl).trim()
                 val nutrients = item.optJSONObject("nutriments") ?: continue
                 val gramCalories = firstNumber(nutrients, "energy-kcal_100g")
