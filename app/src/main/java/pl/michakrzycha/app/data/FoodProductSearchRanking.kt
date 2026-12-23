@@ -329,6 +329,19 @@ object FoodProductSearchRanking {
         VariantQualifier(listOf(
             setOf("ze skora", "ze skorka", "with skin"),
             setOf("bez skory", "bez skorki", "skinless")
+        )),
+        // Distinguish cooking methods when the user explicitly names one.
+        VariantQualifier(listOf(
+            setOf("smazony", "smazona", "smazone", "fried"),
+            setOf("pieczony", "pieczona", "pieczone", "baked", "roasted")
+        )),
+        VariantQualifier(listOf(
+            setOf("gotowany", "gotowana", "gotowane", "boiled"),
+            setOf("smazony", "smazona", "smazone", "fried")
+        )),
+        VariantQualifier(listOf(
+            setOf("grillowany", "grillowana", "grillowane", "grilled"),
+            setOf("smazony", "smazona", "smazone", "fried")
         ))
     )
 
