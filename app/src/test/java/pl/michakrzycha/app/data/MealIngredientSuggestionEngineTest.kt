@@ -61,7 +61,7 @@ class MealIngredientSuggestionEngineTest {
         assertEquals(135.0, chicken.first { it.ingredientName == "Pierś z kurczaka smażona bez panierki (bez tłuszczu)" }.amountGrams, 0.0)
         assertTrue(chicken.any { it.ingredientName == "Surówka" })
         val pork = MealIngredientSuggestionEngine.editableIngredients("schab z ziemniakami")
-        assertEquals(160.0, pork.first { it.ingredientName == "Schab wieprzowy" }.amountGrams, 0.0)
+        assertEquals(160.0, pork.first { it.ingredientName == "Schab wieprzowy surowy" }.amountGrams, 0.0)
     }
 
     @Test
