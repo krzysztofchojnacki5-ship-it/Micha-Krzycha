@@ -2246,36 +2246,46 @@ private fun FoodCatalog(
             }
             }
             Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                quickMealTemplates.forEach { template ->
-                    Button(
-                        onClick = {
-                            if (draftMealEntries.isNotEmpty()) pendingMealTemplateId = template.id
-                            else loadMealTemplate(template)
-                        },
-                        enabled = !isLoadingMealTemplate && !isAddingSuggestedIngredient,
-                    ) { Text(if (isLoadingMealTemplate) "Przygotowuję…" else "＋ ${template.title}", fontSize = 10.sp) }
-                }
-                pendingMealTemplateId?.let { pendingId ->
-                    val pendingTemplate = quickMealTemplates.firstOrNull { it.id == pendingId }
-                    if (pendingTemplate != null) {
-                        AlertDialog(
-                            onDismissRequest = { pendingMealTemplateId = null },
-                            title = { Text("Zastąpić przygotowywane danie?") },
-                            text = { Text("Masz już ${draftMealEntries.size} składników w podglądzie. Wybranie „${pendingTemplate.title}” zastąpi obecny skład. Możesz anulować i najpierw go zapisać.") },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    pendingMealTemplateId = null
-                                    loadMealTemplate(pendingTemplate)
-                                }) { Text("Zastąp danie") }
+            val templateRows = quickMealTemplates.chunked((quickMealTemplates.size + 1) / 2.coerceAtLeast(1)).take(2)
+            templateRows.forEach { rowTemplates ->
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowTemplates.forEach { template ->
+                        Button(
+                            onClick = {
+                                if (draftMealEntries.isNotEmpty()) pendingMealTemplateId = template.id
+                                else loadMealTemplate(template)
                             },
-                            dismissButton = { TextButton(onClick = { pendingMealTemplateId = null }) { Text("Anuluj") } },
-                            containerColor = ForestCard
-                        )
+                            enabled = !isLoadingMealTemplate && !isAddingSuggestedIngredient,
+                            modifier = Modifier.widthIn(min = 150.dp, max = 210.dp)
+                        ) {
+                            Text(
+                                if (isLoadingMealTemplate) "Przygotowuję…" else "＋ ${template.title}",
+                                fontSize = 10.sp,
+                                maxLines = 2
+                            )
+                        }
                     }
+                }
+            }
+            pendingMealTemplateId?.let { pendingId ->
+                val pendingTemplate = quickMealTemplates.firstOrNull { it.id == pendingId }
+                if (pendingTemplate != null) {
+                    AlertDialog(
+                        onDismissRequest = { pendingMealTemplateId = null },
+                        title = { Text("Zastąpić przygotowywane danie?") },
+                        text = { Text("Masz już ${draftMealEntries.size} składników w podglądzie. Wybranie „${pendingTemplate.title}” zastąpi obecny skład. Możesz anulować i najpierw go zapisać.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                pendingMealTemplateId = null
+                                loadMealTemplate(pendingTemplate)
+                            }) { Text("Zastąp danie") }
+                        },
+                        dismissButton = { TextButton(onClick = { pendingMealTemplateId = null }) { Text("Anuluj") } },
+                        containerColor = ForestCard
+                    )
                 }
             }
             selectedIngredientTemplate?.let { templateId ->
