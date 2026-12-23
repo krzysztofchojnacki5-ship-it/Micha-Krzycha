@@ -1263,6 +1263,7 @@ private fun BodyWeightCard(
     var weightInput by remember(entries.isEmpty()) { mutableStateOf(if (entries.isEmpty()) "86" else "") }
     var dateInput by remember { mutableStateOf(LocalDate.now().toString()) }
     var selectedRange by remember { mutableIntStateOf(30) }
+    var rollingWindowDays by remember { mutableIntStateOf(7) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingWeightDeleteId by remember { mutableStateOf<String?>(null) }
     var pendingWeightOverwrite by remember { mutableStateOf<Pair<LocalDate, Double>?>(null) }
@@ -1276,8 +1277,10 @@ private fun BodyWeightCard(
     val adjustmentBase = weightInput.replace(',', '.').toDoubleOrNull() ?: latest?.weightKg
     val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
     val daysSinceLatest = latest?.let { java.time.temporal.ChronoUnit.DAYS.between(it.date, today).toInt() }
-    val average = BodyWeightTrendCalculator.average(entries, today.minusDays(6), today)
-    val rollingMedian = BodyWeightTrendCalculator.rollingMedian(entries, today, windowDays = 7)
+    val rollingFrom = today.minusDays((rollingWindowDays - 1).toLong())
+    val average = BodyWeightTrendCalculator.average(entries, rollingFrom, today)
+    val rollingMedian = BodyWeightTrendCalculator.rollingMedian(entries, today, windowDays = rollingWindowDays)
+    val rollingMeasurementCount = BodyWeightTrendCalculator.measurementCount(entries, rollingFrom, today)
     val rangeAverage = BodyWeightTrendCalculator.average(entries, from, today)
     val change = BodyWeightTrendCalculator.change(entries, from, today)
     val weeklyRate = BodyWeightTrendCalculator.weeklyRate(entries, from, today)
@@ -1416,15 +1419,28 @@ private fun BodyWeightCard(
                     color = Pale, fontSize = 11.sp
                 )
             }
+            Text("Wygładzanie krótkoterminowe", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(7, 14, 30).forEach { days ->
+                    if (rollingWindowDays == days) Button(onClick = { rollingWindowDays = days }, modifier = Modifier.weight(1f)) { Text("$days dni") }
+                    else OutlinedButton(onClick = { rollingWindowDays = days }, modifier = Modifier.weight(1f)) { Text("$days dni") }
+                }
+            }
             if (average != null || rollingMedian != null) {
                 average?.let {
-                    Text("Średnia z ostatnich 7 dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+                    Text("Średnia z ostatnich $rollingWindowDays dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
                 }
                 rollingMedian?.let {
-                    Text("Mediana z ostatnich 7 dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg · mniej podatna na pojedynczy nietypowy pomiar", color = Pale, fontSize = 11.sp)
+                    Text("Mediana z ostatnich $rollingWindowDays dni: ${String.format(java.util.Locale.US, "%.2f", it)} kg · odporna na pojedynczy nietypowy pomiar", color = Pale, fontSize = 11.sp)
+                }
+                Text("Liczba rzeczywistych pomiarów w tym oknie: $rollingMeasurementCount", color = Pale, fontSize = 10.sp)
+                if (average != null && rollingMedian != null) {
+                    val difference = average - rollingMedian
+                    val sign = if (difference > 0) "+" else ""
+                    Text("Różnica średnia–mediana: $sign${String.format(java.util.Locale.US, "%.2f", difference)} kg", color = Pale, fontSize = 10.sp)
                 }
             } else {
-                Text("Dodaj pomiary, aby zobaczyć średnią i medianę z 7 dni.", color = Pale, fontSize = 11.sp)
+                Text("Dodaj pomiary, aby zobaczyć średnią i medianę z $rollingWindowDays dni.", color = Pale, fontSize = 11.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Ostatnie pomiary", color = Color.White, fontWeight = FontWeight.SemiBold)
