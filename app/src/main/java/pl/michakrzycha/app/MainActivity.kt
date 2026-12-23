@@ -1877,7 +1877,7 @@ private fun NutritionHistoryCard(
                                 database.getEntriesBetweenDates(from.toString(), through.toString())
                             }
                             val historyRows = grouped.flatMap { (date, rows) -> rows.map { date to it } }
-                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10, daysInRange = days, throughDate = through)
+                            val results = HistoryProductSummaryCalculator.search(historyRows, query, limit = 10, daysInRange = days, throughDate = through, fromDate = from)
                             if (requestId == productSearchRequestId) {
                                 productResults = results
                                 if (results.isEmpty()) productSearchMessage = "Brak pasujących produktów w okresie ${from} – ${through}."
