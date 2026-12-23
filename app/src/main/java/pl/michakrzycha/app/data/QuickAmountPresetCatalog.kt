@@ -28,6 +28,6 @@ object QuickAmountPresetCatalog {
 
     private fun normalize(value: String): String = Normalizer.normalize(
         value.lowercase(Locale.ROOT).replace('ł', 'l'), Normalizer.Form.NFD
-    ).replace(Regex("\\\\p{Mn}+"), "")
-        .replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\\\s+"), " ")
+    ).replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\s+"), " ")
 }
