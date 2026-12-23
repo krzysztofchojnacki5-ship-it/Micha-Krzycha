@@ -64,7 +64,7 @@ class FoodCatalogFilterTest {
     }
 
     @Test
-    fun unfilteredBrowsingAlsoDeduplicatesEquivalentProducts() {
+    fun unfilteredBrowsingKeepsSameNameProductsWithDifferentNutritionVariants() {
         val sparse = product("sparse", "Jogurt naturalny", "Pilos", "Lidl")
         val rich = FoodProduct(
             id = "rich", name = "Jogurt naturalny", caloriesPer100 = 60.0,
@@ -72,7 +72,9 @@ class FoodCatalogFilterTest {
             brand = "Pilos", stores = "Lidl",
             nutrientProfile = FoodNutrientProfile(fiberGrams = 0.0, calciumMg = 120.0)
         )
-        assertEquals(listOf(rich), FoodCatalogFilter.filter(listOf(sparse, rich)))
+        // Without a barcode, a substantial macro difference may indicate a real
+        // recipe variant; do not silently discard it during unfiltered browsing.
+        assertEquals(listOf(rich, sparse), FoodCatalogFilter.filter(listOf(sparse, rich)))
     }
 
     @Test
