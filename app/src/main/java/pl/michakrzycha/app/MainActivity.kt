@@ -1292,6 +1292,9 @@ private fun BodyWeightCard(
     val previous = sortedEntries.getOrNull(1)
     val selectedDateExisting = runCatching { LocalDate.parse(dateInput) }.getOrNull()
         ?.let { selectedDate -> entries.firstOrNull { it.date == selectedDate } }
+    val undoDateOccupied = deletedWeightForUndo?.let { deleted ->
+        entries.any { it.date == deleted.date }
+    } == true
     val adjustmentBase = weightInput.replace(',', '.').toDoubleOrNull() ?: latest?.weightKg
     val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
     val daysBetweenLatestMeasurements = if (latest != null && previous != null)
@@ -1360,7 +1363,7 @@ private fun BodyWeightCard(
             }
             selectedDateExisting?.takeIf { it.id != editingWeightId }?.let { existing ->
                 Text(
-                    "Dla wybranej daty zapisano już ${String.format(java.util.Locale.US, "%.2f", existing.weightKg)} kg — nowy zapis zapyta o zastąpienie.",
+                    "Dla ${existing.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))} zapisano już ${String.format(java.util.Locale.US, "%.2f", existing.weightKg)} kg — nowy zapis zapyta o zastąpienie.",
                     color = Color(0xFFFFB36B),
                     fontSize = 10.sp
                 )
@@ -1536,15 +1539,25 @@ private fun BodyWeightCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Usunięto: ${deleted.date} · ${String.format(java.util.Locale.US, "%.2f", deleted.weightKg)} kg", color = Pale, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = {
-                        if (onRestore(deleted)) {
-                            message = "Przywrócono pomiar z ${deleted.date}."
-                            deletedWeightForUndo = null
-                        } else {
-                            message = "Nie przywrócono pomiaru — ta data może już zawierać nowszy wpis."
+                    Text(
+                        "Usunięto: ${deleted.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))} · ${String.format(java.util.Locale.US, "%.2f", deleted.weightKg)} kg",
+                        color = Pale, fontSize = 10.sp, modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        enabled = !undoDateOccupied,
+                        onClick = {
+                            if (onRestore(deleted)) {
+                                message = "Przywrócono pomiar z ${deleted.date}."
+                                deletedWeightForUndo = null
+                            } else {
+                                message = "Nie przywrócono pomiaru — ta data może już zawierać nowszy wpis."
+                            }
                         }
-                    }) { Text("Cofnij") }
+                    ) { Text("Cofnij") }
+                }
+                if (undoDateOccupied) {
+                    Text("Nie można cofnąć: w historii istnieje już inny pomiar z tej daty. Aplikacja nie nadpisze go automatycznie.", color = Color(0xFFFFB36B), fontSize = 10.sp)
+                }
                 }
             }
             if (entries.size > 7) {
