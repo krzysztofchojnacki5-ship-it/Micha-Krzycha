@@ -40,7 +40,7 @@ object HistoryProductSummaryCalculator {
                 }
             }
             .groupBy { it.second.product.id }
-            .mapNotNull { (productId, productRows) ->
+            .entries.mapNotNull { (productId, productRows) ->
                 val first = productRows.firstOrNull() ?: return@mapNotNull null
                 val amounts = productRows.map { it.second.amountGrams }
                 val totalAmount = amounts.sum()
