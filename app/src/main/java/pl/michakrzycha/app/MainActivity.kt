@@ -2404,6 +2404,9 @@ private fun FoodCatalog(
                     val draftProtein = draftMealEntries.sumOf { it.proteinGrams }
                     val draftFat = draftMealEntries.sumOf { it.fatGrams }
                     val draftCarbs = draftMealEntries.sumOf { it.carbohydratesGrams }
+                    val nutritionPerServing = MealNutritionSummary.calculate(
+                        draftCalories, draftProtein, draftFat, draftCarbs, suggestionServings
+                    )
                     Card(
                         colors = CardDefaults.cardColors(containerColor = ForestCard),
                         modifier = Modifier.fillMaxWidth(),
@@ -2422,6 +2425,14 @@ private fun FoodCatalog(
                             )
                             Text("${draftMealEntries.size} składników · ${completedSuggestedIngredients.size} uzupełnionych · ${skippedSuggestedIngredients.size} pominiętych", color = Pale, fontSize = 11.sp)
                             Text("${draftCalories.toInt()} kcal · B ${formatAmount(draftProtein)} g · T ${formatAmount(draftFat)} g · W ${formatAmount(draftCarbs)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            nutritionPerServing?.let { perServing ->
+                                Text(
+                                    "1 porcja z ${perServing.servings}: ${perServing.caloriesPerServing.toInt()} kcal · B ${formatAmount(perServing.proteinPerServing)} g · T ${formatAmount(perServing.fatPerServing)} g · W ${formatAmount(perServing.carbohydratesPerServing)} g",
+                                    color = Mint,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                )
+                            }
                             draftMealEntries.forEach { draftEntry ->
                                 Row(
                                     Modifier.fillMaxWidth(),
