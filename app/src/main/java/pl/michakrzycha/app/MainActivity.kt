@@ -1804,8 +1804,10 @@ private fun FoodCatalog(
     var showCatalogTools by rememberSaveable { mutableStateOf(false) }
     var suggestedProducts by remember { mutableStateOf<List<FoodProduct>>(emptyList()) }
     LaunchedEffect(products) {
-        suggestedProducts = withContext(Dispatchers.IO) {
-            database.getSuggestedProducts(10)
+        // Build the small quick-access strip from the already-loaded catalogue.
+        // Do not query or surface arbitrary recent products here.
+        suggestedProducts = withContext(Dispatchers.Default) {
+            QuickProductSuggestionPolicy.filter(products, limit = 12)
         }
     }
     var lastUsedAmountsRefresh by remember { mutableIntStateOf(0) }
