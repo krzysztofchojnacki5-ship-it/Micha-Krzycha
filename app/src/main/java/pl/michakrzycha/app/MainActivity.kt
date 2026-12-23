@@ -2365,12 +2365,14 @@ private fun FoodCatalog(
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
         val query = ProductSearchPolicy.normalizedQuery(search)
-        onlineProducts = emptyList()
-        onlineSearchTerm = null
         message = null
         if (!ProductSearchPolicy.shouldRunOnlineSearch(query)) {
-            onlineProducts = emptyList()
-            onlineSearchTerm = null
+            // Keep the last completed result set visible while the user is still typing.
+            // Clearing the field explicitly clears it; a short partial query does not.
+            if (query.isBlank()) {
+                onlineProducts = emptyList()
+                onlineSearchTerm = null
+            }
             onlineLoading = false
             return@LaunchedEffect
         }
@@ -2401,7 +2403,8 @@ private fun FoodCatalog(
             return@LaunchedEffect
         }
         onlineLoading = true
-        onlineProducts = emptyList()
+        // Do not blank the previous result list during the debounce/network round-trip.
+        // Its query label remains visible until fresh results replace it.
         message = null
         try {
             val results = if (barcode != null) {
@@ -2534,7 +2537,10 @@ private fun FoodCatalog(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            if (search.trim().length >= 2) {
+            if (ProductSearchPolicy.shouldRunLocalSearch(search)) {
+                if (onlineSearchTerm != null && onlineSearchTerm != ProductSearchPolicy.normalizedQuery(search)) {
+                    Text("Wyniki online dla poprzedniej frazy: ${onlineSearchTerm}", color = Pale, fontSize = 10.sp)
+                }
                 when {
                     onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
                     onlineSearchTerm == search.trim() && visibleOnlineProducts.isNotEmpty() ->
@@ -2549,27 +2555,30 @@ private fun FoodCatalog(
                 }
             }
             DropdownMenu(
-                expanded = search.trim().isNotEmpty() && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
+                expanded = ProductSearchPolicy.shouldRunLocalSearch(search) && !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null,
                 onDismissRequest = { searchSuggestionsDismissed = true },
                 modifier = Modifier.heightIn(max = 320.dp),
                 containerColor = ForestCard
             ) {
-                visibleProducts.take(10).forEach { local ->
+                visibleProducts.take(8).forEach { local ->
                     DropdownMenuItem(
                         modifier = Modifier.fillMaxWidth().background(ForestCard),
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(local.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text("${local.caloriesPer100.toInt()} kcal · B ${formatAmount(local.proteinPer100)} g · ${local.brand.orEmpty()}", color = Pale, fontSize = 10.sp, maxLines = 1)
+                                Text("${local.caloriesPer100.toInt()} kcal/100 ${if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · B ${formatAmount(local.proteinPer100)} g · T ${formatAmount(local.fatPer100)} g", color = Pale, fontSize = 10.sp, maxLines = 1)
                             }
                         },
                         onClick = {
                             searchSuggestionsDismissed = true
                             selectedProduct = local
-                            amount = recentAmounts[local.id]?.let(::formatAmount) ?: "100"
+                            val rememberedAmount = recentAmounts[local.id]
+                            amount = rememberedAmount?.let(::formatAmount) ?: "100"
+                            lastUsedAmount = rememberedAmount
                             amountMode = if (local.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
                             unitWeight = local.unitWeightGrams?.toString() ?: ""
-                            message = "Produkt wybrany z lokalnej bazy."
+                            unitLabel = "szt."
+                            message = "Produkt wybrany z lokalnej bazy. Ustaw porcję lub użyj ostatniej ilości."
                         }
                     )
                 }
@@ -3099,7 +3108,7 @@ private fun FoodCatalog(
                             ) {
                                 Text(suggestion.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                 Text(
-                                    "${suggestion.caloriesPer100.toInt()} kcal/100 · ${if (suggestedAmountMatches) "proponowana porcja" else "ostatnio"} ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}",
+                                    "${(suggestion.caloriesPer100 * quickAddAmount / 100.0).toInt()} kcal w porcji · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${if (suggestedAmountMatches) "proponowana" else "ostatnia"}",
                                     color = Pale, fontSize = 9.sp, maxLines = 2
                                 )
                                 OutlinedButton(
