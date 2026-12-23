@@ -233,15 +233,30 @@ object OpenFoodFactsClient {
             .take(maxLength)
 
     /** Prefer a localized label, then a generic product description when the label is absent. */
-    private fun productDisplayName(item: JSONObject): String = sanitizeSourceText(
-        item.optString("product_name_pl").takeIf { it.isNotBlank() }
-            ?: item.optString("product_name").takeIf { it.isNotBlank() }
-            ?: item.optString("product_name_en").takeIf { it.isNotBlank() }
-            ?: item.optString("generic_name_pl").takeIf { it.isNotBlank() }
-            ?: item.optString("generic_name").takeIf { it.isNotBlank() }
-            ?: item.optString("generic_name_en"),
-        180
-    )
+    private fun productDisplayName(item: JSONObject): String {
+        val name = sanitizeSourceText(
+            item.optString("product_name_pl").takeIf { it.isNotBlank() }
+                ?: item.optString("product_name").takeIf { it.isNotBlank() }
+                ?: item.optString("product_name_en").takeIf { it.isNotBlank() }
+                ?: item.optString("generic_name_pl").takeIf { it.isNotBlank() }
+                ?: item.optString("generic_name").takeIf { it.isNotBlank() }
+                ?: item.optString("generic_name_en"),
+            150
+        )
+        if (name.isBlank()) return name
+
+        // Package size helps distinguish otherwise identical variants in the result list.
+        val quantity = sanitizeSourceText(item.optString("quantity"), 40)
+        if (quantity.isBlank()) return name
+        val nameTokens = FoodProductSearchRanking.normalize(name).split(' ').filter(String::isNotBlank)
+        val quantityTokens = FoodProductSearchRanking.normalize(quantity).split(' ').filter(String::isNotBlank)
+        val quantityAlreadyInName = quantityTokens.isNotEmpty() &&
+            nameTokens.windowedOrEmpty(quantityTokens.size).any { it == quantityTokens }
+        return if (quantityAlreadyInName) name else "$name · $quantity"
+    }
+
+    private fun <T> List<T>.windowedOrEmpty(size: Int): List<List<T>> =
+        if (size <= 0 || size > this.size) emptyList() else windowed(size)
 
     private fun parseSearchResponse(body: String): List<FoodProduct> {
         if (body.isBlank()) {
