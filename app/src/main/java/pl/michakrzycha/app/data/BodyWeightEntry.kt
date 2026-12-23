@@ -13,8 +13,20 @@ data class BodyWeightEntry(
         weightKg.isFinite() && weightKg in 25.0..350.0
 }
 
+enum class BodyWeightTrendDirection { DECREASING, STABLE, INCREASING }
+
 /** Calculates statistics from real measurements, never treating missing days as zero. */
 object BodyWeightTrendCalculator {
+    /** Classifies a weekly trend without overreacting to changes smaller than the threshold. */
+    fun direction(weeklyRateKg: Double, neutralBandKgPerWeek: Double = 0.1): BodyWeightTrendDirection? {
+        if (!weeklyRateKg.isFinite() || !neutralBandKgPerWeek.isFinite() || neutralBandKgPerWeek < 0.0) return null
+        return when {
+            weeklyRateKg < -neutralBandKgPerWeek -> BodyWeightTrendDirection.DECREASING
+            weeklyRateKg > neutralBandKgPerWeek -> BodyWeightTrendDirection.INCREASING
+            else -> BodyWeightTrendDirection.STABLE
+        }
+    }
+
     private fun values(entries: List<BodyWeightEntry>, from: LocalDate, through: LocalDate): List<BodyWeightEntry> {
         require(!through.isBefore(from)) { "End date must not be before start date." }
         return entries.filter { it.date in from..through && it.isValid() }
