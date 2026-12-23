@@ -2281,15 +2281,12 @@ private fun FoodCatalog(
     LaunchedEffect(visibleProducts, search) {
         productDisplayLimit = 40
     }
+    // Keep remote results in their own result set. A matching local product is not
+    // a reason to hide an Open Food Facts record: the user explicitly asked for online data.
     val visibleOnlineProducts = onlineProducts
         .filter { FoodBenefitCategories.matches(it, benefitCategory) }
         .filter { FoodCatalogGroups.matches(it, catalogGroup) }
         .filter { selectedRetailer.matches(it) }
-        .filterNot { online ->
-            "id:" + online.id in localProductIdentityKeys ||
-                online.barcode?.takeIf { it.isNotBlank() }?.let { "ean:" + it in localProductIdentityKeys } == true ||
-                "name:" + FoodProductSearchRanking.normalize(online.name) in localProductIdentityKeys
-        }
     val context = LocalContext.current
     var importingCsv by remember { mutableStateOf(false) }
     var preparedMealPhoto by remember { mutableStateOf<PreparedMealPhoto?>(null) }
@@ -2401,16 +2398,13 @@ private fun FoodCatalog(
         // so each scan checks the live Open Food Facts record first.
         if (barcode == null && cached != null) {
             onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
-            if (cached.isNotEmpty()) {
-                val imported = withContext(Dispatchers.IO) {
-                    runCatching { database.importProducts(cached, updateExisting = false) }.getOrNull()
-                }
-                if ((imported?.inserted ?: 0) > 0) onProductsChanged()
-            }
             message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
             onlineLoading = false
             return@LaunchedEffect
         }
+        // Clear the previous query's rows before a fresh request so stale results are
+        // never presented under a new search term.
+        onlineProducts = emptyList()
         onlineLoading = true
         message = if (barcode != null) "Szukam kodu bezpośrednio w Open Food Facts…" else null
         var usedLocalBarcodeFallback = false
@@ -2430,12 +2424,8 @@ private fun FoodCatalog(
             if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(submittedSearch) != query) return@LaunchedEffect
             onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             FoodSearchCache.put(cacheKey, results)
-            if (results.isNotEmpty()) {
-                val imported = withContext(Dispatchers.IO) {
-                    runCatching { database.importProducts(results, updateExisting = false) }.getOrNull()
-                }
-                if ((imported?.inserted ?: 0) > 0) onProductsChanged()
-            }
+            // Text search is read-only. Persist a remote product only after the user
+            // chooses it from the online list; this keeps local and remote sources distinct.
             if (usedLocalBarcodeFallback) {
                 message = "Nie znaleziono kodu w Open Food Facts. Pokazuję produkt z lokalnej bazy telefonu."
             } else if (results.isEmpty()) {
@@ -3019,7 +3009,8 @@ private fun FoodCatalog(
                 Text("Wyniki online nie mają wystarczających danych, aby pasować do wybranej kategorii składników. Brak danych nie oznacza braku danego składnika.", color = Pale, fontSize = 11.sp)
             }
             if (visibleOnlineProducts.isNotEmpty()) {
-                Text("WYNIKI ONLINE · ${visibleOnlineProducts.size}" + (onlineSearchTerm?.let { " · zapytanie: $it" } ?: ""), color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("🌐 WYNIKI ONLINE · OPEN FOOD FACTS · ${visibleOnlineProducts.size}" + (onlineSearchTerm?.let { " · zapytanie: $it" } ?: ""), color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Oddzielne wyniki z internetu — nie są mieszane z katalogiem zapisanym w telefonie.", color = Pale, fontSize = 10.sp)
                 visibleOnlineProducts.forEach { remote ->
                     Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
