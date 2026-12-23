@@ -117,6 +117,23 @@ class FoodDatabaseHelper(context: Context) :
         }
     }
 
+    /** Restores a deleted measurement only when its date is still free; never overwrites newer data. */
+    fun restoreBodyWeightEntry(entry: BodyWeightEntry): Boolean {
+        if (entry.date.isAfter(LocalDate.now()) || !entry.weightKg.isFinite() || entry.weightKg !in 25.0..350.0) return false
+        val values = ContentValues().apply {
+            put("id", entry.id)
+            put("entry_date", entry.date.toString())
+            put("weight_kg", entry.weightKg)
+        }
+        return try {
+            writableDatabase.insertWithOnConflict(
+                TABLE_BODY_WEIGHT, null, values, SQLiteDatabase.CONFLICT_IGNORE
+            ) != -1L
+        } catch (_: android.database.sqlite.SQLiteException) {
+            false
+        }
+    }
+
     fun getBodyWeightEntries(fromDate: String, throughDate: String): List<BodyWeightEntry> {
         val from = runCatching { LocalDate.parse(fromDate) }.getOrNull() ?: return emptyList()
         val through = runCatching { LocalDate.parse(throughDate) }.getOrNull() ?: return emptyList()
