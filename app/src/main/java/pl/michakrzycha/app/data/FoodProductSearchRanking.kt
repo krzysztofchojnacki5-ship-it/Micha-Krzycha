@@ -182,7 +182,10 @@ object FoodProductSearchRanking {
         if (queryTerms.isEmpty() || candidateWords.isEmpty()) return 0
         val used = BooleanArray(candidateWords.size)
         var matched = 0
-        for (term in queryTerms) {
+        // Match the most specific (longest) terms first. This avoids a short
+        // prefix such as "ser" consuming the candidate token "sery" when the
+        // query also contains the more specific word "sery".
+        for (term in queryTerms.sortedByDescending(String::length)) {
             val candidateIndex = candidateWords.indices.firstOrNull { index ->
                 !used[index] && wordMatchesSearch(term, candidateWords[index])
             } ?: continue
