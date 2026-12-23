@@ -1269,6 +1269,7 @@ private fun BodyWeightCard(
     var pendingWeightOverwrite by remember { mutableStateOf<Pair<LocalDate, Double>?>(null) }
     var editingWeightId by remember { mutableStateOf<String?>(null) }
     var showAllWeightEntries by remember { mutableStateOf(false) }
+    var deletedWeightForUndo by remember { mutableStateOf<BodyWeightEntry?>(null) }
     val today = LocalDate.now()
     val from = today.minusDays((selectedRange - 1).toLong())
     val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
@@ -1283,6 +1284,8 @@ private fun BodyWeightCard(
         ?.let { selectedDate -> entries.firstOrNull { it.date == selectedDate } }
     val adjustmentBase = weightInput.replace(',', '.').toDoubleOrNull() ?: latest?.weightKg
     val latestDelta = if (latest != null && previous != null) latest.weightKg - previous.weightKg else null
+    val daysBetweenLatestMeasurements = if (latest != null && previous != null)
+        java.time.temporal.ChronoUnit.DAYS.between(previous.date, latest.date).toInt() else null
     val daysSinceLatest = latest?.let { java.time.temporal.ChronoUnit.DAYS.between(it.date, today).toInt() }
     val rollingFrom = today.minusDays((rollingWindowDays - 1).toLong())
     val average = BodyWeightTrendCalculator.average(entries, rollingFrom, today)
@@ -1312,7 +1315,11 @@ private fun BodyWeightCard(
                 }
                 latestDelta?.let { delta ->
                     val prefix = if (delta > 0) "+" else ""
-                    Text("Zmiana względem poprzedniego pomiaru: $prefix${String.format(java.util.Locale("pl", "PL"), "%.2f", delta)} kg", color = if (delta > 0) Color(0xFFFFB36B) else Mint, fontSize = 11.sp)
+                    Text(
+                        "Zmiana względem poprzedniego pomiaru: $prefix${String.format(java.util.Locale("pl", "PL"), "%.2f", delta)} kg · odstęp: $daysBetweenLatestMeasurements dni",
+                        color = if (delta > 0) Color(0xFFFFB36B) else Mint,
+                        fontSize = 11.sp
+                    )
                 }
             } ?: Text("Nie masz jeszcze zapisanych pomiarów.", color = Pale, fontSize = 11.sp)
             Text(
@@ -1354,8 +1361,10 @@ private fun BodyWeightCard(
                     onValueChange = { raw ->
                         val filtered = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(8)
                         val separatorIndex = filtered.indexOfFirst { it == '.' || it == ',' }
-                        weightInput = if (separatorIndex < 0) filtered else filtered.substring(0, separatorIndex + 1) +
-                            filtered.substring(separatorIndex + 1).filterNot { it == '.' || it == ',' }
+                        weightInput = if (separatorIndex < 0) filtered else {
+                            filtered.substring(0, separatorIndex + 1) +
+                                filtered.substring(separatorIndex + 1).filter { it.isDigit() }.take(2)
+                        }
                     },
                     label = { Text("Waga (kg)") },
                     modifier = Modifier.weight(1f),
@@ -1378,6 +1387,7 @@ private fun BodyWeightCard(
                             weightInput = ""
                             dateInput = today.toString()
                             editingWeightId = null
+                            deletedWeightForUndo = null
                             message = if (wasEditing) "Zaktualizowano pomiar." else "Zapisano pomiar."
                         } else message = "Nie udało się zapisać pomiaru."
                     }
@@ -1505,6 +1515,23 @@ private fun BodyWeightCard(
                     TextButton(onClick = { pendingWeightDeleteId = entry.id }) { Text("Usuń") }
                 }
             }
+            deletedWeightForUndo?.let { deleted ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Usunięto: ${deleted.date} · ${String.format(java.util.Locale.US, "%.2f", deleted.weightKg)} kg", color = Pale, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        if (onSave(deleted.date, deleted.weightKg)) {
+                            message = "Przywrócono pomiar z ${deleted.date}."
+                            deletedWeightForUndo = null
+                        } else {
+                            message = "Nie udało się przywrócić pomiaru."
+                        }
+                    }) { Text("Cofnij") }
+                }
+            }
             if (entries.size > 7) {
                 TextButton(onClick = { showAllWeightEntries = !showAllWeightEntries }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (showAllWeightEntries) "Pokaż tylko 7 ostatnich" else "Pokaż całą historię (${entries.size})")
@@ -1537,6 +1564,7 @@ private fun BodyWeightCard(
                         weightInput = ""
                         dateInput = today.toString()
                         editingWeightId = null
+                        deletedWeightForUndo = null
                         message = "Zapisano pomiar z wybranej daty."
                     } else message = "Nie udało się zapisać pomiaru."
                     pendingWeightOverwrite = null
@@ -1555,7 +1583,13 @@ private fun BodyWeightCard(
             text = { Text(item?.let { "${it.date} · ${String.format(java.util.Locale("pl", "PL"), "%.2f", it.weightKg)} kg" } ?: "Ten pomiar zostanie usunięty z historii.") },
             confirmButton = {
                 TextButton(onClick = {
-                    onDelete(id)
+                    if (item != null) {
+                        onDelete(id)
+                        deletedWeightForUndo = item
+                        message = "Usunięto pomiar z ${item.date}. Możesz cofnąć tę operację."
+                    } else {
+                        message = "Nie znaleziono pomiaru do usunięcia."
+                    }
                     pendingWeightDeleteId = null
                 }) { Text("Usuń pomiar") }
             },
