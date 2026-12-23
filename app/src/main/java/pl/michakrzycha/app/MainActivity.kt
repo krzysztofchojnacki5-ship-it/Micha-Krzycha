@@ -1905,7 +1905,11 @@ private fun NutritionHistoryCard(
                         color = Mint, fontSize = 10.sp
                     )
                     Text(
-                        "Średnia porcja: ${formatAmount(item.averageAmount)} ${item.amountUnit} · ${item.averageCaloriesPerEntry.toInt()} kcal/wpis",
+                        "Łącznie: ${formatAmount(item.totalAmount)} ${item.amountUnit} · średnio: ${formatAmount(item.averageAmount)} ${item.amountUnit}/wpis",
+                        color = Pale, fontSize = 10.sp
+                    )
+                    Text(
+                        "Średnio ${item.averageCaloriesPerEntry.toInt()} kcal/wpis · okres: ${item.firstUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}–${item.lastUsed.format(DateTimeFormatter.ofPattern("d.MM.yy"))}",
                         color = Pale, fontSize = 10.sp
                     )
                 }
