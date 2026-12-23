@@ -26,6 +26,7 @@ class PopularMealTemplateRankerTest {
         assertEquals(
             listOf(
                 "sandwich",
+                "cheese_toast",
                 "roll_with_cheese_ham_and_vegetables",
                 "breaded_chicken_butter",
                 "chicken_butter_spices",
@@ -88,6 +89,6 @@ class PopularMealTemplateRankerTest {
 
     @Test
     fun providesMoreThanNineCandidatesSoHistoryCanPersonalizeTheVisibleList() {
-        assertEquals(12, MealIngredientSuggestionEngine.quickAccessTemplates.size)
+        assertEquals(13, MealIngredientSuggestionEngine.quickAccessTemplates.size)
     }
 }
