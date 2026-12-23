@@ -3108,7 +3108,7 @@ private fun FoodCatalog(
                             ) {
                                 Text(suggestion.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                 Text(
-                                    "${(suggestion.caloriesPer100 * quickAddAmount / 100.0).toInt()} kcal w porcji · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${if (suggestedAmountMatches) "proponowana" else "ostatnia"}",
+                                    "${(suggestion.caloriesPer100 * quickAddAmount / 100.0).toInt()} kcal · B ${formatAmount(suggestion.proteinPer100 * quickAddAmount / 100.0)} g · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"} · ${if (suggestedAmountMatches) "proponowana" else "ostatnia"} porcja",
                                     color = Pale, fontSize = 9.sp, maxLines = 2
                                 )
                                 OutlinedButton(
