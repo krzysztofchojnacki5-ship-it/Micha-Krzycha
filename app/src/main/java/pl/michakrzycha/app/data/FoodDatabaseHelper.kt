@@ -370,6 +370,7 @@ class FoodDatabaseHelper(context: Context) :
             LEFT JOIN (
                 SELECT product_id, COUNT(*) AS use_count, MAX(entry_date) AS last_used
                 FROM $TABLE_ENTRIES
+                WHERE entry_date >= date('now', '-30 days')
                 GROUP BY product_id
             ) AS usage ON usage.product_id = p.id
             ORDER BY
@@ -461,6 +462,12 @@ class FoodDatabaseHelper(context: Context) :
         sortMode: String = "NAME",
         basisFilter: String = "ALL"
     ): List<FoodProduct> {
+        // A valid EAN/UPC is an exact identifier, not a text query. Use the indexed
+        // barcode path before loading the catalogue; filtered searches retain normal ranking.
+        if (!favoritesOnly && basisFilter == "ALL") {
+            val barcode = FoodBarcodeValidator.normalize(query)
+            if (barcode != null) return findProductByBarcode(barcode)?.let(::listOf) ?: emptyList()
+        }
         val selectionParts = mutableListOf<String>()
         val args = mutableListOf<String>()
         if (favoritesOnly) selectionParts += "favorite = 1"
@@ -710,17 +717,30 @@ class FoodDatabaseHelper(context: Context) :
     }
 
     fun savePortion(productId: String, name: String, amount: Double): Boolean {
-        if (name.isBlank() || !amount.isFinite() || amount <= 0.0) return false
-        val values = ContentValues().apply {
-            put("id", UUID.randomUUID().toString())
-            put("product_id", productId)
-            put("name", name.trim())
-            put("amount", amount)
-        }
+        val cleanProductId = productId.trim()
+        val cleanName = name.filterNot(Char::isISOControl).trim().replace(Regex("\\s+"), " ")
+        if (cleanProductId.isBlank() || cleanProductId.length > 128 ||
+            cleanName.isBlank() || cleanName.length > 40 ||
+            !amount.isFinite() || amount !in 0.1..10000.0
+        ) return false
+        val db = writableDatabase
         return try {
-            writableDatabase.insertWithOnConflict(
-                TABLE_PORTIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE
-            ) != -1L
+            val existingId = db.query(
+                TABLE_PORTIONS, arrayOf("id"), "product_id = ? AND name = ?",
+                arrayOf(cleanProductId, cleanName), null, null, null, "1"
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            if (existingId != null) {
+                val update = ContentValues().apply { put("amount", amount) }
+                db.update(TABLE_PORTIONS, update, "id = ?", arrayOf(existingId)) == 1
+            } else {
+                val values = ContentValues().apply {
+                    put("id", UUID.randomUUID().toString())
+                    put("product_id", cleanProductId)
+                    put("name", cleanName)
+                    put("amount", amount)
+                }
+                db.insertWithOnConflict(TABLE_PORTIONS, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            }
         } catch (_: android.database.sqlite.SQLiteException) {
             false
         }
@@ -729,24 +749,34 @@ class FoodDatabaseHelper(context: Context) :
     fun getPortions(productId: String): List<SavedFoodPortion> =
         readableDatabase.query(
             TABLE_PORTIONS, arrayOf("id", "product_id", "name", "amount"),
-            "product_id = ?", arrayOf(productId), null, null, "name COLLATE NOCASE ASC"
+            "product_id = ?", arrayOf(productId), null, null, "name COLLATE NOCASE ASC", "30"
         ).use { cursor ->
             buildList {
-                while (cursor.moveToNext()) add(
-                    SavedFoodPortion(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getDouble(3))
-                )
+                while (cursor.moveToNext()) {
+                    val amount = cursor.getDouble(3)
+                    if (amount.isFinite() && amount in 0.1..10000.0) {
+                        add(SavedFoodPortion(cursor.getString(0), cursor.getString(1), cursor.getString(2), amount))
+                    }
+                }
             }
         }
 
-    fun deletePortion(portionId: String): Boolean =
-        writableDatabase.delete(TABLE_PORTIONS, "id = ?", arrayOf(portionId)) == 1
+    fun deletePortion(portionId: String): Boolean {
+        val cleanId = portionId.trim()
+        if (cleanId.isBlank() || cleanId.length > 128) return false
+        return writableDatabase.delete(TABLE_PORTIONS, "id = ?", arrayOf(cleanId)) == 1
+    }
 
     /** Copies a complete day as new journal rows in one transaction; source rows are untouched. */
     fun copyEntriesToDate(sourceDate: String, targetDate: String): Int {
-        if (sourceDate == targetDate) return 0
-        val source = getEntriesForDate(sourceDate)
+        val parsedSource = runCatching { LocalDate.parse(sourceDate) }.getOrNull() ?: return 0
+        val parsedTarget = runCatching { LocalDate.parse(targetDate) }.getOrNull() ?: return 0
+        if (parsedSource == parsedTarget) return 0
+        val normalizedSource = parsedSource.toString()
+        val normalizedTarget = parsedTarget.toString()
+        val source = getEntriesForDate(normalizedSource)
         if (source.isEmpty()) return 0
-        val alreadyPresent = getEntriesForDate(targetDate)
+        val alreadyPresent = getEntriesForDate(normalizedTarget)
             .groupingBy { Triple(it.product.id, it.meal.name, it.amountGrams) }
             .eachCount().toMutableMap()
         val db = writableDatabase
@@ -762,7 +792,7 @@ class FoodDatabaseHelper(context: Context) :
                 }
                 val values = ContentValues().apply {
                     put("id", UUID.randomUUID().toString())
-                    put("entry_date", targetDate)
+                    put("entry_date", normalizedTarget)
                     put("meal", entry.meal.name)
                     put("product_id", entry.product.id)
                     put("product_name", entry.product.name)
@@ -809,8 +839,10 @@ class FoodDatabaseHelper(context: Context) :
     }
 
     fun saveMealTemplate(name: String, meal: MealType, entries: List<FoodEntry>): Boolean {
-        val cleanName = name.trim()
-        if (cleanName.isBlank() || entries.isEmpty() || entries.any { !it.amountGrams.isFinite() || it.amountGrams <= 0.0 }) return false
+        val cleanName = name.filterNot(Char::isISOControl).trim().replace(Regex("\\s+"), " ")
+        if (cleanName.isBlank() || cleanName.length > 60 || entries.isEmpty() || entries.size > 40 ||
+            entries.any { !it.amountGrams.isFinite() || it.amountGrams !in 0.1..10000.0 }
+        ) return false
         val db = writableDatabase
         val templateId = UUID.randomUUID().toString()
         db.beginTransaction()
