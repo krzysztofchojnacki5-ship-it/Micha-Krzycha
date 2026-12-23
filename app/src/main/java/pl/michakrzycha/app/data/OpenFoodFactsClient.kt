@@ -26,7 +26,7 @@ object OpenFoodFactsClient {
     private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
     private const val MAX_PRODUCTS_PER_RESPONSE = 100
     private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
-    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,generic_name,generic_name_pl,generic_name_en,brands,brands_tags,stores,quantity,nutriments"
+    private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,generic_name,generic_name_pl,generic_name_en,brands,brands_tags,stores,stores_tags,quantity,nutriments"
 
     suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = FoodSearchQueryNormalizer.normalize(term)
@@ -34,7 +34,7 @@ object OpenFoodFactsClient {
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
-        val url = URL("$ENDPOINT?search_terms=$encoded&page=1&page_size=$safeLimit&fields=$fields")
+        val url = URL("$ENDPOINT?search_terms=$encoded&lc=pl&cc=pl&page=1&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url)
             try {
@@ -110,7 +110,7 @@ object OpenFoodFactsClient {
         val safeLimit = limit.coerceIn(1, 100)
         val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
         val tag = URLEncoder.encode(normalizedTag, "UTF-8")
-        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&page=$safePage&page_size=$safeLimit&fields=$fields")
+        val url = URL("https://world.openfoodfacts.org/api/v2/search?categories_tags_en=$tag&lc=pl&cc=pl&page=$safePage&page_size=$safeLimit&fields=$fields")
         retryTransient {
             val connection = openJsonConnection(url, readTimeoutMillis = 15000)
             try {
@@ -248,10 +248,29 @@ object OpenFoodFactsClient {
         return output.toString(Charsets.UTF_8.name())
     }
     private fun sanitizeSourceText(raw: String, maxLength: Int): String =
-        raw.filterNot(Char::isISOControl)
+        raw.filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }
+            .replace(Regex("[\\u00A0\\u202F\\t\\r\\n]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(maxLength)
+
+    /** Reads OFF tag metadata whether the API supplies a JSON array or a comma-separated string. */
+    private fun sourceTags(item: JSONObject, field: String, maxItems: Int = 3): String {
+        val rawValues = item.optJSONArray(field)?.let { array ->
+            buildList {
+                for (index in 0 until minOf(array.length(), 20)) {
+                    val value = array.optString(index).takeIf { it.isNotBlank() } ?: continue
+                    add(value)
+                }
+            }
+        } ?: item.optString(field).split(',')
+        return rawValues.asSequence()
+            .map { sanitizeSourceText(it.replace('-', ' ').replace('_', ' '), 60) }
+            .filter { it.isNotBlank() && it.lowercase(Locale.ROOT) !in setOf("null", "unknown", "none") }
+            .distinctBy { FoodProductSearchRanking.normalize(it) }
+            .take(maxItems)
+            .joinToString(" ")
+    }
 
     /** Prefer a localized label, then a generic product description when the label is absent. */
     private fun productDisplayName(item: JSONObject): String {
@@ -403,18 +422,14 @@ object OpenFoodFactsClient {
                 if (protein + fat + carbs > 105.0) continue
                 val brand = sanitizeSourceText(
                     item.optString("brands").takeIf { it.isNotBlank() }
-                        ?: item.optString("brands_tags").takeIf { it.isNotBlank() }
-                            ?.split(',')
-                            ?.asSequence()
-                            ?.map { it.trim().replace('-', ' ').replace('_', ' ') }
-                            ?.filter { it.isNotBlank() }
-                            ?.take(3)
-                            ?.joinToString(" ")
-                        .orEmpty(),
+                        ?: sourceTags(item, "brands_tags"),
                     120
                 )
                 val sourceStores = sanitizeSourceText(item.optString("stores"), 240)
-                val stores = sourceStores.takeIf { it.isNotBlank() } ?: FoodRetailerBrandResolver.inferStores(brand)
+                val taggedStores = sourceTags(item, "stores_tags", maxItems = 5)
+                val stores = sourceStores.takeIf { it.isNotBlank() }
+                    ?: taggedStores.takeIf { it.isNotBlank() }
+                    ?: FoodRetailerBrandResolver.inferStores(brand)
                 add(
                     FoodProduct(
                         id = "off:$code",
