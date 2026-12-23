@@ -1268,6 +1268,7 @@ private fun BodyWeightCard(
     var pendingWeightDeleteId by remember { mutableStateOf<String?>(null) }
     var pendingWeightOverwrite by remember { mutableStateOf<Pair<LocalDate, Double>?>(null) }
     var editingWeightId by remember { mutableStateOf<String?>(null) }
+    var showAllWeightEntries by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val from = today.minusDays((selectedRange - 1).toLong())
     val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
@@ -1275,7 +1276,7 @@ private fun BodyWeightCard(
         java.time.temporal.ChronoUnit.DAYS.between(first.date, second.date).toInt()
     } ?: 0
     val sortedEntries = entries.sortedByDescending { it.date }
-    val recent = sortedEntries.take(7)
+    val recent = if (showAllWeightEntries) sortedEntries else sortedEntries.take(7)
     val latest = sortedEntries.firstOrNull()
     val previous = sortedEntries.getOrNull(1)
     val selectedDateExisting = runCatching { LocalDate.parse(dateInput) }.getOrNull()
@@ -1482,7 +1483,10 @@ private fun BodyWeightCard(
                 Text("Dodaj pomiary, aby zobaczyć średnią i medianę z $rollingWindowDays dni.", color = Pale, fontSize = 11.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Ostatnie pomiary", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Column(Modifier.weight(1f)) {
+                    Text(if (showAllWeightEntries) "Cała historia" else "Ostatnie pomiary", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Łącznie zapisano: ${entries.size}", color = Pale, fontSize = 9.sp)
+                }
                 TextButton(onClick = onExport, enabled = entries.isNotEmpty()) { Text("Eksport CSV") }
             }
             recent.forEach { entry ->
@@ -1498,6 +1502,11 @@ private fun BodyWeightCard(
                         message = "Wczytano pomiar do edycji."
                     }) { Text("Edytuj") }
                     TextButton(onClick = { pendingWeightDeleteId = entry.id }) { Text("Usuń") }
+                }
+            }
+            if (entries.size > 7) {
+                TextButton(onClick = { showAllWeightEntries = !showAllWeightEntries }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (showAllWeightEntries) "Pokaż tylko 7 ostatnich" else "Pokaż całą historię (${entries.size})")
                 }
             }
             if (editingWeightId != null) {
