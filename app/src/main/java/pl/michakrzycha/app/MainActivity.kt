@@ -381,13 +381,6 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
     val tabContentScrollState = rememberScrollState()
     LaunchedEffect(selectedTab) { tabContentScrollState.scrollTo(0) }
 
-    LaunchedEffect(foodAddFeedback) {
-        if (foodAddFeedback != null) {
-            delay(4500)
-            foodAddFeedback = null
-        }
-    }
-
     Column(Modifier.fillMaxSize().background(Forest).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(22.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -479,7 +472,8 @@ private fun MichaKrzychaHome(database: FoodDatabaseHelper) {
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Text(feedback, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(feedback, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { foodAddFeedback = null }) { Text("OK", color = Color.White) }
                 }
             }
         }
@@ -2547,6 +2541,11 @@ private fun FoodCatalog(
                 value = search,
                 onValueChange = {
                     search = it.take(100)
+                    if (ProductSearchPolicy.normalizedQuery(it) != submittedSearch) {
+                        onlineProducts = emptyList()
+                        onlineSearchTerm = null
+                        message = null
+                    }
                     showSandwichAddOns = false
                     searchSuggestionsDismissed = false
                     suggestedIngredientName = null
@@ -2580,33 +2579,49 @@ private fun FoodCatalog(
                     }
                 })
             )
+            }
             Button(
                 onClick = {
                     val query = ProductSearchPolicy.normalizedQuery(search)
-                    if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH) {
+                    if (query.length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH && !onlineLoading) {
                         submittedSearch = query
                         searchSuggestionsDismissed = false
                         searchRetryNonce++
                     }
                 },
-                enabled = ProductSearchPolicy.normalizedQuery(search).length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH
-            ) { Text("Szukaj") }
+                enabled = ProductSearchPolicy.normalizedQuery(search).length >= ProductSearchPolicy.MIN_LOCAL_QUERY_LENGTH && !onlineLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (onlineLoading) "Łączenie z Open Food Facts…" else "🌐 Szukaj online w Open Food Facts")
             }
             if (ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) && submittedSearch == ProductSearchPolicy.normalizedQuery(search)) {
-                if (onlineSearchTerm != null && onlineSearchTerm != ProductSearchPolicy.normalizedQuery(search)) {
-                    Text("Wyniki online dla poprzedniej frazy: ${onlineSearchTerm}", color = Pale, fontSize = 10.sp)
-                }
-                when {
-                    onlineLoading -> Text("Szukam produktów…", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == submittedSearch && visibleOnlineProducts.isNotEmpty() ->
-                        Text("Znaleziono ${visibleOnlineProducts.size} produktów online", color = Mint, fontSize = 11.sp)
-                    onlineSearchTerm == submittedSearch && message != null -> {
-                        Text(message.orEmpty(), color = Pale, fontSize = 11.sp)
-                        TextButton(onClick = { searchRetryNonce++ }) {
-                            Text("Spróbuj ponownie", color = Mint, fontSize = 11.sp)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1D3329)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        when {
+                            onlineLoading -> {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(modifier = Modifier.size(15.dp), color = Mint, strokeWidth = 2.dp)
+                                    Text("Open Food Facts: wyszukiwanie „${submittedSearch}”…", color = Mint, fontSize = 11.sp)
+                                }
+                            }
+                            onlineSearchTerm == submittedSearch && visibleOnlineProducts.isNotEmpty() -> {
+                                Text("Open Food Facts · znaleziono ${visibleOnlineProducts.size} produktów", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Wybierz produkt z wyników poniżej. Samo wyszukiwanie nie dodaje go do dziennika.", color = Pale, fontSize = 10.sp)
+                            }
+                            onlineSearchTerm == submittedSearch && message != null -> {
+                                Text("Open Food Facts · informacja o wyszukiwaniu", color = Color(0xFFFFC078), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(message.orEmpty(), color = Color.White, fontSize = 11.sp)
+                                TextButton(onClick = { searchRetryNonce++ }, enabled = !onlineLoading) {
+                                    Text("↻ Ponów wyszukiwanie online", color = Mint, fontSize = 11.sp)
+                                }
+                            }
+                            else -> Text("Naciśnij „Szukaj online”, aby pobrać aktualne wyniki z Open Food Facts.", color = Pale, fontSize = 10.sp)
                         }
                     }
-                    else -> Text("Wyniki pojawią się tutaj", color = Pale, fontSize = 10.sp)
                 }
             }
             DropdownMenu(
