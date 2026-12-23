@@ -274,7 +274,8 @@ object OpenFoodFactsClient {
                 item.optString("product_name").ifBlank { item.optString("product_name_en") }
             }
             if (name.isBlank()) continue
-            val nutrients = item.optJSONObject("nutriments") ?: run {
+            val nutrients = item.optJSONObject("nutriments")
+            if (nutrients == null) {
                 incomplete++
                 continue
             }
