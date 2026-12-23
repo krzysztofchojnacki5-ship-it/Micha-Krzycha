@@ -3505,7 +3505,7 @@ private fun FoodCatalog(
                                     if (saved) {
                                         if (!keepBuildingMeal) {
                                             val normalizedProductName = FoodProductSearchRanking.normalize(product.name)
-                                            showSandwichAddOns = normalizedProductName.split(' ').any {
+                                            showSandwichAddOns = showSandwichAddOns || normalizedProductName.split(' ').any {
                                                 it in setOf("chleb", "bulka", "kajzerka", "pieczywo", "bagietka", "tost")
                                             }
                                             lastUsedAmount = nutritionAmount
