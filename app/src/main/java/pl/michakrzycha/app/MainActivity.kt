@@ -1280,6 +1280,7 @@ private fun BodyWeightCard(
     val rangeAverage = BodyWeightTrendCalculator.average(entries, from, today)
     val change = BodyWeightTrendCalculator.change(entries, from, today)
     val weeklyRate = BodyWeightTrendCalculator.weeklyRate(entries, from, today)
+    val regressionTrend = BodyWeightTrendCalculator.linearTrendWeeklyRate(entries, from, today)
 
     Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1377,7 +1378,11 @@ private fun BodyWeightCard(
                 }
                 weeklyRate?.let {
                     val sign = if (it > 0) "+" else ""
-                    Text("Średnie tempo: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień", color = Pale, fontSize = 11.sp)
+                    Text("Zmiana od pierwszego do ostatniego pomiaru: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień", color = Pale, fontSize = 11.sp)
+                }
+                regressionTrend?.let {
+                    val sign = if (it > 0) "+" else ""
+                    Text("Wygładzony trend z wszystkich pomiarów: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg / tydzień", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                 }
             } else {
                 Text("Potrzebne są co najmniej dwa pomiary w wybranym okresie, aby narysować wykres.", color = Pale, fontSize = 11.sp)
