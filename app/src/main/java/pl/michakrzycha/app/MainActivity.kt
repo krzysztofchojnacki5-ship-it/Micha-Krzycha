@@ -2168,7 +2168,8 @@ private fun FoodCatalog(
                 if (missing.isEmpty() && newDraft.isNotEmpty()) {
                     // Selecting a fully resolvable suggested dish is an explicit add action:
                     // persist it immediately instead of leaving it only in the temporary preview.
-                    val saved = onAddMeal(newDraft)
+                    val validationError = DraftMealOperations.validationError(newDraft)
+                    val saved = validationError == null && onAddMeal(newDraft)
                     if (saved) {
                         lastUsedAmountsRefresh++
                         draftMealEntries = emptyList()
@@ -2176,7 +2177,11 @@ private fun FoodCatalog(
                         selectedIngredientTemplate = null
                         message = "Dodano do dziennika: ${template.title} · ${newDraft.size} składników · ${newDraft.sumOf { it.caloriesKcal }.toInt()} kcal."
                     } else {
-                        message = "Nie udało się zapisać ${template.title}. Składniki pozostają w podglądzie — użyj przycisku zapisu."
+                        message = if (validationError != null) {
+                            "Nie zapisano ${template.title}: $validationError Składniki pozostają w podglądzie."
+                        } else {
+                            "Nie udało się zapisać ${template.title}. Składniki pozostają w podglądzie — użyj przycisku zapisu."
+                        }
                     }
                 } else {
                     message = "Przygotowano podgląd ${template.title}, ale NIE dodano go jeszcze do dnia. Brakujące produkty: ${missing.joinToString()}. Uzupełnij skład i użyj przycisku zapisu."
@@ -2742,7 +2747,7 @@ private fun FoodCatalog(
                                 },
                                 enabled = !completed,
                                 modifier = Modifier.weight(0.9f)
-                            ) { Text(if (completed) "Dodano ✓" else if (skipped) "Przywróć" else "Pomiń", fontSize = 10.sp) }
+                            ) { Text(if (completed) "W podglądzie ✓" else if (skipped) "Przywróć" else "Pomiń", fontSize = 10.sp) }
                             OutlinedButton(
                                 enabled = !skipped && !completed && !isAddingSuggestedIngredient,
                                 onClick = {
@@ -2755,9 +2760,15 @@ private fun FoodCatalog(
                                             }
                                             if (product != null) {
                                                 val entry = FoodEntry(UUID.randomUUID().toString(), product, ingredient.amountGrams, selectedMeal)
-                                                draftMealEntries = DraftMealOperations.add(draftMealEntries, entry)
-                                                completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
-                                                message = "Dodano do podglądu dania (jeszcze nie do dziennika): ${product.name} · ${formatAmount(ingredient.amountGrams)} g."
+                                                val updatedDraft = DraftMealOperations.add(draftMealEntries, entry)
+                                                if (updatedDraft == draftMealEntries) {
+                                                    message = "Nie dodano składnika: sprawdź limit 40 składników lub poprawność ilości."
+                                                } else {
+                                                    draftMealEntries = updatedDraft
+                                                    completedSuggestedIngredients = completedSuggestedIngredients + ingredient.ingredientName
+                                                    val unit = if (product.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"
+                                                    message = "Dodano do podglądu (jeszcze nie do dziennika): ${product.name} · ${formatAmount(ingredient.amountGrams)} $unit."
+                                                }
                                             } else {
                                                 search = ingredient.ingredientName
                                                 suggestedIngredientName = ingredient.ingredientName
@@ -2802,13 +2813,13 @@ private fun FoodCatalog(
                             Text(
                                 when {
                                     draftMealEntries.isEmpty() -> "Brak składników — dodaj produkty z podpowiedzi lub wyszukiwarki."
-                                    completedSuggestedIngredients.size + skippedSuggestedIngredients.size >= template.ingredients.size -> "Skład gotowy do sprawdzenia i zapisu."
-                                    else -> "Danie częściowo przygotowane — możesz uzupełnić brakujące składniki."
+                                    completedSuggestedIngredients.size + skippedSuggestedIngredients.size >= template.ingredients.size -> "Skład gotowy. Nadal jest tylko w podglądzie — użyj przycisku powyżej, aby dodać go do dnia."
+                                    else -> "Danie częściowo przygotowane. Składniki są w podglądzie, nie w dzienniku."
                                 },
                                 color = if (draftMealEntries.isEmpty()) Color(0xFFFFB36B) else Pale,
                                 fontSize = 11.sp
                             )
-                            Text("${draftMealEntries.size} składników · ${completedSuggestedIngredients.size} uzupełnionych · ${skippedSuggestedIngredients.size} pominiętych", color = Pale, fontSize = 11.sp)
+                            Text("${draftMealEntries.size} pozycji w podglądzie · ${completedSuggestedIngredients.size} składników dopasowanych · ${skippedSuggestedIngredients.size} pominiętych", color = Pale, fontSize = 11.sp)
                             Text("${draftCalories.toInt()} kcal · B ${formatAmount(draftProtein)} g · T ${formatAmount(draftFat)} g · W ${formatAmount(draftCarbs)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             nutritionPerServing?.let { perServing ->
                                 Text(
@@ -3145,19 +3156,28 @@ private fun FoodCatalog(
                                                 try {
                                                     val keepBuildingMeal = selectedIngredientTemplate != null
                                                     val added = if (keepBuildingMeal) {
-                                                        draftMealEntries = DraftMealOperations.add(draftMealEntries, FoodEntry(
+                                                        val updatedDraft = DraftMealOperations.add(draftMealEntries, FoodEntry(
                                                             UUID.randomUUID().toString(), suggestion, quickAddAmount, selectedMeal
                                                         ))
-                                                        suggestedIngredientName?.takeIf { ingredientName ->
-                                                            MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
-                                                        }?.let { completedSuggestedIngredients = completedSuggestedIngredients + it }
-                                                        true
+                                                        if (updatedDraft == draftMealEntries) {
+                                                            false
+                                                        } else {
+                                                            draftMealEntries = updatedDraft
+                                                            pendingSuggestedIngredient?.takeIf { ingredientName ->
+                                                                MealIngredientSuggestionEngine.matchesIngredientProduct(ingredientName, suggestion.name)
+                                                            }?.let { completedSuggestedIngredients = completedSuggestedIngredients + it }
+                                                            pendingSuggestedIngredient = null
+                                                            suggestedAmountForSelection = null
+                                                            true
+                                                        }
                                                     } else onAddEntry(suggestion, quickAddAmount, false)
                                                     if (added && !keepBuildingMeal) lastUsedAmountsRefresh++
                                                     message = if (added && keepBuildingMeal) {
-                                                        "Dodano do przygotowywanego dania: ${suggestion.name} · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                                        "Dodano do podglądu (jeszcze nie do dziennika): ${suggestion.name} · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
                                                     } else if (added) {
                                                         "Dodano: ${suggestion.name} · ${formatAmount(quickAddAmount)} ${if (suggestion.nutritionBasis == NutritionBasis.MILLILITERS) "ml" else "g"}."
+                                                    } else if (keepBuildingMeal) {
+                                                        "Nie dodano do podglądu. Sprawdź limit 40 składników lub poprawność ilości."
                                                     } else "Nie udało się zapisać produktu. Spróbuj ponownie."
                                                 } catch (error: Exception) {
                                                     message = error.message ?: "Wystąpił błąd podczas dodawania produktu."
