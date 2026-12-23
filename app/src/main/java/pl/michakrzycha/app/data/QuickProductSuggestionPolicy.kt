@@ -26,8 +26,9 @@ object QuickProductSuggestionPolicy {
         // Do not let flavoured dairy or sweetened protein variants enter a list
         // explicitly intended for plain products.
         val blockedTokens = setOf(
-            "smak", "smakowy", "wanilia", "waniliowy", "truskawka",
-            "truskawkowy", "owocowy", "czekoladowy", "slodzony",
+            "smak", "smakowy", "wanilia", "waniliowy", "waniliowe", "waniliowa",
+            "truskawka", "truskawkowy", "truskawkowe", "truskawkowa",
+            "owocowy", "owocowe", "czekoladowy", "czekoladowe", "czekoladowa", "slodzony",
             "slodzik", "karmel", "cookies"
         )
         if (normalized.split(' ').any { it in blockedTokens }) return false
