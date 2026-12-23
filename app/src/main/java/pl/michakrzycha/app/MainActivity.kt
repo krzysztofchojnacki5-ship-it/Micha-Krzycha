@@ -1344,6 +1344,11 @@ private fun BodyWeightCard(
                 color = Pale,
                 fontSize = 11.sp
             )
+            if (editingWeightId == null && weightInput.isNotBlank()) {
+                TextButton(onClick = { weightInput = "" }, modifier = Modifier.align(Alignment.End)) {
+                    Text("Wyczyść wpisaną wagę")
+                }
+            }
             OutlinedTextField(
                 value = dateInput,
                 onValueChange = { raw -> dateInput = raw.filter { it.isDigit() || it == '-' }.take(10) },
@@ -1440,12 +1445,19 @@ private fun BodyWeightCard(
                 if (longestMeasurementGapDays >= 14) {
                     Text("Najdłuższa przerwa między pomiarami w tym zakresie: $longestMeasurementGapDays dni. Linia łączy pomiary, nie pokazuje codziennych danych.", color = Pale, fontSize = 10.sp)
                 }
-                if (visible.size == 2) {
+                if (visible.size == 1) {
+                    Text("W tym zakresie jest tylko jeden pomiar — nie da się jeszcze określić zmiany ani tempa.", color = Color(0xFFFFB36B), fontSize = 10.sp)
+                } else if (visible.size == 2) {
                     Text("Trend w tym zakresie jest orientacyjny — opiera się tylko na dwóch pomiarach.", color = Pale, fontSize = 10.sp)
                 }
                 change?.let {
                     val sign = if (it > 0) "+" else ""
-                    Text("Zmiana w wybranym okresie: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
+                    val firstDate = visible.first().date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                    val lastDate = visible.last().date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                    Text(
+                        "Zmiana w okresie ($firstDate–$lastDate): $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg",
+                        color = Mint, fontWeight = FontWeight.SemiBold
+                    )
                 }
                 weeklyRate?.let {
                     val sign = if (it > 0) "+" else ""
