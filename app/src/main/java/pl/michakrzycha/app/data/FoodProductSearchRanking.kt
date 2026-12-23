@@ -154,7 +154,8 @@ object FoodProductSearchRanking {
         // Common, unambiguous shopping-list abbreviations.
         "jog nat" to "jogurt naturalny",
         "jogurt nat" to "jogurt naturalny",
-        "jog nat" to "jogurt naturalny",
+        "kefir nat" to "kefir naturalny",
+        "maslanka nat" to "maslanka naturalna",
         "mleko bez lak" to "mleko bez laktozy",
         "bez lakto" to "bez laktozy",
         "bez glut" to "bez glutenu",
@@ -162,7 +163,10 @@ object FoodProductSearchRanking {
         "olej rzep" to "olej rzepakowy",
         "makar pelnoz" to "makaron pelnoziarnisty",
         "chleb pelnoz" to "chleb pelnoziarnisty",
-        "ser zolty" to "ser zolty"
+        "serek wiej" to "serek wiejski",
+        "twarog poltl" to "twarog poltlusty",
+        "platki ows" to "platki owsiane",
+        "ryz braz" to "ryz brazowy"
     )
 
     private fun normalizeEverydayFoodQuery(query: String): String {
