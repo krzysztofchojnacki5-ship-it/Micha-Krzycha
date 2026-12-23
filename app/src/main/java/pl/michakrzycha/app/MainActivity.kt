@@ -70,6 +70,7 @@ import pl.michakrzycha.app.data.PopularMealTemplateRanker
 import pl.michakrzycha.app.data.ProductSearchPolicy
 import pl.michakrzycha.app.data.SandwichAddOnCatalog
 import pl.michakrzycha.app.data.MealQuantityAdjustmentPolicy
+import pl.michakrzycha.app.data.RecentAmountCache
 import pl.michakrzycha.app.data.HouseholdMeasureCatalog
 import pl.michakrzycha.app.data.DailyGoals
 import pl.michakrzycha.app.data.DailyNutritionCalculator
@@ -1931,8 +1932,12 @@ private fun FoodCatalog(
     }
     var recentAmounts by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
     LaunchedEffect(recentAmountProductIds, lastUsedAmountsRefresh) {
-        recentAmounts = withContext(Dispatchers.IO) {
-            database.getLastUsedAmounts(recentAmountProductIds)
+        val missingIds = RecentAmountCache.missingIds(recentAmountProductIds, recentAmounts)
+        if (missingIds.isNotEmpty()) {
+            val fetched = withContext(Dispatchers.IO) {
+                database.getLastUsedAmounts(missingIds)
+            }
+            recentAmounts = RecentAmountCache.merge(recentAmounts, fetched)
         }
     }
     var showAllProducts by rememberSaveable { mutableStateOf(false) }
@@ -3248,8 +3253,12 @@ private fun FoodCatalog(
                                     unitWeight = product.unitWeightGrams?.toString() ?: ""
                                     message = null
                                     scope.launch {
-                                        val rememberedAmount = withContext(Dispatchers.IO) {
+                                        val cachedAmount = RecentAmountCache.resolve(product.id, recentAmounts)
+                                        val rememberedAmount = cachedAmount ?: withContext(Dispatchers.IO) {
                                             database.getLastUsedAmount(product.id)
+                                        }
+                                        if (rememberedAmount != null && cachedAmount == null) {
+                                            recentAmounts = RecentAmountCache.remember(recentAmounts, product.id, rememberedAmount)
                                         }
                                         if (selectedProduct?.id == product.id) {
                                             amount = QuickAddAmountResolver.resolve(
@@ -3566,6 +3575,7 @@ private fun FoodCatalog(
                                                 it in setOf("chleb", "bulka", "kajzerka", "pieczywo", "bagietka", "tost")
                                             }
                                             lastUsedAmount = nutritionAmount
+                                            recentAmounts = RecentAmountCache.remember(recentAmounts, product.id, nutritionAmount)
                                             lastUsedAmountsRefresh++
                                         }
                                         selectedProduct = null
