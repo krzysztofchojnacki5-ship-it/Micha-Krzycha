@@ -63,6 +63,30 @@ class PopularMealTemplateRankerTest {
     }
 
     @Test
+    fun repeatedSameProductRowsDoNotChangePopularityRanking() {
+        val catalog = FoodCatalogSeeder.starterProducts
+        val bread = catalog.first { MealIngredientSuggestionEngine.matchesIngredientProduct("Chleb", it.name) }
+        val butter = catalog.first { MealIngredientSuggestionEngine.matchesIngredientProduct("Masło", it.name) }
+        val ham = catalog.first { MealIngredientSuggestionEngine.matchesIngredientProduct("Szynka", it.name) }
+        val oneOfEach = listOf(
+            FoodEntry("bread-a", bread, 35.0, MealType.BREAKFAST),
+            FoodEntry("butter-a", butter, 5.0, MealType.BREAKFAST),
+            FoodEntry("ham-a", ham, 20.0, MealType.BREAKFAST)
+        )
+        val duplicated = oneOfEach + FoodEntry("bread-b", bread, 35.0, MealType.BREAKFAST)
+        val base = PopularMealTemplateRanker.rank(
+            MealIngredientSuggestionEngine.quickAccessTemplates,
+            mapOf("2026-12-20" to oneOfEach)
+        ).map { it.id }
+        val repeated = PopularMealTemplateRanker.rank(
+            MealIngredientSuggestionEngine.quickAccessTemplates,
+            mapOf("2026-12-20" to duplicated)
+        ).map { it.id }
+
+        assertEquals(base, repeated)
+    }
+
+    @Test
     fun providesMoreThanNineCandidatesSoHistoryCanPersonalizeTheVisibleList() {
         assertEquals(12, MealIngredientSuggestionEngine.quickAccessTemplates.size)
     }
