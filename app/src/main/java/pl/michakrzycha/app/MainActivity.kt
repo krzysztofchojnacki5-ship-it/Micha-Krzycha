@@ -1270,6 +1270,9 @@ private fun BodyWeightCard(
     val today = LocalDate.now()
     val from = today.minusDays((selectedRange - 1).toLong())
     val visible = entries.filter { it.date in from..today }.sortedBy { it.date }
+    val longestMeasurementGapDays = visible.zipWithNext().maxOfOrNull { (first, second) ->
+        java.time.temporal.ChronoUnit.DAYS.between(first.date, second.date).toInt()
+    } ?: 0
     val sortedEntries = entries.sortedByDescending { it.date }
     val recent = sortedEntries.take(7)
     val latest = sortedEntries.firstOrNull()
@@ -1393,6 +1396,12 @@ private fun BodyWeightCard(
             if (visible.isNotEmpty()) {
                 Text("Wykres masy ciała · $selectedRange dni · ${visible.size} pomiarów", color = Pale, fontSize = 12.sp)
                 BodyWeightLineChart(entries = visible)
+                if (longestMeasurementGapDays >= 14) {
+                    Text("Najdłuższa przerwa między pomiarami w tym zakresie: $longestMeasurementGapDays dni. Linia łączy pomiary, nie pokazuje codziennych danych.", color = Pale, fontSize = 10.sp)
+                }
+                if (visible.size == 2) {
+                    Text("Trend w tym zakresie jest orientacyjny — opiera się tylko na dwóch pomiarach.", color = Pale, fontSize = 10.sp)
+                }
                 change?.let {
                     val sign = if (it > 0) "+" else ""
                     Text("Zmiana w wybranym okresie: $sign${String.format(java.util.Locale("pl", "PL"), "%.2f", it)} kg", color = Mint, fontWeight = FontWeight.SemiBold)
@@ -1548,7 +1557,8 @@ private fun BodyWeightLineChart(entries: List<BodyWeightEntry>) {
         // X position represents elapsed calendar days, not the ordinal number of a measurement.
         val points = sorted.map { entry ->
             val elapsedDays = java.time.temporal.ChronoUnit.DAYS.between(firstDate, entry.date)
-            val x = horizontalPadding + plotWidth * (elapsedDays.toFloat() / totalDays.toFloat())
+            val x = if (firstDate == lastDate) horizontalPadding + plotWidth / 2f
+                else horizontalPadding + plotWidth * (elapsedDays.toFloat() / totalDays.toFloat())
             val y = verticalPadding + plotHeight * (1f - ((entry.weightKg - chartMin) / chartSpread).toFloat())
             Offset(x, y)
         }
