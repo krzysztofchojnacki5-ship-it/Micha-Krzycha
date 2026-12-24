@@ -2614,6 +2614,11 @@ private fun FoodCatalog(
                             searchSuggestionsDismissed = false
                             showMoreLocalResults = false
                             selectedProduct = null
+                            favoritesOnly = false
+                            basisFilter = "ALL"
+                            benefitCategory = FoodBenefitCategory.ALL
+                            catalogGroup = FoodCatalogGroup.ALL
+                            sortMode = "NAME"
                         }
                     },
                     enabled = ProductSearchPolicy.shouldRunLocalSearch(search),
@@ -2627,6 +2632,11 @@ private fun FoodCatalog(
                             onlineMessage = null
                             searchRetryNonce++
                             selectedProduct = null
+                            favoritesOnly = false
+                            basisFilter = "ALL"
+                            benefitCategory = FoodBenefitCategory.ALL
+                            catalogGroup = FoodCatalogGroup.ALL
+                            sortMode = "NAME"
                         }
                     },
                     enabled = ProductSearchPolicy.shouldRunOnlineSearch(search) && !onlineLoading,
