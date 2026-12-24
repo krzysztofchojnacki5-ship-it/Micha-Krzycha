@@ -4215,6 +4215,8 @@ private fun FoodCatalog(
     }
 }
 
+}
+
 @Composable
 private fun AddProductForm(initialProduct: FoodProduct? = null, onSave: (FoodProduct) -> Unit) {
     var name by remember(initialProduct?.id) { mutableStateOf(initialProduct?.name ?: "") }
