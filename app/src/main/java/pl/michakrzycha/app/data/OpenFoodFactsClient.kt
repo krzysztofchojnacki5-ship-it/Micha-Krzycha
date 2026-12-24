@@ -51,23 +51,30 @@ object OpenFoodFactsClient {
         }
 
         val primaryResults = request(query)
-        if (primaryResults.isNotEmpty()) return@withContext primaryResults
+        // Keep a good exact response fast. If OFF returns only one or two rows for
+        // a multi-word query, supplement it: the provider may have matched only one
+        // indexed token even though more relevant products exist.
+        val targetCandidateCount = minOf(3, safeLimit)
+        if (primaryResults.size >= targetCandidateCount) return@withContext primaryResults
 
-        // OFF can return no usable rows for long phrases because one token is absent
-        // from its index. Try a small, bounded set of meaningful token combinations.
-        // Merge candidates first, then rank them against the user's complete phrase.
+        // OFF can miss useful products when one phrase token is absent from its index.
+        // Keep the original rows and merge a bounded set of less restrictive searches.
         val fallbackQueries = buildFallbackQueries(query)
         if (fallbackQueries.isEmpty()) return@withContext primaryResults
 
         val candidates = LinkedHashMap<String, FoodProduct>()
-        for (fallbackQuery in fallbackQueries) {
-            request(fallbackQuery).forEach { product ->
-                val identity = product.barcode?.filter(Char::isDigit)?.takeIf { it.isNotBlank() }
-                    ?.let { "ean:$it" } ?: "id:${product.id}"
+        fun addCandidates(products: List<FoodProduct>) {
+            products.forEach { product ->
+                val code = product.barcode?.filter(Char::isDigit)?.takeIf { it.isNotBlank() }
+                val identity = code?.let { "ean:$it" } ?: "id:${product.id}"
                 candidates.putIfAbsent(identity, product)
             }
-            // Avoid unnecessary OFF traffic once we have a useful candidate pool.
-            if (candidates.size >= safeLimit * 2) break
+        }
+        addCandidates(primaryResults)
+        for (fallbackQuery in fallbackQueries) {
+            addCandidates(request(fallbackQuery))
+            // A small result pool is enough; avoid spending extra requests unnecessarily.
+            if (candidates.size >= maxOf(targetCandidateCount, safeLimit)) break
         }
 
         if (candidates.isEmpty()) return@withContext emptyList()
@@ -90,13 +97,18 @@ object OpenFoodFactsClient {
             .distinctBy { FoodProductSearchRanking.normalize(it) }
         if (tokens.size < 2) return emptyList()
 
+        // Preserve the user's word order for common phrases ("tuńczyk sos własny"),
+        // then try the most informative words if the query contains filler terms.
+        val ordered = tokens
         val longestFirst = tokens.sortedWith(
             compareByDescending<String> { it.length }.thenBy { it.lowercase(Locale.ROOT) }
         )
-        val candidates = listOf(
-            longestFirst.take(2).joinToString(" "),
-            longestFirst.take(3).joinToString(" ")
-        )
+        val candidates = buildList {
+            if (ordered.size >= 2) add(ordered.take(2).joinToString(" "))
+            if (ordered.size >= 3) add(ordered.take(3).joinToString(" "))
+            if (ordered.size >= 2) add(longestFirst.take(2).joinToString(" "))
+            if (ordered.size >= 3) add(ordered.takeLast(2).joinToString(" "))
+        }
         return candidates.map(FoodSearchQueryNormalizer::normalize)
             .filter { it.length >= 2 && !it.equals(query, ignoreCase = true) }
             .distinctBy { FoodProductSearchRanking.normalize(it) }
