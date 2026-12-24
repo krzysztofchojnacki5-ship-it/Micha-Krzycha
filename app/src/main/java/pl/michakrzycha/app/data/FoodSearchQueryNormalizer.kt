@@ -7,7 +7,9 @@ object FoodSearchQueryNormalizer {
             .filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }
             .replace('\u00A0', ' ')
             .replace('\u202F', ' ')
-        return cleaned.trim().replace(Regex("\\s+"), " ")
+            .replace('\u200B', ' ')
+            .replace('\uFEFF', ' ')
+        return cleaned.trim().replace(Regex("[\\s\\u00A0\\u202F]+"), " ")
     }
 
     fun isValid(query: String): Boolean = query.length in 2..120 &&
