@@ -186,7 +186,7 @@ object FoodProductSearchRanking {
         setOf("mandarynka", "mandarynki"),
         setOf("burak", "buraczki"),
         // Common singular/plural and everyday Polish names used in food searches.
-        setOf("jablko", "jablka", "jablko"),
+        setOf("jablko", "jablka"),
         setOf("banan", "banany"),
         setOf("pomidor", "pomidory"),
         setOf("ogorek", "ogorki"),
