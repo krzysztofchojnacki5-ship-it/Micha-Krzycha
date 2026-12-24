@@ -21,7 +21,6 @@ class ProductSearchPolicyTest {
     @Test
     fun onlineSearchWaitsForAtLeastThreeCharacters() {
         assertFalse(ProductSearchPolicy.shouldRunOnlineSearch("ja"))
-        assertFalse(ProductSearchPolicy.shouldRunOnlineSearch("jaj"))
         assertTrue(ProductSearchPolicy.shouldRunOnlineSearch("jaj"))
     }
 
