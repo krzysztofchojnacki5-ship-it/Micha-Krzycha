@@ -62,7 +62,8 @@ object OpenFoodFactsClient {
             .sortedWith(compareByDescending<String> { it.length }.thenBy { it })
             .take(2)
         val fallbackQuery = fallbackTerms.joinToString(" ")
-        if (fallbackQuery.isBlank() || FoodSearchQueryNormalizer.normalize(fallbackQuery).equals(query, ignoreCase = true)) {
+        if (query.split(Regex("\\s+")).size <= 2 || fallbackQuery.isBlank() ||
+            FoodSearchQueryNormalizer.normalize(fallbackQuery).equals(query, ignoreCase = true)) {
             primaryResults
         } else {
             request(fallbackQuery).let { results ->
