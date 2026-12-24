@@ -19,18 +19,18 @@ class ProductSearchPolicyTest {
     }
 
     @Test
-    fun onlineSearchWaitsForAtLeastFourCharacters() {
+    fun onlineSearchWaitsForAtLeastThreeCharacters() {
         assertFalse(ProductSearchPolicy.shouldRunOnlineSearch("ja"))
         assertFalse(ProductSearchPolicy.shouldRunOnlineSearch("jaj"))
-        assertTrue(ProductSearchPolicy.shouldRunOnlineSearch("jaja"))
+        assertTrue(ProductSearchPolicy.shouldRunOnlineSearch("jaj"))
     }
 
     @Test
     fun searchLimitsAndDebounceAreBoundedAndExplicit() {
         assertEquals(650L, ProductSearchPolicy.LOCAL_DEBOUNCE_MS)
         assertEquals(2000L, ProductSearchPolicy.ONLINE_DEBOUNCE_MS)
-        assertEquals(80, ProductSearchPolicy.MAX_LOCAL_RESULTS)
+        assertEquals(100, ProductSearchPolicy.MAX_LOCAL_RESULTS)
         assertEquals(50, ProductSearchPolicy.MAX_INGREDIENT_RESULTS)
-        assertEquals(12, ProductSearchPolicy.MAX_ONLINE_RESULTS)
+        assertEquals(20, ProductSearchPolicy.MAX_ONLINE_RESULTS)
     }
 }
