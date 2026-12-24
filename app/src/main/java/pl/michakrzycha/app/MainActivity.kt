@@ -2064,7 +2064,11 @@ private fun FoodCatalog(
     onAddMeal: suspend (List<FoodEntry>) -> Boolean
 ) {
     var search by remember { mutableStateOf("") }
+    // Local catalogue and Open Food Facts have independent submitted queries.
+    // Typing never starts either search; each button commits only its own query.
     var submittedSearch by rememberSaveable { mutableStateOf("") }
+    var onlineSubmittedSearch by rememberSaveable { mutableStateOf("") }
+    var onlineMessage by remember { mutableStateOf<String?>(null) }
     var searchSuggestionsDismissed by remember { mutableStateOf(false) }
     var showLocalSearchSuggestions by remember { mutableStateOf(true) }
     var showMoreLocalResults by remember { mutableStateOf(false) }
@@ -2365,19 +2369,19 @@ private fun FoodCatalog(
         }
     }
 
-    LaunchedEffect(submittedSearch, searchRetryNonce) {
+    LaunchedEffect(onlineSubmittedSearch, searchRetryNonce) {
         val requestId = onlineRequestId + 1
         onlineRequestId = requestId
         // A retry explicitly bypasses a short-lived empty cache entry, while ordinary
         // repeated searches can still reuse a recent successful response.
         val bypassEmptyCache = forceOnlineRefresh
         forceOnlineRefresh = false
-        val query = ProductSearchPolicy.normalizedQuery(submittedSearch)
+        val query = ProductSearchPolicy.normalizedQuery(onlineSubmittedSearch)
         if (!ProductSearchPolicy.shouldRunOnlineSearch(query)) {
             if (query.isBlank()) {
                 onlineProducts = emptyList()
                 onlineSearchTerm = null
-                message = null
+                onlineMessage = null
             }
             onlineLoading = false
             return@LaunchedEffect
@@ -2396,7 +2400,7 @@ private fun FoodCatalog(
         // so each scan checks the live Open Food Facts record first.
         if (barcode == null && cached != null && !(bypassEmptyCache && cached.isEmpty())) {
             onlineProducts = FoodProductSearchRanking.rank(cached, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
-            message = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
+            onlineMessage = if (cached.isEmpty()) "Nie znaleziono produktów z kompletem wartości odżywczych." else null
             onlineLoading = false
             return@LaunchedEffect
         }
@@ -2419,15 +2423,15 @@ private fun FoodCatalog(
             } else {
                 OpenFoodFactsClient.search(query)
             }
-            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(submittedSearch) != query) return@LaunchedEffect
+            if (requestId != onlineRequestId || ProductSearchPolicy.normalizedQuery(onlineSubmittedSearch) != query) return@LaunchedEffect
             onlineProducts = FoodProductSearchRanking.rank(results, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
             FoodSearchCache.put(cacheKey, results)
             // Text search is read-only. Persist a remote product only after the user
             // chooses it from the online list; this keeps local and remote sources distinct.
             if (usedLocalBarcodeFallback) {
-                message = "Nie znaleziono kodu w Open Food Facts. Pokazuję produkt z lokalnej bazy telefonu."
+                onlineMessage = "Nie znaleziono kodu w Open Food Facts. Pokazuję produkt z lokalnej bazy telefonu."
             } else if (results.isEmpty()) {
-                message = if (barcode != null) "Nie znaleziono tego kodu w Open Food Facts ani w lokalnej bazie telefonu."
+                onlineMessage = if (barcode != null) "Nie znaleziono tego kodu w Open Food Facts ani w lokalnej bazie telefonu."
                     else "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
             }
         } catch (error: CancellationException) {
@@ -2441,14 +2445,14 @@ private fun FoodCatalog(
                 when {
                     localBarcodeFallback != null -> {
                         onlineProducts = listOf(localBarcodeFallback)
-                        message = "Nie udało się połączyć z Open Food Facts. Pokazuję produkt z lokalnej bazy."
+                        onlineMessage = "Nie udało się połączyć z Open Food Facts. Pokazuję produkt z lokalnej bazy."
                     }
                     !staleResults.isNullOrEmpty() -> {
                         onlineProducts = FoodProductSearchRanking.rank(staleResults, query, maxResults = ProductSearchPolicy.MAX_ONLINE_RESULTS)
-                        message = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
+                        onlineMessage = "Brak połączenia z bazą. Pokazuję ostatnie zapisane wyniki; mogą być nieaktualne."
                     }
                     else -> {
-                        message = error.message ?: "Nie udało się połączyć z bazą produktów."
+                        onlineMessage = error.message ?: "Nie udało się połączyć z bazą produktów."
                     }
                 }
             }
@@ -2533,9 +2537,11 @@ private fun FoodCatalog(
                     search = it.take(ProductSearchPolicy.MAX_QUERY_LENGTH)
                     showLocalSearchSuggestions = true
                     if (ProductSearchPolicy.normalizedQuery(it) != submittedSearch) {
+                        showLocalSearchSuggestions = false
+                        onlineSubmittedSearch = ""
                         onlineProducts = emptyList()
                         onlineSearchTerm = null
-                        message = null
+                        onlineMessage = null
                     }
                     showSandwichAddOns = false
                     searchSuggestionsDismissed = false
@@ -2558,6 +2564,9 @@ private fun FoodCatalog(
                         TextButton(onClick = {
                             search = ""
                             submittedSearch = ""
+                            onlineSubmittedSearch = ""
+                            onlineRequestId++
+                            onlineMessage = null
                             showLocalSearchSuggestions = true
                             searchSuggestionsDismissed = false
                             suggestedIngredientName = null
@@ -2589,27 +2598,44 @@ private fun FoodCatalog(
                         submittedSearch = query
                         showLocalSearchSuggestions = true
                         searchSuggestionsDismissed = false
-                        searchRetryNonce++
+                        showMoreLocalResults = false
+                        selectedProduct = null
                     }
                 })
             )
             }
-            Button(
-                onClick = {
-                    val query = ProductSearchPolicy.normalizedQuery(search)
-                    if (ProductSearchPolicy.shouldRunOnlineSearch(query) && !onlineLoading) {
-                        submittedSearch = query
-                        showLocalSearchSuggestions = false
-                        searchSuggestionsDismissed = true
-                        searchRetryNonce++
-                    }
-                },
-                enabled = ProductSearchPolicy.shouldRunOnlineSearch(search) && !onlineLoading,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (onlineLoading) "Łączenie z Open Food Facts…" else "🌐 Szukaj online w Open Food Facts")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Button(
+                    onClick = {
+                        val query = ProductSearchPolicy.normalizedQuery(search)
+                        if (ProductSearchPolicy.shouldRunLocalSearch(query)) {
+                            submittedSearch = query
+                            showLocalSearchSuggestions = true
+                            searchSuggestionsDismissed = false
+                            showMoreLocalResults = false
+                            selectedProduct = null
+                        }
+                    },
+                    enabled = ProductSearchPolicy.shouldRunLocalSearch(search),
+                    modifier = Modifier.weight(1f)
+                ) { Text("▣ Szukaj w telefonie", fontSize = 11.sp) }
+                OutlinedButton(
+                    onClick = {
+                        val query = ProductSearchPolicy.normalizedQuery(search)
+                        if (ProductSearchPolicy.shouldRunOnlineSearch(query) && !onlineLoading) {
+                            onlineSubmittedSearch = query
+                            onlineMessage = null
+                            searchRetryNonce++
+                            selectedProduct = null
+                        }
+                    },
+                    enabled = ProductSearchPolicy.shouldRunOnlineSearch(search) && !onlineLoading,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (onlineLoading) "Łączenie…" else "🌐 Szukaj online", fontSize = 11.sp)
+                }
             }
-            if (ProductSearchPolicy.shouldRunOnlineSearch(submittedSearch) && submittedSearch == ProductSearchPolicy.normalizedQuery(search)) {
+            if (ProductSearchPolicy.shouldRunOnlineSearch(onlineSubmittedSearch) && onlineSubmittedSearch == ProductSearchPolicy.normalizedQuery(search)) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1D3329)),
                     shape = RoundedCornerShape(10.dp),
@@ -2620,16 +2646,16 @@ private fun FoodCatalog(
                             onlineLoading -> {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CircularProgressIndicator(modifier = Modifier.size(15.dp), color = Mint, strokeWidth = 2.dp)
-                                    Text("Open Food Facts: wyszukiwanie „${submittedSearch}”…", color = Mint, fontSize = 11.sp)
+                                    Text("Open Food Facts: wyszukiwanie „${onlineSubmittedSearch}”…", color = Mint, fontSize = 11.sp)
                                 }
                             }
-                            onlineSearchTerm == submittedSearch && visibleOnlineProducts.isNotEmpty() -> {
+                            onlineSearchTerm == onlineSubmittedSearch && visibleOnlineProducts.isNotEmpty() -> {
                                 Text("Open Food Facts · znaleziono ${visibleOnlineProducts.size} produktów", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text("Wybierz produkt z wyników poniżej. Samo wyszukiwanie nie dodaje go do dziennika.", color = Pale, fontSize = 10.sp)
                             }
-                            onlineSearchTerm == submittedSearch && message != null -> {
+                            onlineSearchTerm == onlineSubmittedSearch && onlineMessage != null -> {
                                 Text("Open Food Facts · informacja o wyszukiwaniu", color = Color(0xFFFFC078), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(message.orEmpty(), color = Color.White, fontSize = 11.sp)
+                                Text(onlineMessage.orEmpty(), color = Color.White, fontSize = 11.sp)
                                 TextButton(onClick = {
                                     forceOnlineRefresh = true
                                     searchRetryNonce++
@@ -2646,8 +2672,22 @@ private fun FoodCatalog(
                 showLocalSearchSuggestions &&
                 ProductSearchPolicy.shouldRunLocalSearch(submittedSearch) &&
                 submittedSearch == ProductSearchPolicy.normalizedQuery(search) &&
-                !searchSuggestionsDismissed && visibleProducts.isNotEmpty() && selectedProduct == null
+                !searchSuggestionsDismissed && selectedProduct == null
             ) {
+                if (visibleProducts.isEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF243B50)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "W TELEFONIE · OFFLINE\nBrak pasujących produktów. Możesz osobno uruchomić wyszukiwanie online.",
+                            color = Pale,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(11.dp)
+                        )
+                    }
+                } else {
                 val localRows = visibleProducts.take(if (showMoreLocalResults) 8 else 4).chunked(2)
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF243B50)),
@@ -2694,7 +2734,7 @@ private fun FoodCatalog(
                         }
                     }
                 }
-            }
+                }
             }
             Text("PODPOWIEDZI SKŁADNIKÓW DO DAŃ", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             val templateRows = QuickMealSuggestionRows.split(quickMealTemplates)
@@ -3443,6 +3483,8 @@ private fun FoodCatalog(
                                 barcodeQuery = normalizedBarcode
                                 search = normalizedBarcode
                                 submittedSearch = normalizedBarcode
+                                onlineSubmittedSearch = normalizedBarcode
+                                onlineMessage = null
                                 searchSuggestionsDismissed = false
                                 selectedProduct = null
                                 favoritesOnly = false
@@ -3474,6 +3516,8 @@ private fun FoodCatalog(
                         if (normalized != null) {
                             search = normalized
                             submittedSearch = normalized
+                            onlineSubmittedSearch = normalized
+                            onlineMessage = null
                             searchSuggestionsDismissed = false
                             selectedProduct = null
                             favoritesOnly = false
