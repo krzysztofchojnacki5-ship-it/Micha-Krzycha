@@ -53,25 +53,54 @@ object OpenFoodFactsClient {
         val primaryResults = request(query)
         if (primaryResults.isNotEmpty()) return@withContext primaryResults
 
-        // OFF sometimes returns no usable rows for long, highly specific phrases.
-        // Retry once with the two most informative words; the app's local ranking
-        // still orders the returned products against the user's complete query.
-        val fallbackTerms = query.split(Regex("\\s+"))
-            .filter { it.length >= 3 }
-            .distinct()
-            .sortedWith(compareByDescending<String> { it.length }.thenBy { it })
-            .take(2)
-        val fallbackQuery = fallbackTerms.joinToString(" ")
-        if (query.split(Regex("\\s+")).size <= 2 || fallbackQuery.isBlank() ||
-            FoodSearchQueryNormalizer.normalize(fallbackQuery).equals(query, ignoreCase = true)) {
-            primaryResults
-        } else {
-            request(fallbackQuery).let { results ->
-                val precise = FoodProductSearchRanking.rank(results, query, safeLimit)
-                if (precise.isNotEmpty()) precise
-                else FoodProductSearchRanking.rank(results, fallbackQuery, safeLimit)
+        // OFF can return no usable rows for long phrases because one token is absent
+        // from its index. Try a small, bounded set of meaningful token combinations.
+        // Merge candidates first, then rank them against the user's complete phrase.
+        val fallbackQueries = buildFallbackQueries(query)
+        if (fallbackQueries.isEmpty()) return@withContext primaryResults
+
+        val candidates = LinkedHashMap<String, FoodProduct>()
+        for (fallbackQuery in fallbackQueries) {
+            request(fallbackQuery).forEach { product ->
+                val identity = product.barcode?.filter(Char::isDigit)?.takeIf { it.isNotBlank() }
+                    ?.let { "ean:$it" } ?: "id:${product.id}"
+                candidates.putIfAbsent(identity, product)
             }
+            // Avoid unnecessary OFF traffic once we have a useful candidate pool.
+            if (candidates.size >= safeLimit * 2) break
         }
+
+        if (candidates.isEmpty()) return@withContext emptyList()
+        val precise = FoodProductSearchRanking.rank(candidates.values.toList(), query, safeLimit)
+        if (precise.isNotEmpty()) precise
+        else FoodProductSearchRanking.rank(candidates.values.toList(), fallbackQueries.first(), safeLimit)
+    }
+
+    /**
+     * Produces at most two fallback phrases from informative query words.
+     * Common Polish function words are excluded so e.g. "tuńczyk w sosie własnym"
+     * can still find useful rows when OFF indexes only part of the phrase.
+     */
+    internal fun buildFallbackQueries(rawQuery: String): List<String> {
+        val query = FoodSearchQueryNormalizer.normalize(rawQuery)
+        val ignored = setOf("i", "w", "we", "z", "ze", "na", "do", "od", "po", "o", "a", "oraz")
+        val tokens = query.split(Regex("\\s+"))
+            .map { it.trim(',', '.', ';', ':', '/', '\\\\', '-', '_') }
+            .filter { it.length >= 3 && it.lowercase(Locale.ROOT) !in ignored }
+            .distinctBy { FoodProductSearchRanking.normalize(it) }
+        if (tokens.size < 2) return emptyList()
+
+        val longestFirst = tokens.sortedWith(
+            compareByDescending<String> { it.length }.thenBy { it.lowercase(Locale.ROOT) }
+        )
+        val candidates = listOf(
+            longestFirst.take(2).joinToString(" "),
+            longestFirst.take(3).joinToString(" ")
+        )
+        return candidates.map(FoodSearchQueryNormalizer::normalize)
+            .filter { it.length >= 2 && !it.equals(query, ignoreCase = true) }
+            .distinctBy { FoodProductSearchRanking.normalize(it) }
+            .take(2)
     }
 
     /** Builds a real full-text OFF search request (the v2 endpoint does not support search_terms). */
