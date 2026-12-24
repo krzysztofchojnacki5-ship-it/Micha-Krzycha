@@ -2408,7 +2408,7 @@ private fun FoodCatalog(
         // never presented under a new search term.
         onlineProducts = emptyList()
         onlineLoading = true
-        message = if (barcode != null) "Szukam kodu bezpośrednio w Open Food Facts…" else null
+        onlineMessage = if (barcode != null) "Szukam kodu bezpośrednio w Open Food Facts…" else null
         var usedLocalBarcodeFallback = false
         try {
             val results = if (barcode != null) {
@@ -2430,9 +2430,9 @@ private fun FoodCatalog(
             // chooses it from the online list; this keeps local and remote sources distinct.
             if (usedLocalBarcodeFallback) {
                 onlineMessage = "Nie znaleziono kodu w Open Food Facts. Pokazuję produkt z lokalnej bazy telefonu."
-            } else if (results.isEmpty()) {
+            } else if (onlineProducts.isEmpty()) {
                 onlineMessage = if (barcode != null) "Nie znaleziono tego kodu w Open Food Facts ani w lokalnej bazie telefonu."
-                    else "Nie znaleziono produktów z kompletem wartości odżywczych. Spróbuj innej nazwy."
+                    else "Nie znaleziono pasujących produktów z kompletem wartości odżywczych. Spróbuj krótszej lub innej nazwy."
             }
         } catch (error: CancellationException) {
             throw error
@@ -2688,7 +2688,7 @@ private fun FoodCatalog(
                         )
                     }
                 } else {
-                val localRows = visibleProducts.take(if (showMoreLocalResults) 8 else 4).chunked(2)
+                val localRows = visibleProducts.take(if (showMoreLocalResults) 12 else 6).chunked(2)
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF243B50)),
                     shape = RoundedCornerShape(12.dp),
@@ -2727,9 +2727,9 @@ private fun FoodCatalog(
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                        if (visibleProducts.size > 4) {
+                        if (visibleProducts.size > 6) {
                             TextButton(onClick = { showMoreLocalResults = !showMoreLocalResults }, modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                                Text(if (showMoreLocalResults) "Pokaż mniej" else "Więcej wyników (${visibleProducts.size - 4})", color = Color(0xFF9CCBFF), fontSize = 10.sp)
+                                Text(if (showMoreLocalResults) "Pokaż mniej" else "Więcej wyników (${visibleProducts.size - 6})", color = Color(0xFF9CCBFF), fontSize = 10.sp)
                             }
                         }
                     }
