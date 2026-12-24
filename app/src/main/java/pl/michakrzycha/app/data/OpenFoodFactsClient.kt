@@ -29,22 +29,44 @@ object OpenFoodFactsClient {
     private const val BARCODE_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product/"
     private const val PRODUCT_FIELDS = "code,product_name,product_name_pl,product_name_en,generic_name,generic_name_pl,generic_name_en,brands,brands_tags,stores,stores_tags,quantity,nutriments"
 
-    suspend fun search(term: String, limit: Int = 20): List<FoodProduct> = withContext(Dispatchers.IO) {
+    suspend fun search(term: String, limit: Int = 40): List<FoodProduct> = withContext(Dispatchers.IO) {
         val query = FoodSearchQueryNormalizer.normalize(term)
         require(FoodSearchQueryNormalizer.isValid(query)) { "Wpisz od 2 do 120 znaków, zawierających co najmniej dwie litery lub cyfry." }
         val safeLimit = limit.coerceIn(1, 50)
-        val url = buildSearchUrl(query, safeLimit)
-        retryTransient {
-            val connection = openJsonConnection(url)
-            try {
-                requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
-                FoodProductSearchRanking.rank(
-                    parseSearchResponse(readResponseBody(connection)),
-                    query,
-                    safeLimit
-                )
-            } finally {
-                connection.disconnect()
+        suspend fun request(searchTerm: String): List<FoodProduct> {
+            val url = buildSearchUrl(searchTerm, safeLimit)
+            return retryTransient {
+                val connection = openJsonConnection(url)
+                try {
+                    requireSuccessfulResponse(connection, "Limit zapytań do bazy.")
+                    FoodProductSearchRanking.rank(
+                        parseSearchResponse(readResponseBody(connection)),
+                        searchTerm,
+                        safeLimit
+                    )
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+
+        val primaryResults = request(query)
+        if (primaryResults.isNotEmpty()) return@withContext primaryResults
+
+        // OFF sometimes returns no usable rows for long, highly specific phrases.
+        // Retry once with the two most informative words; the app's local ranking
+        // still orders the returned products against the user's complete query.
+        val fallbackTerms = query.split(Regex("\\s+"))
+            .filter { it.length >= 3 }
+            .distinct()
+            .sortedWith(compareByDescending<String> { it.length }.thenBy { it })
+            .take(2)
+        val fallbackQuery = fallbackTerms.joinToString(" ")
+        if (fallbackQuery.isBlank() || FoodSearchQueryNormalizer.normalize(fallbackQuery).equals(query, ignoreCase = true)) {
+            primaryResults
+        } else {
+            request(fallbackQuery).let { results ->
+                FoodProductSearchRanking.rank(results, query, safeLimit)
             }
         }
     }
@@ -56,7 +78,7 @@ object OpenFoodFactsClient {
         val safeLimit = limit.coerceIn(1, 50)
         val encoded = URLEncoder.encode(query, "UTF-8")
         val fields = URLEncoder.encode(PRODUCT_FIELDS, "UTF-8")
-        return URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&lc=pl&cc=pl&page=1&page_size=$safeLimit&fields=$fields")
+        return URL("$ENDPOINT?search_terms=$encoded&search_simple=1&action=process&json=1&lc=pl&cc=pl&sort_by=unique_scans_n&page=1&page_size=$safeLimit&fields=$fields")
     }
 
     /** Looks up a single product by its barcode without downloading a search catalogue. */
