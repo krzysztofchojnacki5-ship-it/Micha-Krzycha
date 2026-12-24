@@ -85,7 +85,7 @@ object OpenFoodFactsClient {
         val query = FoodSearchQueryNormalizer.normalize(rawQuery)
         val ignored = setOf("i", "w", "we", "z", "ze", "na", "do", "od", "po", "o", "a", "oraz")
         val tokens = query.split(Regex("\\s+"))
-            .map { it.trim(',', '.', ';', ':', '/', '\\\\', '-', '_') }
+            .map { it.trim(',', '.', ';', ':', '/', '\\', '-', '_') }
             .filter { it.length >= 3 && it.lowercase(Locale.ROOT) !in ignored }
             .distinctBy { FoodProductSearchRanking.normalize(it) }
         if (tokens.size < 2) return emptyList()
