@@ -2600,6 +2600,11 @@ private fun FoodCatalog(
                         searchSuggestionsDismissed = false
                         showMoreLocalResults = false
                         selectedProduct = null
+                        favoritesOnly = false
+                        basisFilter = "ALL"
+                        benefitCategory = FoodBenefitCategory.ALL
+                        catalogGroup = FoodCatalogGroup.ALL
+                        sortMode = "NAME"
                     }
                 })
             )
