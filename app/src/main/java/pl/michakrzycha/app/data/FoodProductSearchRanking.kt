@@ -184,7 +184,23 @@ object FoodProductSearchRanking {
         setOf("szczypiorek", "szczypior"),
         setOf("jajko", "jaja"),
         setOf("mandarynka", "mandarynki"),
-        setOf("burak", "buraczki")
+        setOf("burak", "buraczki"),
+        // Common singular/plural and everyday Polish names used in food searches.
+        setOf("jablko", "jablka", "jablko"),
+        setOf("banan", "banany"),
+        setOf("pomidor", "pomidory"),
+        setOf("ogorek", "ogorki"),
+        setOf("marchew", "marchewka", "marchewki"),
+        setOf("papryka", "papryki"),
+        setOf("pieczarka", "pieczarki"),
+        setOf("truskawka", "truskawki"),
+        setOf("winogrono", "winogrona"),
+        setOf("pomarancza", "pomarancze"),
+        setOf("cytryna", "cytryny"),
+        setOf("gruszka", "gruszki"),
+        setOf("cukinia", "cukinie"),
+        setOf("rzodkiewka", "rzodkiewki"),
+        setOf("oliwka", "oliwki")
     )
 
     private val foodSynonymsByToken: Map<String, Set<String>> = buildMap {
