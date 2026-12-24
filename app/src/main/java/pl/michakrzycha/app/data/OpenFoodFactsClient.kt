@@ -66,7 +66,9 @@ object OpenFoodFactsClient {
             primaryResults
         } else {
             request(fallbackQuery).let { results ->
-                FoodProductSearchRanking.rank(results, query, safeLimit)
+                val precise = FoodProductSearchRanking.rank(results, query, safeLimit)
+                if (precise.isNotEmpty()) precise
+                else FoodProductSearchRanking.rank(results, fallbackQuery, safeLimit)
             }
         }
     }
